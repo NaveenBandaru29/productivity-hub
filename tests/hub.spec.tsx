@@ -15,6 +15,7 @@ import {
 import { seriesRow, selectReminders, eventRow } from "../src/reminders/records";
 import { encodeBackup } from "../src/hub/backup";
 import {
+  offerNotificationPermission,
   reconcile,
   requestAlerts,
   handleResponse,
@@ -28,6 +29,9 @@ import {
 } from "../src/reminders/model";
 import { saveReminder } from "../src/reminders/actions";
 import { CalendarScreen } from "../src/reminders/screens";
+import { reconcileWaterAlerts } from "../src/water/alerts";
+import { WaterScreen } from "../src/water/screen";
+import { summarizeWater } from "../src/water/model";
 import Home from "../app/(tabs)/index";
 import Apps from "../app/(tabs)/apps";
 import { AppearancePanel } from "../src/hub/appearance";
@@ -66,6 +70,19 @@ jest.mock("expo-sqlite", () => {
     }),
   };
 });
+jest.mock("expo-sqlite/kv-store", () => {
+  const devicePreferences = new Map<string, string>();
+  return {
+    __esModule: true,
+    default: {
+      getItemAsync: async (key: string) => devicePreferences.get(key) ?? null,
+      setItemAsync: async (key: string, value: string) => {
+        devicePreferences.set(key, value);
+      },
+      reset: () => devicePreferences.clear(),
+    },
+  };
+});
 jest.mock("expo-notifications", () => ({
   setNotificationHandler: jest.fn(),
   getPermissionsAsync: jest.fn(),
@@ -75,7 +92,7 @@ jest.mock("expo-notifications", () => ({
   getAllScheduledNotificationsAsync: jest.fn(),
   scheduleNotificationAsync: jest.fn(),
   cancelScheduledNotificationAsync: jest.fn(),
-  SchedulableTriggerInputTypes: { DATE: "date" },
+  SchedulableTriggerInputTypes: { DATE: "date", DAILY: "daily" },
   AndroidImportance: { HIGH: 4 },
 }));
 jest.mock("expo-router", () => ({
@@ -109,19 +126,49 @@ const series: Series = {
   rule: { kind: "once" },
 };
 beforeAll(initialize);
+test("Water launches from Apps, logs drinks, saves a goal and keeps deletions after repeated restore", async () => {
+  await render(<Apps />);
+  await fireEvent.press(screen.getByRole("button", { name: "Water Intake Tracker" }));
+  expect(router.push).toHaveBeenCalledWith("/water");
+  await screen.unmount();
+  await render(<WaterScreen />);
+  const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
+  await press("Log 250 mL");
+  await press("Custom amount");
+  await fireEvent.changeText(screen.getByLabelText("Drink amount (mL)"), "125");
+  await press("Log drink");
+  await press("Set daily goal");
+  await fireEvent.changeText(screen.getByLabelText("Daily goal (mL)"), "500");
+  await press("Save goal");
+  expect(await screen.findByText(/125 mL to go/)).toBeTruthy();
+  const snapshot = encodeBackup(useHub.getState().rows);
+  await fireEvent.press(screen.getByRole("button", { name: /^Remove 125 mL at / }));
+  await press("Remove");
+  expect(await screen.findByText(/250 mL to go/)).toBeTruthy();
+  await screen.unmount();
+  useHub.setState({ rows: [] });
+  await initialize();
+  await restore(snapshot);
+  await restore(snapshot);
+  const result = summarizeWater(useHub.getState().rows, dayKey(new Date()));
+  expect(result.todayMl).toBe(250);
+  expect(result.drinks).toHaveLength(1);
+  expect(result.goal).toBe(500);
+});
 test("wellbeing backup keeps portable rules, preserves ties, and invalidates only changed device bindings", async () => {
   const ruleId = "05a574cb-2bf3-4414-9c16-c3dd0c252734";
   const limit: Row = {kind:"wellbeing.limit", id:ruleId, updated:0, deleted:false,
-    value:{id:ruleId, targetKind:"app", minutes:30, enabled:true, warnAt80:true}};
+    value:{id:ruleId, targetKind:"app", minutes:30, enabled:true, warnAt80:true, period:"daily", graceMinutes:0, dayOverrides:[]}};
   const binding: Row = {kind:"wellbeing.binding", id:ruleId, updated:0, deleted:false,
-    value:{ruleId, target:"private.example", label:"Private app", extendedDate:null}};
+    value:{ruleId, target:"private.example", label:"Private app", extendedDate:null, blockWhenReached:true}};
   await write([limit, binding]);
   const original = useHub.getState().rows.filter(row => row.id === ruleId);
   const exported = encodeBackup(original);
-  expect(JSON.parse(exported).version).toBe(2);
+  expect(JSON.parse(exported).version).toBe(3);
   expect(exported).not.toContain("private.example");
+  expect(exported).not.toContain("blockWhenReached");
   await restore(exported);
-  expect(nativeLimitPolicy(useHub.getState().rows)).toContainEqual(expect.objectContaining({id:ruleId, minutes:30}));
+  expect(nativeLimitPolicy(useHub.getState().rows)).toContainEqual(expect.objectContaining({id:ruleId, minutes:30, blockWhenReached:true}));
 
   const newer = {...limit, value:{...limit.value, minutes:45}, updated: Math.max(...original.map(row => row.updated)) + 1};
   const otherDevice = encodeBackup([newer]);
@@ -143,6 +190,7 @@ test("wellbeing alert opens its own destination", async () => {
 });
 beforeEach(() => {
   jest.clearAllMocks();
+  require("expo-sqlite/kv-store").default.reset();
   (N.getAllScheduledNotificationsAsync as jest.Mock).mockResolvedValue([]);
   (N.getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
 });
@@ -173,6 +221,36 @@ test("SQLite restore merges by timestamp, retains ties and deletions, and surviv
   expect(merged.find((r) => r.id === id)?.deleted).toBe(true);
   expect(merged.some((r) => r.id === unique.id)).toBe(true);
 });
+test("launch asks once when permission is available, including across overlapping requests", async () => {
+  const denied = { granted: false, canAskAgain: true };
+  (N.getPermissionsAsync as jest.Mock).mockResolvedValue(denied);
+  (N.requestPermissionsAsync as jest.Mock).mockResolvedValue(denied);
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  try {
+    await Promise.all([offerNotificationPermission(), offerNotificationPermission()]);
+    expect(N.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(alert).not.toHaveBeenCalled();
+
+    await offerNotificationPermission();
+    await requestAlerts();
+    expect(N.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(
+      "Reminder saved",
+      expect.any(String),
+      expect.arrayContaining([expect.objectContaining({ text: "Open settings" })]),
+    );
+  } finally {
+    alert.mockRestore();
+  }
+});
+
+test("launch skips the system prompt when notifications are granted or managed in Settings", async () => {
+  await offerNotificationPermission();
+  (N.getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false, canAskAgain: false });
+  await offerNotificationPermission();
+  expect(N.requestPermissionsAsync).not.toHaveBeenCalled();
+});
+
 test("denial preserves the reminder, recovery schedules it once, completion cancels it", async () => {
   await write([seriesRow(series)]);
   const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
@@ -250,6 +328,9 @@ test("Home is today-only, Apps opens Reminders, calendar forwards the selected d
 });
 test("Apps switches layouts, remembers the grid after reload, and launches the same module", async () => {
   await render(<Apps />);
+  const layoutGroup = screen.getByLabelText("App layout");
+  expect(layoutGroup).toHaveProp("role", "group");
+  expect(layoutGroup).not.toHaveProp("accessibilityRole");
   expect(
     screen.getByRole("button", { name: "Card view", selected: true }),
   ).toBeTruthy();
@@ -339,4 +420,62 @@ test("selecting an accent repaints a mounted reminder form and persists after SQ
   expect(screen.getByRole("button", { name: "Save reminder" })).toHaveStyle({
     backgroundColor: "#F6C744",
   });
+});
+
+test("group backups keep membership and tombstones through repeated restores", async () => {
+  const groupId = "5aa574cb-2bf3-4414-9c16-c3dd0c252734";
+  const group: Row = {kind: "wellbeing.limitGroup", id: groupId, updated: 1, deleted: false,
+    value: {id: groupId, name: "Evenings", enabled: false, limitIds: [id]}};
+  const backup = encodeBackup([group]);
+  expect(JSON.parse(backup).records).toEqual([group]);
+  expect(() => restore(JSON.stringify({...JSON.parse(backup), version: 2}))).toThrow();
+  await restore(backup);
+  await restore(encodeBackup([{ ...group, updated: 2, deleted: true }]));
+  await restore(backup);
+  await restore(backup);
+  expect(useHub.getState().rows.filter(row => row.id === groupId)).toEqual([{...group, updated: 2, deleted: true}]);
+});
+
+test("an older v2 limit restores with daily defaults and no device target", async () => {
+  const records = [{
+    kind: "wellbeing.limit", id, updated: 1, deleted: false,
+    value: { id, minutes: 25, targetKind: "app", enabled: true, warnAt80: false },
+  }];
+  await restore(JSON.stringify({ app: "minimal-productivity-hub", version: 2, records }));
+  expect(useHub.getState().rows.find(row => row.kind === "wellbeing.limit" && row.id === id)?.value).toMatchObject({
+    period: "daily", graceMinutes: 0, dayOverrides: [],
+  });
+  expect(useHub.getState().rows.some(row => row.kind === "wellbeing.binding" && row.id === id)).toBe(false);
+});
+
+test("hydration reminders retain matching times, remove obsolete times and open Water", async () => {
+  const original = useHub.getState().rows;
+  useHub.setState({rows:[{kind:"water.preferences",id:"settings",updated:1,deleted:false,value:{alerts:true,unit:"mL",times:["09:00","15:30"]}}]});
+  const active = ["reminders/unrelated","water/09:00","water/11:00"].map(identifier => ({identifier})) as N.NotificationRequest[];
+  const getActive=jest.mocked(N.getAllScheduledNotificationsAsync);
+  const schedule=jest.mocked(N.scheduleNotificationAsync);
+  const cancel=jest.mocked(N.cancelScheduledNotificationAsync);
+  try {
+    jest.mocked(N.getPermissionsAsync).mockResolvedValue({granted:true} as N.NotificationPermissionsStatus);
+    getActive.mockResolvedValueOnce(active);
+    schedule.mockClear();
+    cancel.mockClear();
+    await reconcileWaterAlerts();
+    expect(cancel.mock.calls).toEqual([["water/11:00"]]);
+    expect(schedule).toHaveBeenCalledTimes(1);
+    expect(schedule).toHaveBeenCalledWith(expect.objectContaining({identifier:"water/15:30",trigger:expect.objectContaining({hour:15,minute:30,type:"daily"})}));
+    getActive.mockResolvedValueOnce(["water/09:00","water/15:30"].map(identifier=>({identifier})) as N.NotificationRequest[]);
+    await reconcileWaterAlerts();
+    expect(schedule).toHaveBeenCalledTimes(1);
+    await handleModuleResponse({
+      actionIdentifier: "expo.modules.notifications.actions.DEFAULT",
+      notification: { date: Date.now(), request: {
+        identifier: "water/09:00", trigger: null,
+        content: { title: "Time for water", threadIdentifier: null, categoryIdentifier: null, subtitle: null, body: null, data: { module:"water" }, sound: null },
+      }},
+    });
+    expect(router.push).toHaveBeenCalledWith("/water");
+  } finally {
+    useHub.setState({rows:original});
+  }
 });

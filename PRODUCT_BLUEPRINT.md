@@ -35,7 +35,7 @@ Want to manage their everyday activities intentionally.
 3	Pomodoro Timer / Focus Mode	Planned
 4	Calendar and Daily Planner	Planned
 5	Expense Tracker	Planned
-6	Water Intake Tracker	Planned
+6	Water Intake Tracker	Daily logging, goals and seven-day history implemented
 7	Custom Widgets / Quick Tools	Planned
 8–9	Digital Wellbeing	Combined Digital Detox and Screen-Time Tracker module, Android-first
 10	Reminders	First development module

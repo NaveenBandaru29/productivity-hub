@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { focusBindingSchema, focusScheduleSchema, focusSessionSchema } from "./focus-model";
 import { goalSchema } from "./goals";
-import { limitBindingSchema, limitSchema } from "./limits";
+import { limitBindingSchema, limitSchema, limitGroupSchema } from "./limits";
 
 export const preferenceSchema = z.object({
   onboarded: z.boolean(),
@@ -24,6 +24,7 @@ export const wellbeingRecords = [
   record("wellbeing.goal", goalSchema),
   record("wellbeing.limit", limitSchema),
   record("wellbeing.binding", limitBindingSchema),
+  record("wellbeing.limitGroup", limitGroupSchema),
   record("wellbeing.focusSession", focusSessionSchema),
   record("wellbeing.focusSchedule", focusScheduleSchema),
   record("wellbeing.focusBinding", focusBindingSchema),
@@ -34,6 +35,7 @@ export const wellbeingTables = {
   "wellbeing.goal": "wellbeing_goals",
   "wellbeing.limit": "wellbeing_limits",
   "wellbeing.binding": "wellbeing_limit_bindings",
+  "wellbeing.limitGroup": "wellbeing_limit_groups",
   "wellbeing.focusSession": "wellbeing_focus_sessions",
   "wellbeing.focusSchedule": "wellbeing_focus_schedules",
   "wellbeing.focusBinding": "wellbeing_focus_bindings",

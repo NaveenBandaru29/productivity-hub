@@ -98,7 +98,10 @@ export function DraggableWidget({
       onLayout={(e) =>
         onMeasure(e.nativeEvent.layout.y, e.nativeEvent.layout.height)
       }
-      style={[{ gap: 8, backgroundColor: background }, animated]}
+      style={[
+        { backgroundColor: background, borderRadius: 10, paddingHorizontal: 10 },
+        animated,
+      ]}
     >
       <View
         style={{
@@ -107,7 +110,7 @@ export function DraggableWidget({
           justifyContent: "space-between",
         }}
       >
-        <Text style={{ color, fontSize: 17 }}>{label}</Text>
+        <Text style={{ flex: 1, color, fontSize: 16, fontWeight: "500" }}>{label}</Text>
         <GestureDetector gesture={pan}>
           <Animated.View
             accessible={false}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -11,10 +11,11 @@ import {
   Platform,
   useWindowDimensions,
 } from "react-native";
-import { layout } from "./design";
+import { KeyboardScroll, useKeyboardField } from "./keyboard-scroll";
+import { layout, spacing, typography } from "./design";
 import { Icon, type IconName } from "./icons";
 import { Touch } from "./motion";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaInsetsContext, SafeAreaView } from "react-native-safe-area-context";
 import { useColors } from "./theme";
 export { useColors } from "./theme";
 export function useNow() {
@@ -62,9 +63,8 @@ export function Label({
     <Text
       style={{
         color: small ? c.muted : c.fg,
-        fontSize: small ? 14 : 17,
+        ...(small ? typography.caption : typography.body),
         fontWeight: bold ? "700" : "400",
-        lineHeight: small ? 21 : 25,
       }}
     >
       {children}
@@ -74,20 +74,30 @@ export function Label({
 export function Page({
   title,
   headerAction,
+  description,
+  onBack,
+  backLabel = "Back",
   children,
   footer,
   narrow = false,
   onRefresh,
+  scrollRef,
 }: {
   title: string;
   headerAction?: React.ReactNode;
+  description?: string;
+  onBack?: () => void;
+  backLabel?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
   narrow?: boolean;
   onRefresh?: () => Promise<void>;
+  scrollRef?: React.Ref<React.ComponentRef<typeof ScrollView>>;
 }) {
   const c = useColors();
   const { width } = useWindowDimensions();
+  const safeBottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
+  const wide = width >= layout.tablet;
   const [refreshing, setRefreshing] = useState(false);
   async function refresh() {
     if (refreshing || !onRefresh) return;
@@ -105,7 +115,8 @@ export function Page({
       edges={["top", "left", "right"]}
       style={{ flex: 1, backgroundColor: c.bg }}
     >
-      <ScrollView
+      <KeyboardScroll
+        ref={scrollRef}
         refreshControl={
           onRefresh ? (
             <RefreshControl
@@ -116,42 +127,41 @@ export function Page({
             />
           ) : undefined
         }
-        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           alignSelf: "center",
           width: "100%",
           maxWidth: narrow ? layout.formWidth : layout.maxWidth,
           paddingHorizontal:
-            width >= layout.tablet ? layout.wideGutter : layout.gutter,
-          paddingTop: width >= layout.tablet ? 36 : 20,
-          gap: 18,
-          paddingBottom: 100,
+            wide ? layout.wideGutter : layout.gutter,
+          paddingTop: wide ? spacing.xxl : spacing.lg,
+          gap: spacing.lg,
+          paddingBottom: (footer ? 84 : spacing.xxl) + safeBottom,
         }}
       >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-          }}
-        >
-          <Text
-            accessibilityRole="header"
-            style={{
-              flexShrink: 1,
-              color: c.fg,
-              fontSize: width >= layout.tablet ? 48 : 38,
-              fontWeight: "700",
-              letterSpacing: -1.8,
-            }}
-          >
-            {title}
-          </Text>
-          {headerAction}
+        <View style={{ gap: spacing.sm, marginBottom: spacing.xs }}>
+          {onBack && (
+            <View style={{ alignSelf: "flex-start" }}>
+              <Btn title={backLabel} icon="previous" quiet onPress={onBack} />
+            </View>
+          )}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+            <Text
+              accessibilityRole="header"
+              style={{
+                flex: 1,
+                minWidth: 0,
+                color: c.fg,
+                ...(wide ? typography.displayWide : typography.display),
+              }}
+            >
+              {title}
+            </Text>
+            {headerAction}
+          </View>
+          {description && <Label small>{description}</Label>}
         </View>
         {children}
-      </ScrollView>
+      </KeyboardScroll>
       {footer}
     </SafeAreaView>
   );
@@ -164,7 +174,10 @@ export function Btn({
   icon,
   iconOnly = false,
   selected = false,
+  expanded,
   disabled = false,
+  quiet = false,
+  danger = false,
 }: {
   title: string;
   onPress: () => unknown;
@@ -173,44 +186,51 @@ export function Btn({
   icon?: IconName;
   iconOnly?: boolean;
   selected?: boolean;
+  expanded?: boolean;
   disabled?: boolean;
+  quiet?: boolean;
+  danger?: boolean;
 }) {
   const c = useColors();
+  const color = primary ? c.onAccent : danger ? c.danger : selected ? c.accent : c.fg;
   return (
     <Touch
+      feedback={primary || selected}
       accessibilityRole="button"
       accessibilityLabel={hint ?? title}
-      accessibilityState={{ selected, disabled }}
+      accessibilityState={{ selected, expanded, disabled }}
       disabled={disabled}
       onPress={() => run(onPress)}
       style={{
-        minHeight: 44,
+        minHeight: layout.touchTarget,
         justifyContent: "center",
         alignItems: "center",
         flexDirection: "row",
         gap: 7,
-        minWidth: 44,
-        paddingHorizontal: iconOnly ? 8 : 14,
+        minWidth: layout.touchTarget,
+        maxWidth: "100%",
+        paddingHorizontal: iconOnly || quiet ? spacing.sm : spacing.md,
         paddingVertical: 8,
         borderRadius: layout.controlRadius,
         borderWidth: 1,
-        borderColor: primary ? c.accentFill : selected ? c.accent : c.border,
-        backgroundColor: primary ? c.accentFill : selected ? c.wash : c.surface,
-        opacity: disabled ? 0.45 : 1,
+        borderColor: primary ? c.accentFill : selected ? c.accent : quiet ? "transparent" : c.border,
+        backgroundColor: primary ? c.accentFill : selected ? c.wash : quiet ? "transparent" : c.surface,
       }}
     >
       {icon && (
         <Icon
           name={icon}
-          size={19}
-          color={primary ? c.onAccent : selected ? c.accent : c.fg}
+          size={17}
+          color={color}
           filled={icon === "star" && selected}
         />
       )}
       {!iconOnly && (
         <Text
           style={{
-            color: primary ? c.onAccent : selected ? c.accent : c.fg,
+            color,
+            flexShrink: 1,
+            textAlign: "center",
             fontWeight: "600",
           }}
         >
@@ -234,40 +254,54 @@ export function Row({ children }: { children: React.ReactNode }) {
     </View>
   );
 }
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
+export function Field({ label, actionSpace, ...props }: TextInputProps & { label: string; actionSpace?: number }) {
+  const keyboard = useKeyboardField<React.ComponentRef<typeof View>>(actionSpace);
   const c = useColors();
   const [focused, setFocus] = useState(false);
   return (
-    <View style={{ gap: 6 }}>
+    <View ref={keyboard.ref} collapsable={false} style={{ gap: 6 }}>
       <Label small>{label}</Label>
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={c.muted}
         {...props}
         onFocus={(e) => {
+          keyboard.reveal();
           setFocus(true);
           props.onFocus?.(e);
         }}
         onBlur={(e) => {
+          keyboard.blur();
           setFocus(false);
           props.onBlur?.(e);
         }}
-        style={{
-          color: c.fg,
-          backgroundColor: c.surface,
-          borderColor: focused ? c.accent : c.border,
-          borderWidth: 1.5,
-          borderRadius: 10,
-          minHeight: 50,
-          padding: 10,
-          fontSize: 17,
-        }}
+        style={[
+          {
+            color: c.fg,
+            backgroundColor: c.bg,
+            borderColor: focused ? c.accent : c.border,
+            borderWidth: 1,
+            borderRadius: layout.controlRadius,
+            minHeight: props.multiline ? 88 : 46,
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.md,
+            textAlignVertical: props.multiline ? "top" : "center",
+            outlineWidth: focused ? 2 : 0,
+            outlineOffset: 2,
+            outlineStyle: "solid",
+            outlineColor: c.accent,
+            ...typography.body,
+          },
+          props.style,
+        ]}
       />
     </View>
   );
 }
 export function Add({ onPress }: { onPress: () => void }) {
   const c = useColors();
+  const safeBottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
+  const { width } = useWindowDimensions();
   return (
     <Touch
       accessibilityRole="button"
@@ -276,14 +310,15 @@ export function Add({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       style={{
         position: "absolute",
-        bottom: 18,
-        right: 20,
+        bottom: safeBottom + spacing.lg,
+        right: Math.max(layout.gutter, (width - layout.maxWidth) / 2 + layout.wideGutter),
         paddingHorizontal: 20,
         minHeight: 52,
         flexDirection: "row",
         gap: 8,
         borderRadius: 28,
         backgroundColor: c.accentFill,
+        boxShadow: "0 4px 14px #00000022",
         alignItems: "center",
         justifyContent: "center",
       }}
@@ -296,29 +331,29 @@ export function Add({ onPress }: { onPress: () => void }) {
 export function Panel({
   children,
   title,
+  tinted = false,
 }: {
   children: React.ReactNode;
   title?: string;
+  tinted?: boolean;
 }) {
   const c = useColors();
   return (
     <View
       style={{
-        backgroundColor: c.surface,
+        backgroundColor: tinted ? c.wash : c.surface,
         borderRadius: layout.radius,
         borderWidth: 1,
         borderColor: c.border,
-        padding: 18,
-        gap: 14,
+        padding: spacing.lg,
+        gap: spacing.md,
       }}
     >
       {title && (
         <Text
           accessibilityRole="header"
           style={{
-            fontSize: 21,
-            letterSpacing: -0.55,
-            fontWeight: "600",
+            ...typography.section,
             color: c.fg,
           }}
         >
@@ -326,6 +361,22 @@ export function Panel({
         </Text>
       )}
       {children}
+    </View>
+  );
+}
+
+export function IconTile({ icon, size = 36 }: { icon: IconName; size?: number }) {
+  const c = useColors();
+  return (
+    <View style={{
+      width: size,
+      height: size,
+      borderRadius: Math.round(size * 0.29),
+      backgroundColor: c.wash,
+      alignItems: "center",
+      justifyContent: "center",
+    }}>
+      <Icon name={icon} size={Math.round(size * 0.51)} color={c.accent} />
     </View>
   );
 }

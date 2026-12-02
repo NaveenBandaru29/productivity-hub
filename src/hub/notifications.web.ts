@@ -4,6 +4,7 @@ import { pendingAlerts } from "../reminders/alerts";
 import { router } from "expo-router";
 let timer: ReturnType<typeof setTimeout> | undefined;
 export async function configureAlerts() {}
+export async function offerNotificationPermission() {}
 export async function handleResponse(_response: unknown) {}
 export async function reconcile() {
   clearTimeout(timer);

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wellbeing_restriction_name">Digital Wellbeing app limits</string>
+    <string name="wellbeing_restriction_description">Uses the current app’s package name to show a limit screen for the daily restrictions you choose. It does not read screen content or send information off the device.</string>
+    <string name="wellbeing_limit_reached">Daily limit reached</string>
+    <string name="wellbeing_blocked_app">%1$s is restricted</string>
+    <string name="wellbeing_block_details">%1$s used of %2$s for %3$s. Your daily allowance resets at local midnight.</string>
+    <string name="wellbeing_go_home">Go to Home screen</string>
+    <string name="wellbeing_review_limit">Review limit</string>
+</resources>

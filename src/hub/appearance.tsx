@@ -69,7 +69,7 @@ function ThemePreview({
   accent: string;
 }) {
   return (
-    <Svg accessible={false} width="100%" height={85} viewBox="-2 -2 82 89">
+    <Svg aria-hidden width="100%" height={85} viewBox="-2 -2 82 89">
       <MiniScreen dark={mode === "dark"} accent={accent} />
       {mode === "system" && (
         <Viewport x={39} width={40} height={87} viewBox="39 0 40 87">
@@ -93,8 +93,8 @@ export function AppearancePanel({ appearance }: { appearance: Appearance }) {
     });
   }
   return (
-    <Panel title="Appearance">
-      <View style={{ flexDirection: "row", gap: 8 }}>
+    <Panel title="App theme">
+      <View accessibilityRole="radiogroup" accessibilityLabel="App theme" style={{ flexDirection: "row", gap: 8 }}>
         {(Object.keys(themes) as Appearance["mode"][]).map((mode) => {
           const active = appearance.mode === mode;
           return (
@@ -186,51 +186,53 @@ export function AppearancePanel({ appearance }: { appearance: Appearance }) {
           </Touch>
         </Row>
       </View>
-      <Row>
-        {swatches.map(([name, hex]) => {
-          const active = current === hex;
-          return (
-            <Touch
-              key={hex}
-              accessibilityRole="radio"
-              accessibilityLabel={name + " accent"}
-              accessibilityState={{ checked: active }}
-              feedback
-              onPress={() => choose(hex)}
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 22,
-                alignItems: "center",
-                justifyContent: "center",
-                borderWidth: 2,
-                borderColor: active ? c.accent : "transparent",
-              }}
-            >
-              <View
+      <View accessibilityRole="radiogroup" accessibilityLabel="Accent color">
+        <Row>
+          {swatches.map(([name, hex]) => {
+            const active = current === hex;
+            return (
+              <Touch
+                key={hex}
+                accessibilityRole="radio"
+                accessibilityLabel={name + " accent"}
+                accessibilityState={{ checked: active }}
+                feedback
+                onPress={() => choose(hex)}
                 style={{
-                  width: 32,
-                  height: 32,
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
                   alignItems: "center",
                   justifyContent: "center",
-                  borderRadius: 16,
-                  backgroundColor: hex,
+                  borderWidth: 2,
+                  borderColor: active ? c.accent : "transparent",
                 }}
               >
-                {active && (
-                  <Icon
-                    name="check"
-                    size={18}
-                    color={
-                      contrast(hex, "#FFFFFF") >= 4.5 ? "#FFFFFF" : "#000000"
-                    }
-                  />
-                )}
-              </View>
-            </Touch>
-          );
-        })}
-      </Row>
+                <View
+                  style={{
+                    width: 32,
+                    height: 32,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: 16,
+                    backgroundColor: hex,
+                  }}
+                >
+                  {active && (
+                    <Icon
+                      name="check"
+                      size={18}
+                      color={
+                        contrast(hex, "#FFFFFF") >= 4.5 ? "#FFFFFF" : "#000000"
+                      }
+                    />
+                  )}
+                </View>
+              </Touch>
+            );
+          })}
+        </Row>
+      </View>
       {editing && (
         <Reveal style={{ gap: 10 }}>
           <Field

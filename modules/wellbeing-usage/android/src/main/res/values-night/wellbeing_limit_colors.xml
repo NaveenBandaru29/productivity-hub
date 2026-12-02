@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wellbeing_limit_background">#161A20</color>
+    <color name="wellbeing_limit_text">#F5F6F8</color>
+    <color name="wellbeing_limit_surface">#242A33</color>
+    <color name="wellbeing_limit_action">#B5D8FF</color>
+    <color name="wellbeing_limit_on_action">#10283F</color>
+</resources>

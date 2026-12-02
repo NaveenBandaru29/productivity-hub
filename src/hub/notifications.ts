@@ -1,4 +1,5 @@
 import * as N from "expo-notifications";
+import deviceStorage from "expo-sqlite/kv-store";
 import { Alert, Linking, Platform } from "react-native";
 import { router } from "expo-router";
 import { settings, useHub, write } from "./storage";
@@ -39,13 +40,28 @@ export async function configureAlerts() {
     },
   ]);
 }
+const permissionPromptKey = "notifications.permission-prompted";
+async function requestPermissionIfNeeded() {
+  const current = await N.getPermissionsAsync();
+  if (current.granted || !current.canAskAgain) return current;
+  if (await deviceStorage.getItemAsync(permissionPromptKey)) return current;
+
+  const permission = await N.requestPermissionsAsync();
+  await deviceStorage.setItemAsync(permissionPromptKey, "1");
+  return permission;
+}
+
+let permissionRequest: ReturnType<typeof requestPermissionIfNeeded> | undefined;
+export function offerNotificationPermission() {
+  permissionRequest ??= requestPermissionIfNeeded().finally(() => {
+    permissionRequest = undefined;
+  });
+  return permissionRequest;
+}
+
 export async function requestAlerts() {
   await configureAlerts();
-  const current = await N.getPermissionsAsync();
-  const permission =
-    !current.granted && current.canAskAgain
-      ? await N.requestPermissionsAsync()
-      : current;
+  const permission = await offerNotificationPermission();
   if (!permission.granted)
     Alert.alert("Reminder saved", "Turn on notifications to get an alert.", [
       { text: "Later" },

@@ -1,9 +1,14 @@
 import * as Notifications from "expo-notifications";
-import { Platform } from "react-native";
+import { Linking, Platform } from "react-native";
+import { openUsageNotificationSettings } from "./usage";
 
 export async function notificationAccess() {
   return (await Notifications.getPermissionsAsync()).granted;
 }
+export async function openWellbeingNotificationSettings() {
+  if (!await openUsageNotificationSettings()) await Linking.openSettings();
+}
+
 export async function requestWellbeingAlerts() {
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync("wellbeing", {

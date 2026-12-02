@@ -1,17 +1,20 @@
+import { useKeyboardField } from "../hub/keyboard-scroll";
 import { Reveal } from "../hub/motion";
 import { RepeatFields, repeatLabels } from "./repeat-fields";
 import { quickAdd } from "./quick-add";
 import React, { useRef, useState } from "react";
-import { Alert, Platform, TextInput, View, Switch, Text } from "react-native";
+import { Alert, Platform, TextInput, View, Text } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
 import { useHub, write } from "../hub/storage";
 import { selectReminders, eventRow } from "./records";
 import type { Row as StoredRow } from "../hub/backup";
 import { requestAlerts } from "../hub/notifications";
-import { Page, Panel, Field, Btn, Row, Label, run, useColors } from "../hub/ui";
-import { Icon, type IconName } from "../hub/icons";
+import { Page, Panel, Field, Btn, IconTile, Row, Label, run, useColors } from "../hub/ui";
+import type { IconName } from "../hub/icons";
+import { spacing, typography } from "../hub/design";
 import { Picker } from "../hub/picker";
+import { ToggleSwitch } from "../hub/toggle-switch";
 import { saveReminder, remove } from "./actions";
 import {
   Details,
@@ -23,6 +26,18 @@ import {
   emptyEvent,
   dateSchema,
 } from "./model";
+function ReminderTitleInput(props: React.ComponentProps<typeof TextInput>) {
+  const keyboard = useKeyboardField<React.ComponentRef<typeof TextInput>>();
+  return (
+    <TextInput
+      {...props}
+      ref={keyboard.ref}
+      onFocus={event => { keyboard.reveal(); props.onFocus?.(event); }}
+      onBlur={event => { keyboard.blur(); props.onBlur?.(event); }}
+    />
+  );
+}
+
 function ScheduleRow({
   icon,
   label,
@@ -43,9 +58,9 @@ function ScheduleRow({
         gap: 8,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Icon name={icon} size={19} color={c.accent} />
-        <Text style={{ color: c.fg, fontSize: 16, fontWeight: "500" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+        <IconTile icon={icon} size={32} />
+        <Text style={{ color: c.fg, ...typography.body, fontWeight: "600" }}>
           {label}
         </Text>
       </View>
@@ -164,7 +179,8 @@ export function Editor() {
           <Btn title="Close reminder" icon="close" iconOnly onPress={close} />
         }
       >
-        <Label>{item.details.title}</Label>
+        <Panel title={item.details.title}>
+        <Row>
         {[5, 10, 15].map((minutes) => (
           <Btn
             key={minutes}
@@ -184,6 +200,8 @@ export function Editor() {
             }
           />
         ))}
+        </Row>
+        </Panel>
       </Page>
     );
   return (
@@ -195,31 +213,13 @@ export function Editor() {
       }
     >
       <Panel>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-            flexWrap: "wrap",
-          }}
-        >
-          <View
-            style={{
-              width: 46,
-              height: 46,
-              borderRadius: 16,
-              backgroundColor: c.wash,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Icon name="bell" color={c.accent} size={24} />
-          </View>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: spacing.sm }}>
+          <Label bold>Details</Label>
           <Row>
             {!item && (
               <Btn
                 icon="quick"
+                quiet
                 title="Quick Add"
                 selected={quick}
                 onPress={() => setQuick(!quick)}
@@ -227,6 +227,7 @@ export function Editor() {
             )}
             <Btn
               icon="star"
+              quiet
               iconOnly
               title={details.star ? "Unstar reminder" : "Star reminder"}
               selected={details.star}
@@ -255,10 +256,11 @@ export function Editor() {
             />
           </Reveal>
         )}
-        <TextInput
+        <ReminderTitleInput
           accessibilityLabel="Title"
-          onFocus={() => setTitleFocused(true)}
-          onBlur={() => setTitleFocused(false)}
+          autoCapitalize="sentences"
+          onFocus={() => { setTitleFocused(true); }}
+          onBlur={() => { setTitleFocused(false); }}
           autoFocus={!item}
           placeholder="Reminder title"
           placeholderTextColor={c.muted}
@@ -269,14 +271,17 @@ export function Editor() {
           }}
           style={{
             color: c.fg,
-            fontSize: 27,
+            fontSize: 24,
             fontWeight: "600",
-            letterSpacing: -0.8,
-            minHeight: 58,
+            letterSpacing: -0.65,
+            minHeight: 50,
             paddingVertical: 8,
             paddingHorizontal: 2,
             borderBottomWidth: 1,
-            outlineWidth: 0,
+            outlineWidth: titleFocused ? 2 : 0,
+            outlineOffset: 2,
+            outlineStyle: "solid",
+            outlineColor: titleError ? c.danger : c.accent,
             borderColor: titleError
               ? c.danger
               : titleFocused
@@ -374,7 +379,7 @@ export function Editor() {
           </Row>
         </>
       )}
-      <Panel>
+      <Panel title="Schedule">
         <ScheduleRow icon="calendar" label="Date">
           <Picker
             mode="date"
@@ -384,13 +389,10 @@ export function Editor() {
         </ScheduleRow>
         <View style={{ height: 1, backgroundColor: c.border }} />
         <ScheduleRow icon="light" label="All day">
-          <Switch
-            accessibilityLabel="All day"
+          <ToggleSwitch
+            label="All day"
             value={!details.time}
             onValueChange={(allDay) => field("time", allDay ? null : "09:00")}
-            trackColor={{ true: c.accentFill, false: c.border }}
-            thumbColor={details.time ? c.muted : c.onAccent}
-            {...(Platform.OS === "web" && { activeThumbColor: c.onAccent })}
           />
         </ScheduleRow>
         {details.time && (
@@ -437,6 +439,8 @@ export function Editor() {
       {item && (
         <Btn
           icon="delete"
+          danger
+          quiet
           title="Delete reminder"
           disabled={busy}
           onPress={() => {

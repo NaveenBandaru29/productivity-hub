@@ -4,18 +4,26 @@ import { randomUUID } from "expo-crypto";
 import { useLocalSearchParams } from "expo-router";
 import { Btn, Field, Label, Panel, Row, useNow } from "../hub/ui";
 import { useHub, write, mutateRows } from "../hub/storage";
+import { SettingsToggle } from "../hub/settings-ui";
 import type { Row as StoredRow } from "../hub/backup";
 import { dayKey } from "../reminders/model";
 import {
   boundLimits,
+  boundLimitGroups,
   limitProgress,
+  elapsedLimitDates,
   type Limit,
   type LimitBinding,
+  type LimitPeriod,
+  type LimitGroup,
 } from "./limits";
 import { enableWarnings, usePreferences } from "./preferences";
-import { useWellbeingUsage } from "./usage-context";
+import { openWellbeingNotificationSettings } from "./notification-access";
+import { refreshUsage, useWellbeingUsage } from "./usage-context";
 import { duration } from "./reports";
 import { CoverageNote } from "./reports-panels";
+import { ActionRow, CardHeading, Choices, ProgressMeter } from "./ui";
+import { RestrictionAccess } from "./restriction-access";
 
 const categories = [
   "Accessibility",
@@ -33,21 +41,46 @@ type Target = { target: string; label: string };
 type Entry = ReturnType<typeof boundLimits>[number];
 type Draft = {
   id: string;
+  period: LimitPeriod;
   kind: Limit["targetKind"];
   target: Target | null;
   minutes: string;
   enabled: boolean;
   warn: boolean;
+  block: boolean;
+  graceMinutes: string;
+  dayOverrides: { dayOfWeek: number; minutes: string }[];
 };
 
-function draftFor(entry?: Entry): Draft {
+const DAYS_OF_WEEK = [
+  { name: "Sun", index: 0 },
+  { name: "Mon", index: 1 },
+  { name: "Tue", index: 2 },
+  { name: "Wed", index: 3 },
+  { name: "Thu", index: 4 },
+  { name: "Fri", index: 5 },
+  { name: "Sat", index: 6 },
+];
+
+function defaultDayOverrides(): { dayOfWeek: number; minutes: string }[] {
+  return DAYS_OF_WEEK.map((d) => ({ dayOfWeek: d.index, minutes: "" }));
+}
+
+function draftFor(entry?: Entry, period: LimitPeriod = "daily"): Draft {
   return {
     id: entry?.rule.id ?? randomUUID(),
+    period: entry?.rule.period ?? period,
     kind: entry?.rule.targetKind ?? "app",
     target: entry?.binding ?? null,
     minutes: String(entry?.rule.minutes ?? 30),
     enabled: entry?.rule.enabled ?? true,
     warn: entry?.rule.warnAt80 ?? false,
+    block: entry?.binding?.blockWhenReached === true,
+    graceMinutes: String(entry?.rule.graceMinutes ?? 0),
+    dayOverrides: defaultDayOverrides().map(day => {
+      const saved = entry?.rule.dayOverrides.find(value => value.dayOfWeek === day.dayOfWeek);
+      return saved ? { ...day, minutes: String(saved.minutes) } : day;
+    }),
   };
 }
 
@@ -70,20 +103,49 @@ function ruleRow(rule: Limit, deleted = false): StoredRow {
   };
 }
 
+function groupRow(group: LimitGroup, deleted = false): StoredRow {
+  return {
+    kind: "wellbeing.limitGroup",
+    id: group.id,
+    value: group,
+    updated: 0,
+    deleted,
+  };
+}
+
+const limitSections = [
+  { value: "limits", label: "Limits", icon: "time" },
+  { value: "groups", label: "Groups", icon: "list" },
+] as const;
+const limitPeriods = (["daily", "weekly", "monthly"] as const).map((value) => ({
+  value,
+  label: periodLabel(value),
+}));
+
+function periodLabel(period: LimitPeriod): string {
+  switch (period) {
+    case "daily": return "Daily";
+    case "weekly": return "Weekly";
+    case "monthly": return "Monthly";
+  }
+}
+
 export function LimitsPanel() {
   const rows = useHub((s) => s.rows);
   const { days, status } = useWellbeingUsage();
   const preferences = usePreferences();
   const today = dayKey(useNow());
-  const day = days.find(
-    (d) => d.date === today && d.coverage !== "unavailable",
-  );
+  const [activePeriod, setActivePeriod] = useState<LimitPeriod>("daily");
+  const [activeTab, setActiveTab] = useState<"limits" | "groups">("limits");
   const entries = boundLimits(rows);
+  const groups = boundLimitGroups(rows);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [groupDraft, setGroupDraft] = useState<{ id: string; name: string; limitIds: string[]; enabled: boolean } | null>(null);
   const [confirmExtend, setConfirmExtend] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
+  const [alertsDenied, setAlertsDenied] = useState(false);
   const params = useLocalSearchParams<{
     target?: string;
     targetKind?: string;
@@ -117,28 +179,43 @@ export function LimitsPanel() {
   }, [params.target, params.targetKind]);
   function edit(entry?: Entry) {
     setQuery("");
-    setDraft(draftFor(entry));
+    setDraft(draftFor(entry, activePeriod));
   }
   function change(updates: Partial<Draft>) {
     setDraft((d) => d && { ...d, ...updates });
+  }
+  function editGroup(group?: LimitGroup) {
+    setQuery("");
+    setGroupDraft({
+      id: group?.id ?? randomUUID(),
+      name: group?.name ?? "",
+      limitIds: group?.limitIds ?? [],
+      enabled: group?.enabled ?? true,
+    });
   }
   async function save() {
     if (!draft || busy) return;
     const minutes = Number(draft.minutes);
     if (!/^\d+$/.test(draft.minutes) || minutes < 1 || minutes > 1440)
-      throw new Error("Enter a daily limit from 1 to 1440 minutes.");
-    const existing = boundLimits(useHub.getState().rows);
+      throw new Error(`Enter a ${periodLabel(draft.period)} limit from 1 to 1440 minutes.`);
+    const graceMinutes = Number(draft.graceMinutes);
+    if (!/^\d+$/.test(draft.graceMinutes) || graceMinutes < 0 || graceMinutes > 1440)
+      throw new Error("Enter grace minutes from 0 to 1440.");
+    const overrides = draft.dayOverrides.filter(day => day.minutes.trim() !== "");
+    if (overrides.some(day => !/^\d+$/.test(day.minutes) || Number(day.minutes) < 1 || Number(day.minutes) > 1440))
+      throw new Error("Enter a weekday allowance from 1 to 1440 minutes or leave it blank.");
     setBusy(true);
     try {
-      const previous = existing.find((e) => e.rule.id === draft.id);
       const rule: Limit = {
         id: draft.id,
         targetKind: draft.kind,
         minutes,
         enabled: draft.enabled,
         warnAt80: draft.warn,
+        period: draft.period,
+        graceMinutes,
+        dayOverrides: overrides.map(day => ({ dayOfWeek: day.dayOfWeek, minutes: Number(day.minutes) })),
       };
-      if (draft.warn && !previous?.rule.warnAt80) await enableWarnings();
       await mutateRows((rows) => {
         const latest = boundLimits(rows);
         if (
@@ -147,11 +224,14 @@ export function LimitsPanel() {
             (e) =>
               e.rule.id !== draft.id &&
               e.rule.targetKind === draft.kind &&
-              e.binding?.target === draft.target?.target,
+              e.binding?.target === draft.target?.target &&
+              e.rule.period === draft.period,
           )
         )
-          throw new Error("A limit already exists for this target.");
+          throw new Error("A limit already exists for this target and period.");
         const current = latest.find((e) => e.rule.id === rule.id);
+        // Clearing a target leaves a local tombstone with the last spent extension.
+        const storedBinding = rows.find(row => row.kind === "wellbeing.binding" && row.id === rule.id);
         const changes = [ruleRow(rule)];
         if (draft.target)
           changes.push(
@@ -159,14 +239,29 @@ export function LimitsPanel() {
               ruleId: rule.id,
               target: draft.target.target,
               label: draft.target.label,
-              extendedDate: current?.binding?.extendedDate ?? null,
+              ...(draft.period === "daily" && draft.block && { blockWhenReached: true }),
+              extendedDate: storedBinding?.kind === "wellbeing.binding" ? storedBinding.value.extendedDate : null,
             }),
           );
         else if (current?.binding)
           changes.push(bindingRow(current.binding, true));
         return changes;
       });
+      setActivePeriod(rule.period);
+      setActiveTab("limits");
       setDraft(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function saveGroup() {
+    if (!groupDraft || busy) return;
+    const name = groupDraft.name.trim();
+    if (!name || name.length > 50) throw new Error("Enter a group name of 1 to 50 characters.");
+    setBusy(true);
+    try {
+      await write([groupRow({ ...groupDraft, name })]);
+      setGroupDraft(null);
     } finally {
       setBusy(false);
     }
@@ -184,35 +279,101 @@ export function LimitsPanel() {
     (a, b) =>
       Number(b.rule.id === params.ruleId) - Number(a.rule.id === params.ruleId),
   );
+  // Filter entries by active period
+  const periodEntries = sortedEntries.filter((e) => e.rule.period === activePeriod);
+
+
   return (
     <>
-      <Panel title="App Limits">
-        <Label small>
-          Set daily reminders for an app or category. Android checks usage
-          periodically. Apps stay available when you reach a limit.
-        </Label>
-        {day && <CoverageNote dates={[today]} />}
+      <Panel tinted>
+        <CardHeading icon="bell" title="Time allowances"
+          detail={status?.restrictionSupported
+            ? "Choose an advisory or blocking action for each daily limit."
+            : "Daily limits can send advisory alerts on supported Android builds."} />
+        {activeTab === "limits" && <CoverageNote dates={elapsedLimitDates(activePeriod, today)} />}
         {status?.supported &&
           (!preferences.warnings || !status.notificationsGranted) && (
             <>
               <Label small>
-                Limit notifications are off. You can still see progress here.
+                Enable notifications to know when a daily limit is reached. You can also choose an early warning per limit.
               </Label>
-              <Btn
-                title="Enable limit notifications"
-                onPress={enableWarnings}
-              />
+              {!preferences.warnings && (
+                <Btn
+                  title="Enable limit notifications"
+                  onPress={async () => {
+                    setAlertsDenied(!await enableWarnings());
+                    await refreshUsage();
+                  }}
+                />
+              )}
+              {(alertsDenied || (preferences.warnings && !status.notificationsGranted)) && (
+                <Btn title="Open notification settings" icon="settings" onPress={openWellbeingNotificationSettings} />
+              )}
             </>
           )}
-        {!entries.length && <Label>No limits yet.</Label>}
-        <Btn icon="plus" title="Add daily limit" onPress={() => edit()} />
+        <Choices label="Limit settings" sliding options={limitSections} value={activeTab} onChange={setActiveTab} />
+        {activeTab === "limits" && (
+          <>
+            <Choices label="Limit period" sliding options={limitPeriods} value={activePeriod} onChange={setActivePeriod} />
+            {!periodEntries.length && <Label small>No {activePeriod} limits yet.</Label>}
+            <Row>
+              <Btn primary icon="plus" title={"Add " + periodLabel(activePeriod) + " limit"} onPress={() => edit()} />
+            </Row>
+          </>
+        )}
       </Panel>
+      {activeTab === "groups" && (
+        <Panel>
+          <CardHeading icon="list" title="Limit groups"
+            detail="Pause or resume several limits together." />
+          <Row>
+            <Btn primary icon="plus" title="New group" onPress={() => editGroup()} />
+          </Row>
+          {groups.length === 0 && (
+            <Label small>No groups yet.</Label>
+          )}
+          {groups.map((g) => (
+            <Panel key={g.id} title={g.name}>
+              <Label>
+                {entries.filter(entry => g.limitIds.includes(entry.rule.id)).length} limits • {g.enabled ? "Enabled" : "Paused"}
+              </Label>
+              <Row>
+                <Btn title="Edit" onPress={() => editGroup(g)} />
+                <Btn
+                  title={g.enabled ? "Pause" : "Resume"}
+                  onPress={() => write([groupRow({ ...g, enabled: !g.enabled })])}
+                />
+                <Btn
+                  title="Remove"
+                  onPress={() => setConfirmDelete(g.id)}
+                />
+              </Row>
+              {confirmDelete === g.id && (
+                <Row>
+                  <Btn
+                    title="Confirm removal"
+                    danger
+                    onPress={async () => {
+                      await write([groupRow(g, true)]);
+                      setConfirmDelete(null);
+                    }}
+                  />
+                  <Btn
+                    title="Cancel"
+                    onPress={() => setConfirmDelete(null)}
+                  />
+                </Row>
+              )}
+            </Panel>
+          ))}
+        </Panel>
+      )}
       {draft && (
         <Panel
           title={
             entries.some((e) => e.rule.id === draft.id)
               ? "Edit limit"
-              : "New daily limit"
+              : "New " + periodLabel(draft.period) + " limit"
           }
         >
           <Row>
@@ -223,7 +384,7 @@ export function LimitsPanel() {
                 selected={draft.kind === kind}
                 onPress={() => {
                   if (kind !== draft.kind) {
-                    change({ kind, target: null });
+                    change({ kind, target: null, block: false });
                     setQuery("");
                   }
                 }}
@@ -240,16 +401,18 @@ export function LimitsPanel() {
             value={query}
             onChangeText={setQuery}
           />
-          <Row>
-            {matching.map((choice) => (
-              <Btn
-                key={choice.target}
-                title={choice.label}
-                selected={draft.target?.target === choice.target}
-                onPress={() => change({ target: choice })}
-              />
-            ))}
-          </Row>
+          {matching.map((choice) => (
+            <ActionRow
+              key={choice.target}
+              icon={draft.kind === "app" ? "apps" : "list"}
+              packageName={draft.kind === "app" ? choice.target : undefined}
+              title={choice.label}
+              selected={draft.target?.target === choice.target}
+              onPress={() => {
+                if (draft.target?.target !== choice.target) change({ target: choice, block: false });
+              }}
+            />
+          ))}
           {!matching.length && (
             <Label small>
               {choices.length
@@ -258,11 +421,30 @@ export function LimitsPanel() {
             </Label>
           )}
           <Field
-            label="Daily limit in minutes"
+            label={periodLabel(draft.period) + " limit in minutes"}
             keyboardType="number-pad"
             value={draft.minutes}
             onChangeText={(minutes) => change({ minutes })}
           />
+          <Field
+            label="Grace minutes before the 80% warning"
+            keyboardType="number-pad"
+            value={draft.graceMinutes}
+            onChangeText={graceMinutes => change({ graceMinutes })}
+          />
+          <Label small>Weekday allowances are optional. Leave a day blank to use the standard limit.</Label>
+          {draft.dayOverrides.map(day => (
+            <Field
+              key={day.dayOfWeek}
+              label={DAYS_OF_WEEK[day.dayOfWeek].name + " allowance in minutes"}
+              value={day.minutes}
+              onChangeText={minutes => change({
+                dayOverrides: draft.dayOverrides.map(override =>
+                  override.dayOfWeek === day.dayOfWeek ? { ...override, minutes } : override),
+              })}
+              keyboardType="number-pad"
+            />
+          ))}
           <Row>
             <Btn
               title={draft.enabled ? "Limit enabled" : "Limit paused"}
@@ -275,6 +457,21 @@ export function LimitsPanel() {
               onPress={() => change({ warn: !draft.warn })}
             />
           </Row>
+          {draft.period === "daily" && !!draft.target && status?.restrictionSupported && (
+            <>
+              <SettingsToggle title="Block when limit is reached" icon="system" enabled={draft.block}
+                onChange={block => change({ block })} />
+              <Label small>
+                {draft.block
+                  ? "Blocking applies after measured usage reaches the allowance. A pause or confirmed extension can restore access."
+                  : "Advisory mode keeps apps available and shows your usage progress."}
+              </Label>
+              {draft.block && !status.restrictionConnected && <RestrictionAccess status={status} />}
+              {draft.block && (!status.granted || !status.enabled) && (
+                <Label small>Connect and enable Usage Access before Android can enforce this limit.</Label>
+              )}
+            </>
+          )}
           <Row>
             <Btn primary title="Save limit" disabled={busy} onPress={save} />
             <Btn
@@ -285,51 +482,108 @@ export function LimitsPanel() {
           </Row>
         </Panel>
       )}
-      {sortedEntries.map(({ rule, binding }) => {
-        const progress =
-          binding && day ? limitProgress(rule, binding, day) : null;
+      {groupDraft && (
+        <Panel title="Edit group">
+          <Field
+            label="Group name"
+            value={groupDraft.name}
+            onChangeText={(name) => setGroupDraft({ ...groupDraft, name })}
+          />
+          <Label small>Select limits to include in this group:</Label>
+          {sortedEntries.map((entry) => (
+            <Row key={entry.rule.id}>
+              <Btn
+                title={entry.binding?.label ?? entry.rule.targetKind}
+                selected={groupDraft.limitIds.includes(entry.rule.id)}
+                onPress={() => {
+                  const newIds = groupDraft.limitIds.includes(entry.rule.id)
+                    ? groupDraft.limitIds.filter((id) => id !== entry.rule.id)
+                    : [...groupDraft.limitIds, entry.rule.id];
+                  setGroupDraft({ ...groupDraft, limitIds: newIds });
+                }}
+              />
+            </Row>
+          ))}
+          <Row>
+            <Btn
+              title={groupDraft.enabled ? "Enabled" : "Paused"}
+              selected={groupDraft.enabled}
+              onPress={() => setGroupDraft({ ...groupDraft, enabled: !groupDraft.enabled })}
+            />
+          </Row>
+          <Row>
+            <Btn primary title="Save" disabled={busy} onPress={saveGroup} />
+            <Btn title="Cancel" disabled={busy} onPress={() => setGroupDraft(null)} />
+          </Row>
+        </Panel>
+      )}
+      {activeTab === "limits" && periodEntries.map(({ rule, binding, pausedByGroup }) => {
+        const active = rule.enabled && !pausedByGroup;
+        const progress = binding ? limitProgress(rule, binding, days, today) : null;
         return (
-          <Panel
-            key={rule.id}
-            title={
-              binding?.label ??
-              (rule.targetKind === "app"
-                ? "Unbound app limit"
-                : "Unbound category limit")
-            }
-          >
+          <Panel key={rule.id}>
+            <CardHeading
+              icon={rule.targetKind === "app" ? "apps" : "list"}
+              packageName={rule.targetKind === "app" ? binding?.target : undefined}
+              title={binding?.label ?? "Unbound " + rule.targetKind + " limit"}
+            />
             <Label>
-              {rule.minutes} min daily · {rule.enabled ? "Enabled" : "Paused"}
+              {periodLabel(rule.period)}: {rule.minutes} min • {!rule.enabled ? "Paused" : pausedByGroup ? "Paused by group" : "Enabled"}
               {rule.warnAt80 ? " · 80% warning" : ""}
+              {rule.graceMinutes > 0 && " · " + rule.graceMinutes + " min grace"}
             </Label>
+            {binding && rule.period === "daily" && (
+              <Label small>
+                {binding.blockWhenReached && status?.restrictionSupported
+                  ? !active
+                    ? "Blocking paused"
+                    : status?.restrictionConnected && status.granted && status.enabled
+                      ? "Blocking enabled · at the daily limit"
+                      : "Blocking chosen · device access needed"
+                  : "Advisory limit"}
+              </Label>
+            )}
             {!binding ? (
               <Label small>
                 Choose a target on this device to activate this rule.
               </Label>
-            ) : !progress ? (
-              <Label small>Today's usage is unavailable.</Label>
+            ) : !progress || progress.coverage === "unavailable" ? (
+              <Label small>No usage data for this period.</Label>
             ) : (
               <>
                 <Label>
                   {duration(progress.usedMs)} of {duration(progress.budgetMs)}{" "}
-                  used{day?.coverage === "partial" ? " · partial coverage" : ""}
+                  used{progress.coverage === "partial" ? " · partial coverage" : ""}
                 </Label>
-                {rule.enabled && progress.threshold === 100 && (
-                  <Label bold>Daily limit reached</Label>
+                <ProgressMeter
+                  value={progress.usedMs / progress.budgetMs}
+                  label={periodLabel(rule.period) + " limit used"}
+                  warning={active && progress.threshold === 100}
+                />
+                {active && progress.threshold === 100 && (
+                  <Label bold>
+                    {periodLabel(rule.period)} limit reached
+                  </Label>
                 )}
-                {rule.enabled && rule.warnAt80 && progress.threshold === 80 && (
-                  <Label>80% of this limit used</Label>
+                {active && rule.warnAt80 && progress.threshold === 80 && (
+                  rule.graceMinutes > 0 ? (
+                    <Label>
+                      80% warning · {rule.graceMinutes}-minute grace elapsed
+                    </Label>
+                  ) : (
+                    <Label>80% of this limit used</Label>
+                  )
                 )}
                 {progress.extended && (
                   <Label small>Today's 10-minute extension is active.</Label>
                 )}
-                {rule.enabled &&
+                {active &&
                   progress.threshold === 100 &&
                   !progress.extended &&
                   (confirmExtend === rule.id ? (
                     <View style={{ gap: 8 }}>
                       <Label>
-                        Add 10 minutes to today's budget? Each limit has one
+                        Add 10 minutes to this limit? Each limit has one
                         extension per local day.
                       </Label>
                       <Row>
@@ -337,22 +591,15 @@ export function LimitsPanel() {
                           primary
                           title="Confirm extension"
                           onPress={async () => {
+                            const date = dayKey(new Date());
                             await mutateRows((rows) => {
                               const current = boundLimits(rows).find(
                                 (e) => e.rule.id === rule.id,
                               );
-                              const date = dayKey(new Date());
                               if (
-                                !day ||
-                                day.date !== date ||
                                 !current?.binding ||
-                                !current.rule.enabled ||
-                                current.binding.extendedDate === date ||
-                                limitProgress(
-                                  current.rule,
-                                  current.binding,
-                                  day,
-                                ).threshold !== 100
+                                !current.rule.enabled || current.pausedByGroup ||
+                                (current.binding.extendedDate !== null && current.binding.extendedDate >= date)
                               )
                                 return [];
                               return [
@@ -382,7 +629,7 @@ export function LimitsPanel() {
             <Row>
               <Btn
                 title={binding ? "Edit limit" : "Choose target"}
-                onPress={() => edit({ rule, binding })}
+                onPress={() => edit({ rule, binding, pausedByGroup })}
               />
               <Btn
                 title={rule.enabled ? "Pause" : "Resume"}
@@ -400,9 +647,12 @@ export function LimitsPanel() {
                 <Btn
                   title="Confirm removal"
                   onPress={async () => {
-                    await write([
+                    await mutateRows(rows => [
                       ruleRow(rule, true),
                       ...(binding ? [bindingRow(binding, true)] : []),
+                      ...boundLimitGroups(rows)
+                        .filter(group => group.limitIds.includes(rule.id))
+                        .map(group => groupRow({ ...group, limitIds: group.limitIds.filter(id => id !== rule.id) })),
                     ]);
                     if (draft?.id === rule.id) setDraft(null);
                     setConfirmDelete(null);

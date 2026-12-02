@@ -2,22 +2,39 @@ import * as SQLite from "expo-sqlite";
 import { type Row, recordSchema } from "./backup";
 import { reminderMigration, reminderTables } from "../reminders/migration";
 import { wellbeingMigration, wellbeingTables } from "../wellbeing/records";
-const dbPromise = SQLite.openDatabaseAsync("productivity-hub.db");
-const ready = dbPromise.then(async (db) => {
-  await db.execAsync(
-    "PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS hub_settings (id TEXT PRIMARY KEY, updated INTEGER NOT NULL, body TEXT NOT NULL);" +
-      reminderMigration + wellbeingMigration,
-  );
-  return db;
-});
+import { waterMigration, waterTables } from "../water/model";
+let ready: Promise<SQLite.SQLiteDatabase> | undefined;
+
+async function openDatabase() {
+  const db = await SQLite.openDatabaseAsync("productivity-hub.db");
+  try {
+    await db.execAsync(
+      "PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS hub_settings (id TEXT PRIMARY KEY, updated INTEGER NOT NULL, body TEXT NOT NULL);" +
+        reminderMigration + wellbeingMigration + waterMigration,
+    );
+    return db;
+  } catch (error) {
+    await db.closeAsync();
+    throw error;
+  }
+}
+
+function database() {
+  return ready ??= openDatabase().catch(error => {
+    ready = undefined;
+    throw error;
+  });
+}
+
 const tables = {
   "hub.setting": "hub_settings",
   ...reminderTables,
   ...wellbeingTables,
+  ...waterTables,
 } as const;
 
 export async function loadRecords() {
-  const db = await ready;
+  const db = await database();
   const rows = await db.getAllAsync<{ body: string }>(
     Object.values(tables)
       .map((t) => "SELECT body FROM " + t)
@@ -26,7 +43,7 @@ export async function loadRecords() {
   return rows.map((r) => recordSchema.parse(JSON.parse(r.body)));
 }
 export async function saveRecords(valid: Row[], importing: boolean) {
-  const db = await ready;
+  const db = await database();
   await db.withExclusiveTransactionAsync(async (tx) => {
     for (const row of valid) {
       const table = tables[row.kind];

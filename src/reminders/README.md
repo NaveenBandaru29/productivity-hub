@@ -35,7 +35,7 @@ The model stores dates as local `YYYY-MM-DD` values and time as `HH:mm`. An occu
 
 Repeat rules support daily, weekly on selected weekdays, and monthly. Monthly defaults to the first of the month. A monthly rule on the 31st clamps to April 30, then returns to May 31. Editing one occurrence writes an override. Editing this and future reminders ends the original series and creates a successor. The split preserves completed future exceptions as independent history records.
 
-Unfinished one-time reminders remain active after their date. Older unfinished recurring occurrences can appear as missed in history. The editor can delete one occurrence or end the series from a selected occurrence. Completion, removal, and snooze changes are recorded with the affected occurrence. All reminder records participate in the hub’s [manual backup and restore](../../MINIMAL_PRODUCTIVITY_HUB.md#storage-and-restore).
+Unfinished one-time reminders remain active after their date. When overdue occurrences of a series coincide, the occurrence with the latest effective due time stays active. If the times match, the later original date wins. Earlier unfinished occurrences appear as missed in history. The editor can delete one occurrence or end the series from a selected occurrence. Completion, removal, and snooze changes are recorded with the affected occurrence. All reminder records participate in the hub’s [manual backup and restore](../../MINIMAL_PRODUCTIVITY_HUB.md#storage-and-restore).
 
 ## Alerts
 

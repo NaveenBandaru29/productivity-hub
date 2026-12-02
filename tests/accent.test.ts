@@ -1,3 +1,4 @@
+import { reservoirColors } from "../src/water/reservoir-colors";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { accentColors, contrast } from "../src/hub/accent";
@@ -36,4 +37,18 @@ test("changing the accent repaints the dark navigation and card surfaces", () =>
   }
   assert.ok(contrast(indigo.fg, indigo.surface) >= 4.5);
   assert.ok(contrast(indigo.muted, indigo.surface) >= 4.5);
+});
+
+test("hydration gradients follow the chosen accent and keep text readable", () => {
+  for (const hex of ["#316C56", "#5856D6", "#B75234", "#E9B942", "#FFFFFF", "#000000"]) {
+    for (const dark of [false, true]) {
+      const paint = reservoirColors(hex, dark);
+      for (const bg of [paint.deep, paint.shallow]) {
+        assert.ok(contrast(paint.light, bg) >= 4.5, hex + " secondary text on " + bg);
+        assert.ok(contrast(paint.text, bg) >= 4.5, hex + " heading on " + bg);
+      }
+      assert.notEqual(paint.liquid, reservoirColors("#1278B2", dark).liquid);
+    }
+  }
+  assert.notEqual(reservoirColors("#316C56", true).deep, reservoirColors("#316C56", false).deep);
 });

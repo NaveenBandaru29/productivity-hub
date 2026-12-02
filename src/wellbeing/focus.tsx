@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Text, View } from "react-native";
-import { router } from "expo-router";
+import { StyleSheet, Text, View } from "react-native";
 import { Btn, Field, Label, Panel, Row, useColors } from "../hub/ui";
+import { layout, spacing, typography } from "../hub/design";
 import { Picker } from "../hub/picker";
+import { formatDate } from "../hub/format-date";
+import { Reveal } from "../hub/motion";
+import { CardHeading, Choices, ProgressMeter, StatusRow } from "./ui";
 import { useHub, useTimeFormat } from "../hub/storage";
 import { clockTime, formatTime, type TimeFormat } from "../hub/format-time";
 import { useWellbeingUsage } from "./usage-context";
@@ -25,15 +28,7 @@ import {
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function dateTime(stamp: number, format: TimeFormat) {
   const date = new Date(stamp);
-  return (
-    date.toLocaleDateString(undefined, {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    }) +
-    " · " +
-    formatTime(clockTime(date.getHours(), date.getMinutes()), format)
-  );
+  return formatDate(date) + " · " + formatTime(clockTime(date.getHours(), date.getMinutes()), format);
 }
 
 function ActiveSession({ session }: { session: FocusSession }) {
@@ -45,53 +40,22 @@ function ActiveSession({ session }: { session: FocusSession }) {
     return () => clearInterval(interval);
   }, []);
   const left = Math.max(0, Math.ceil((session.endAt - now) / 1000));
-  const percent = Math.min(
-    100,
-    Math.max(
-      0,
-      Math.floor(
-        ((now - session.startAt) / (session.endAt - session.startAt)) * 100,
-      ),
-    ),
-  );
+  const progress = (now - session.startAt) / (session.endAt - session.startAt);
+  const detail = (session.source === "instant" ? "Instant session" : "Scheduled session") +
+    " · " + Math.round((session.endAt - session.startAt) / 60000) + " min";
   return (
-    <Panel title={session.name}>
-      <Text
-        accessibilityLabel={
-          Math.floor(left / 60) +
-          " minutes and " +
-          (left % 60) +
-          " seconds remaining"
-        }
-        style={{
-          color: c.fg,
-          fontSize: 42,
-          fontWeight: "600",
-          fontVariant: ["tabular-nums"],
-        }}
-      >
-        {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
-      </Text>
-      <View
-        accessible
-        accessibilityRole="progressbar"
-        accessibilityLabel="Session progress"
-        accessibilityValue={{ min: 0, max: 100, now: percent }}
-        style={{
-          height: 6,
-          borderRadius: 3,
-          backgroundColor: c.wash,
-          overflow: "hidden",
-        }}
-      >
-        <View
-          style={{ height: 6, width: `${percent}%`, backgroundColor: c.accent }}
-        />
+    <Panel tinted>
+      <CardHeading title={session.name} icon="time" detail={detail} />
+      <View style={[styles.timer, { backgroundColor: c.surface }]}>
+        <Label small>Time remaining</Label>
+        <Text
+          accessibilityLabel={Math.floor(left / 60) + " minutes and " + (left % 60) + " seconds remaining"}
+          style={[styles.countdown, { color: c.fg }]}
+        >
+          {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+        </Text>
+        <ProgressMeter value={progress} label="Session progress" />
       </View>
-      <Label small>
-        {session.source === "instant" ? "Instant session" : "Scheduled session"}{" "}
-        · {Math.round((session.endAt - session.startAt) / 60000)} min
-      </Label>
       {confirm ? (
         <>
           <Label>End this session early?</Label>
@@ -100,7 +64,7 @@ function ActiveSession({ session }: { session: FocusSession }) {
           </Label>
           <Row>
             <Btn title="Keep focusing" onPress={() => setConfirm(false)} />
-            <Btn title="End session" onPress={() => stopFocus(session.id)} />
+            <Btn title="End session" danger onPress={() => stopFocus(session.id)} />
           </Row>
         </>
       ) : (
@@ -217,14 +181,21 @@ function TargetPicker({
   );
 }
 
+const focusModes = [
+  { value: "now", label: "Start now", icon: "time" },
+  { value: "repeat", label: "Schedule", icon: "calendar" },
+] as const;
+
 function FocusEditor({
   existing,
   targets: initialTargets,
   onDone,
+  onStarted,
 }: {
   existing?: FocusSchedule;
   targets?: FocusTargets;
   onDone: () => void;
+  onStarted?: () => void;
 }) {
   const [repeat, setRepeat] = useState(Boolean(existing));
   const [name, setName] = useState(existing?.name ?? "");
@@ -259,7 +230,10 @@ function FocusEditor({
           targets,
           existing?.id,
         );
-      else await startFocus(title, minutes, targets);
+      else {
+        await startFocus(title, minutes, targets);
+        onStarted?.();
+      }
       setNotice(repeat ? "Schedule saved." : "Session started.");
       onDone();
     } finally {
@@ -268,26 +242,20 @@ function FocusEditor({
     }
   }
   return (
-    <Panel title={existing ? "Edit schedule" : "New session"}>
+    <Panel>
+      <CardHeading title={existing ? "Edit schedule" : "New session"} icon="time"
+        detail="Choose how long you want to focus." />
       {!existing && (
-        <Row>
-          <Btn
-            title="Start now"
-            selected={!repeat}
-            onPress={() => {
-              setRepeat(false);
-              setNotice("");
-            }}
-          />
-          <Btn
-            title="Schedule"
-            selected={repeat}
-            onPress={() => {
-              setRepeat(true);
-              setNotice("");
-            }}
-          />
-        </Row>
+        <Choices
+          options={focusModes}
+          value={repeat ? "repeat" : "now"}
+          label="Focus session type"
+          sliding
+          onChange={(mode) => {
+            setRepeat(mode === "repeat");
+            setNotice("");
+          }}
+        />
       )}
       <Field
         label="Session name"
@@ -302,11 +270,19 @@ function FocusEditor({
         value={duration}
         onChangeText={setDuration}
       />
+      {!existing && (
+        <Row>
+          {[15, 25, 45, 60].map((preset) => (
+            <Btn key={preset} title={preset + " min"} selected={minutes === preset}
+              onPress={() => setDuration(String(preset))} />
+          ))}
+        </Row>
+      )}
       {!focusDuration.safeParse(minutes).success && (
         <Label small>Enter a whole number from 1 to 1,440.</Label>
       )}
       {repeat && (
-        <>
+        <Reveal style={styles.scheduleFields}>
           <Label small>Repeat on</Label>
           <Row>
             {weekdays.map((day, i) => (
@@ -326,7 +302,7 @@ function FocusEditor({
           </Row>
           <Label small>Local start time</Label>
           <Picker mode="time" value={time} onChange={setTime} />
-        </>
+        </Reveal>
       )}
       <TargetPicker targets={targets} onChange={setTargets} />
       {needsTargets && (
@@ -343,12 +319,12 @@ function FocusEditor({
         />
         {existing && <Btn title="Cancel editing" onPress={onDone} />}
       </Row>
-      {notice && <Label small>{notice}</Label>}
+      {notice ? <Label small>{notice}</Label> : null}
     </Panel>
   );
 }
 
-export function FocusPanel() {
+export function FocusPanel({ wide = false, onStarted }: { wide?: boolean; onStarted?: () => void } = {}) {
   const rows = useHub((s) => s.rows);
   const { sessions, schedules, bindings } = useMemo(
     () => selectFocus(rows),
@@ -366,106 +342,111 @@ export function FocusPanel() {
     .sort((a, b) => b.endedAt! - a.endedAt!);
   const editing = schedules.find((s) => s.id === edit);
   return (
-    <>
-      {active.map((s) => (
-        <ActiveSession key={s.id} session={s} />
-      ))}
-      <FocusEditor
-        key={editing?.id ?? "new"}
-        existing={editing}
-        targets={editing && bindings.get(editing.id)?.targets}
-        onDone={() => setEdit(null)}
-      />
-      <Panel title="Schedules">
-        {schedules.length === 0 && (
-          <Label small>No recurring sessions yet.</Label>
-        )}
-        {schedules.map((s) => {
-          const next = sessions.find(
-            (v) => v.scheduleId === s.id && v.status === "scheduled",
-          );
-          const needsTargets =
-            s.requiresTargets &&
-            !hasTargets(bindings.get(s.id)?.targets ?? timerOnly());
-          return (
-            <View key={s.id} style={{ gap: 6 }}>
-              <Label bold>{s.name}</Label>
-              <Label small>
-                {s.days
-                  .slice()
-                  .sort()
-                  .map((d) => weekdays[d])
-                  .join(", ")}{" "}
-                · {formatTime(s.time, format)} · {s.durationMinutes} min
-              </Label>
-              {needsTargets ? (
-                <Label small>Paused until you reselect device targets.</Label>
-              ) : (
-                next && (
-                  <Label small>Next · {dateTime(next.startAt, format)}</Label>
-                )
-              )}
-              {remove === s.id ? (
-                <>
-                  <Label>Remove this schedule?</Label>
+    <View style={[styles.stack, wide && styles.columns]}>
+      <View style={[styles.stack, wide && styles.main]}>
+        {active.map((s) => (
+          <Reveal key={s.id} exit={false}>
+            <ActiveSession session={s} />
+          </Reveal>
+        ))}
+        <FocusEditor
+          key={editing?.id ?? "new"}
+          existing={editing}
+          targets={editing && bindings.get(editing.id)?.targets}
+          onDone={() => setEdit(null)}
+          onStarted={onStarted}
+        />
+      </View>
+      <View style={[styles.stack, wide && styles.side]}>
+        <Panel>
+          <CardHeading title="Schedules" icon="calendar" />
+          {schedules.length === 0 && (
+            <Label small>No recurring sessions yet.</Label>
+          )}
+          {schedules.map((s) => {
+            const next = sessions.find(
+              (v) => v.scheduleId === s.id && v.status === "scheduled",
+            );
+            const needsTargets =
+              s.requiresTargets &&
+              !hasTargets(bindings.get(s.id)?.targets ?? timerOnly());
+            return (
+              <View key={s.id} style={styles.scheduleFields}>
+                <StatusRow icon="repeat" title={s.name}
+                  detail={
+                    s.days.slice().sort().map((d) => weekdays[d]).join(", ") +
+                    " · " + formatTime(s.time, format) + " · " + s.durationMinutes + " min"
+                  }
+                />
+                {needsTargets ? (
+                  <Label small>Paused until you reselect device targets.</Label>
+                ) : (
+                  next && (
+                    <Label small>Next · {dateTime(next.startAt, format)}</Label>
+                  )
+                )}
+                {remove === s.id ? (
+                  <>
+                    <Label>Remove this schedule?</Label>
+                    <Row>
+                      <Btn
+                        title="Keep schedule"
+                        onPress={() => setRemove(null)}
+                      />
+                      <Btn
+                        title="Confirm removal"
+                        onPress={async () => {
+                          await removeFocusSchedule(s.id);
+                          setRemove(null);
+                        }}
+                      />
+                    </Row>
+                  </>
+                ) : (
                   <Row>
                     <Btn
-                      title="Keep schedule"
-                      onPress={() => setRemove(null)}
+                      title={needsTargets ? "Reselect targets" : "Edit schedule"}
+                      onPress={() => setEdit(s.id)}
                     />
                     <Btn
-                      title="Confirm removal"
-                      onPress={async () => {
-                        await removeFocusSchedule(s.id);
-                        setRemove(null);
-                      }}
+                      title="Remove schedule"
+                      onPress={() => setRemove(s.id)}
                     />
                   </Row>
-                </>
-              ) : (
-                <Row>
-                  <Btn
-                    title={needsTargets ? "Reselect targets" : "Edit schedule"}
-                    onPress={() => setEdit(s.id)}
-                  />
-                  <Btn
-                    title="Remove schedule"
-                    onPress={() => setRemove(s.id)}
-                  />
-                </Row>
-              )}
-            </View>
-          );
-        })}
-      </Panel>
-      <Panel title="Session history">
-        {history.length === 0 && (
-          <Label small>Your finished sessions will appear here.</Label>
-        )}
-        {history.slice(0, limit).map((s) => (
-          <View key={s.id}>
-            <Label bold>{s.name}</Label>
-            <Label small>
-              {s.status === "completed" ? "Completed" : "Interrupted"} ·{" "}
-              {Math.floor((s.endedAt! - s.startAt) / 60000)} min ·{" "}
-              {dateTime(s.startAt, format)}
-            </Label>
-          </View>
-        ))}
-        {history.length > limit && (
-          <Btn
-            title="Show more sessions"
-            onPress={() => setLimit(limit + 10)}
-          />
-        )}
-      </Panel>
-    </>
+                )}
+              </View>
+            );
+          })}
+        </Panel>
+        <Panel>
+          <CardHeading title="Session history" icon="list" />
+          {history.length === 0 && (
+            <Label small>Your finished sessions will appear here.</Label>
+          )}
+          {history.slice(0, limit).map((s) => (
+            <StatusRow
+              key={s.id}
+              icon={s.status === "completed" ? "check" : "time"}
+              title={s.name}
+              detail={(s.status === "completed" ? "Completed" : "Interrupted") + " · " +
+                Math.floor((s.endedAt! - s.startAt) / 60000) + " min · " + dateTime(s.startAt, format)}
+            />
+          ))}
+          {history.length > limit && (
+            <Btn
+              title="Show more sessions"
+              onPress={() => setLimit(limit + 10)}
+            />
+          )}
+        </Panel>
+      </View>
+    </View>
   );
 }
 
-export function FocusSummary() {
+export function FocusSummary({ onOpenFocus }: { onOpenFocus: () => void }) {
   const rows = useHub((s) => s.rows);
-  const { sessions } = selectFocus(rows);
+  const { sessions } = useMemo(() => selectFocus(rows), [rows]);
   const format = useTimeFormat();
   const active = sessions
     .filter((s) => s.status === "active")
@@ -474,7 +455,8 @@ export function FocusSummary() {
     .filter((s) => s.status === "scheduled")
     .sort((a, b) => a.startAt - b.startAt)[0];
   return (
-    <Panel title="Focus">
+    <Panel tinted>
+      <CardHeading title="Focus" icon="time" />
       {active.length ? (
         <>
           <Label bold>{active[0].name}</Label>
@@ -489,20 +471,26 @@ export function FocusSummary() {
           <Label small>Next · {dateTime(next.startAt, format)}</Label>
         </>
       ) : (
-        <Label small>No session scheduled.</Label>
+        <Label small>Start a 25-minute session or choose your own duration.</Label>
       )}
       <Row>
         <Btn
           title={active.length ? "Open focus" : "Start focus"}
           icon="time"
-          onPress={() =>
-            router.push({
-              pathname: "/wellbeing",
-              params: { section: "focus" },
-            })
-          }
+          primary
+          onPress={onOpenFocus}
         />
       </Row>
     </Panel>
   );
 }
+
+const styles = StyleSheet.create({
+  stack: { gap: spacing.lg },
+  columns: { flexDirection: "row", alignItems: "flex-start" },
+  main: { flex: 3, minWidth: 0 },
+  side: { flex: 2, minWidth: 0 },
+  timer: { borderRadius: layout.controlRadius, padding: spacing.lg, gap: spacing.sm },
+  countdown: { ...typography.displayWide, fontVariant: ["tabular-nums"] },
+  scheduleFields: { gap: 10 },
+});

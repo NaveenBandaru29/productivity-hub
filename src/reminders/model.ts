@@ -193,21 +193,18 @@ export function itemsOn(
     const candidates = [...dates]
       .map((k) => itemAt(s, k, data.events))
       .filter((v): v is Item => !!v);
-    const due = candidates
-      .filter(
-        (i) =>
-          new Date(
-            i.details.date + "T" + (i.details.time ?? morning),
-          ).getTime() <= now.getTime(),
-      )
-      .sort(compare);
-    const latest = due.at(-1);
+    // In a collision the later original occurrence owns the active reminder.
+    const dueAt = (item: Item) =>
+      new Date(item.details.date + "T" + (item.details.time ?? morning)).getTime();
+    const byDue = (a: Item, b: Item) =>
+      dueAt(a) - dueAt(b) || a.original.localeCompare(b.original);
+    const latest = candidates.filter(item => dueAt(item) <= now.getTime()).sort(byDue).at(-1);
     for (const item of candidates) {
       item.missed =
         s.rule.kind !== "once" &&
         !item.event?.completed &&
         !!latest &&
-        compare(item, latest) < 0;
+        byDue(item, latest) < 0;
       if (
         item.details.date === date ||
         (date === today &&

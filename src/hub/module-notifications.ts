@@ -5,7 +5,14 @@ import { reconcileWellbeing } from "../wellbeing/reconcile";
 import { refreshUsage } from "../wellbeing/usage-context";
 import { useHub } from "./storage";
 
+import { reconcileWaterAlerts } from "../water/alerts";
+
 const services = {
+  water: {
+    configure: async () => {},
+    reconcile: reconcileWaterAlerts,
+    respond: async () => { router.push("/water"); },
+  },
   reminders: {
     configure: reminders.configureAlerts,
     reconcile: reminders.reconcile,
@@ -30,5 +37,5 @@ export async function reconcile() {
 }
 export async function handleResponse(response: NotificationResponse) {
   const id = response.notification.request.content.data?.module;
-  if (id === "reminders" || id === "wellbeing") await services[id].respond(response);
+  if (id === "reminders" || id === "wellbeing" || id === "water") await services[id].respond(response);
 }

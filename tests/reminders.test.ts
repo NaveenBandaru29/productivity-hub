@@ -161,7 +161,7 @@ test("backup round trip retains tombstones and rejects invalid or duplicate rows
   };
   const b = backupSchema.parse(JSON.parse(encodeBackup([row])));
   assert.deepEqual(b.records, [row]);
-  assert.equal(backupSchema.safeParse({ ...b, version: 3 }).success, false);
+  assert.equal(backupSchema.safeParse({ ...b, version: 6 }).success, false);
   assert.equal(
     backupSchema.safeParse({ ...b, records: [row, row] }).success,
     false,
@@ -202,4 +202,16 @@ test("the alert limit keeps the earliest occurrences across series, including mo
   assert.equal(plans[0].series, moved.id);
   assert.equal(plans[59].original, shiftDay(today, 58));
   assert.equal(new Set(plans.map((plan) => plan.id)).size, 60);
+});
+
+test("coincident due repeats have one active occurrence even after a title change", () => {
+  const day = "2026-11-25";
+  const original = "2026-11-24";
+  const data = source({ ...series, details: { ...details, date: original }, rule: { kind: "daily" } });
+  data.events.set(eventKey(id, original), {
+    ...emptyEvent(id, original), edit: { ...details, date: day, title: "Z moved" },
+  });
+  const items = itemsOn(data, day, day, new Date(day + "T12:00"));
+  assert.deepEqual(items.filter(i => !i.missed).map(i => i.original), [day]);
+  assert.deepEqual(items.filter(i => i.missed).map(i => i.original), [original]);
 });

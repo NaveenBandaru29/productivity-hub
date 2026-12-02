@@ -3,12 +3,13 @@ import { reconcile } from "../../src/hub/module-notifications";
 import { Reveal } from "../../src/hub/motion";
 import React from "react";
 import { View, useWindowDimensions } from "react-native";
-import { layout } from "../../src/hub/design";
+import { layout, spacing } from "../../src/hub/design";
 import { initialize, settings, useHub } from "../../src/hub/storage";
 import { modules, widgets } from "../../src/hub/registry";
 import { Page, useNow } from "../../src/hub/ui";
 export default function Home() {
-  const wide = useWindowDimensions().width >= layout.tablet;
+  const { width, fontScale } = useWindowDimensions();
+  const wide = width / fontScale >= layout.rail;
   const p = settings(useHub((s) => s.rows)).dashboard,
     now = useNow();
   return (
@@ -24,7 +25,7 @@ export default function Home() {
         style={{
           flexDirection: wide ? "row" : "column",
           flexWrap: wide ? "wrap" : "nowrap",
-          gap: 16,
+          gap: spacing.lg,
         }}
       >
         {p.widgets.map((id) => {

@@ -7,6 +7,7 @@ import {
   timeSchema,
   eventKey,
 } from "../reminders/model";
+import { waterRecords } from "../water/model";
 const layout = z.object({
   widgets: z.array(z.string()).refine((a) => new Set(a).size === a.length),
   hidden: z.array(z.string()),
@@ -30,6 +31,7 @@ const base = {
 export const recordSchema = z
   .discriminatedUnion("kind", [
     ...wellbeingRecords,
+    ...waterRecords,
     z.object({
       ...base,
       kind: z.literal("reminders.series"),
@@ -61,6 +63,7 @@ export const recordSchema = z
       case "wellbeing.focusSchedule":
       case "wellbeing.focusSession":
       case "wellbeing.goal":
+      case "wellbeing.limitGroup":
       case "wellbeing.limit":
         return row.id === row.value.id;
       case "reminders.series":
@@ -69,6 +72,9 @@ export const recordSchema = z
         return row.id === eventKey(row.value.series, row.value.original);
       case "hub.setting":
         return row.id === row.value.key;
+      case "water.drink":
+      case "water.goal":
+      case "water.preferences":
       case "reminders.list":
         return true;
     }
@@ -78,15 +84,20 @@ export type Setting = z.infer<typeof settingsSchema>;
 export type AppsLayout = Extract<Setting, { key: "appsLayout" }>["view"];
 function portable(row: Row) {
   return !row.kind.startsWith("wellbeing.") || row.kind === "wellbeing.goal" ||
-    row.kind === "wellbeing.limit" || row.kind === "wellbeing.focusSchedule";
+    row.kind === "wellbeing.limit" || row.kind === "wellbeing.focusSchedule" ||
+    row.kind === "wellbeing.limitGroup";
 }
 export const backupSchema = z
   .object({
     app: z.literal("minimal-productivity-hub"),
-    version: z.union([z.literal(1), z.literal(2)]),
+    version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
     records: z.array(recordSchema),
   })
-  .refine(b => b.records.every(r => portable(r) && (b.version === 2 || !r.kind.startsWith("wellbeing."))), "Unexpected module or device-only record")
+  .refine(b => b.records.every(r => portable(r) &&
+    (b.version >= 5 || r.kind !== "water.preferences") &&
+    (b.version >= 4 || !r.kind.startsWith("water.")) &&
+    (b.version >= 2 || !r.kind.startsWith("wellbeing.")) &&
+    (b.version >= 3 || r.kind !== "wellbeing.limitGroup")), "Unexpected module or device-only record")
   .refine(
     (b) =>
       new Set(b.records.map((r) => r.kind + ":" + r.id)).size ===
@@ -95,7 +106,7 @@ export const backupSchema = z
   );
 export function encodeBackup(records: Row[]) {
   return JSON.stringify(
-    { app: "minimal-productivity-hub", version: 2, records: records.filter(portable) },
+    { app: "minimal-productivity-hub", version: records.some(r => r.kind === "water.preferences") ? 5 : records.some(r => r.kind.startsWith("water.")) ? 4 : 3, records: records.filter(portable) },
     null,
     2,
   );

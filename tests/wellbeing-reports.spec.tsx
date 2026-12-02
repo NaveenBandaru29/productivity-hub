@@ -6,11 +6,14 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import { router } from "expo-router";
+import { formatDate } from "../src/hub/format-date";
 import { useHub } from "../src/hub/storage";
+import * as ui from "../src/hub/ui";
 import type { Row } from "../src/hub/backup";
 import { dayKey } from "../src/reminders/model";
-import { OverviewUsage, UsagePanel } from "../src/wellbeing/reports-panels";
+import { OverviewUsage, UsagePanel, WeeklyUsage } from "../src/wellbeing/reports-panels";
 import { LimitsPanel } from "../src/wellbeing/limits-panel";
+import { WellbeingScreen } from "../src/wellbeing/screen";
 import { useWellbeingUsage } from "../src/wellbeing/usage-context";
 import type { UsageDay } from "../src/wellbeing/usage";
 
@@ -18,7 +21,7 @@ jest.mock("../src/wellbeing/usage-context", () => ({
   useWellbeingUsage: jest.fn(),
 }));
 jest.mock("expo-router", () => ({
-  router: { push: jest.fn() },
+  router: { push: jest.fn(), setParams: jest.fn() },
   useLocalSearchParams: () => ({}),
 }));
 jest.mock("expo-crypto", () => ({
@@ -76,6 +79,19 @@ beforeEach(() => {
   });
 });
 
+test("Start focus uses the same in-place navigation as the Focus tab", async () => {
+  await render(<WellbeingScreen />);
+  await fireEvent.press(screen.getByRole("tab", { name: "Focus" }));
+  const setParams = jest.mocked(router.setParams);
+  const tabParams = setParams.mock.lastCall?.[0];
+  expect(tabParams).toMatchObject({ section: "focus" });
+
+  setParams.mockClear();
+  await fireEvent.press(screen.getByRole("button", { name: "Start focus" }));
+  expect(setParams).toHaveBeenCalledWith(tabParams);
+  expect(router.push).not.toHaveBeenCalled();
+});
+
 test("overview links remaining allowance and the top three observed apps", async () => {
   useHub.setState({
     rows: [
@@ -116,6 +132,64 @@ test("selecting an app exposes its trend, foreground-entry estimate and limit li
   });
 });
 
+test("weekly Insights displays measured screen time and keeps unobserved days distinct", async () => {
+  const sunday = new Date(2026, 10, 29, 12);
+  const clock = jest.spyOn(ui, "useNow").mockReturnValue(sunday);
+  const date = dayKey(sunday);
+  const usage = jest.mocked(useWellbeingUsage);
+  usage.mockReturnValue({
+    ...usage(),
+    days: [{ ...day, date, coverageEnd: sunday.getTime() }],
+  });
+  try {
+    await render(<WeeklyUsage />);
+    const measuredLabel = `${formatDate(date)} · 1 h 40 min`;
+    const measuredDay = screen.getByRole("button", { name: measuredLabel });
+    expect(screen.getAllByRole("button", { name: / · Unavailable$/ })).toHaveLength(6);
+    await fireEvent.press(measuredDay);
+    expect(screen.getByText(measuredLabel)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "View usage" }));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: "/wellbeing",
+      params: { section: "usage" },
+    });
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test("week and month chart selection use the selected day's records and app-time shares", async () => {
+  const now = new Date(2026, 10, 29, 12);
+  const clock = jest.spyOn(ui, "useNow").mockReturnValue(now);
+  const usage = jest.mocked(useWellbeingUsage);
+  const current = "2026-11-29";
+  const previous = "2026-11-28";
+  usage.mockReturnValue({
+    ...usage(),
+    days: [
+      { ...day, date: current },
+      { ...day, date: previous, totalMs: 15 * 60000, coverage: "partial",
+        apps: day.apps.slice(1, 3).map((app, index) => ({ ...app, durationMs: (20 - index * 10) * 60000 })) },
+    ],
+  });
+  const choose = async (name: string) => fireEvent.press(screen.getByRole("radio", { name }));
+  try {
+    await render(<UsagePanel />);
+    await choose("This week");
+    await fireEvent.press(screen.getByRole("button", { name: formatDate(previous) + " · 15 min · partial" }));
+    expect(screen.getByText("Partial foreground app time")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Games, 20 min, 67% of app time" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Reader,.*of app time$/ })).toBeNull();
+    await choose("This month");
+    expect(screen.getByRole("button", { name: "Reader, 40 min, 40% of app time" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: formatDate("2026-11-01") + " · Unavailable" }));
+    expect(screen.getByText("No usage measurements for this date.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Reader,.*of app time$/ })).toBeNull();
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 test("a reached limit extends only after confirmation and only once today", async () => {
   mockRecords = [
     {
@@ -129,6 +203,9 @@ test("a reached limit extends only after confirmation and only once today", asyn
         minutes: 40,
         enabled: true,
         warnAt80: false,
+        period: "daily",
+        graceMinutes: 0,
+        dayOverrides: [],
       },
     },
     {
@@ -168,4 +245,20 @@ test("a reached limit extends only after confirmation and only once today", asyn
     screen.queryByRole("button", { name: "Extend by 10 minutes" }),
   ).toBeNull();
   expect(screen.getByText("40 min of 50 min used")).toBeTruthy();
+
+  const press = async (name: string) =>
+    fireEvent.press(screen.getByRole("button", { name }));
+  await press("Edit limit");
+  await press("Category");
+  await press("Save limit");
+  await press("Choose target");
+  await press("News");
+  await fireEvent.changeText(screen.getByLabelText("Grace minutes before the 80% warning"), "2");
+  await fireEvent.changeText(screen.getByLabelText("Mon allowance in minutes"), "30");
+  await press("Save limit");
+  await waitFor(() => expect(screen.getByText("Today's 10-minute extension is active.")).toBeTruthy());
+  expect(screen.queryByRole("button", { name: "Extend by 10 minutes" })).toBeNull();
+  expect(mockRecords.find(row => row.kind === "wellbeing.limit")?.value).toMatchObject({
+    graceMinutes: 2, dayOverrides: [{ dayOfWeek: 1, minutes: 30 }],
+  });
 });

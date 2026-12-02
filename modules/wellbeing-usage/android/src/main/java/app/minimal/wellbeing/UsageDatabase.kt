@@ -70,8 +70,11 @@ internal class UsageDatabase(context: Context) : SQLiteOpenHelper(
       saved.optString("lastPackage"), saved.optLong("lastPause"))
   }
 
-  fun commit(acc: UsageAccumulator, now: Long, zone: ZoneId) = transaction {
+  fun commit(acc: UsageAccumulator, now: Long, zone: ZoneId, rebuildFrom: LocalDate? = null) = transaction {
     val db = writableDatabase
+    if (rebuildFrom != null) {
+      for (table in listOf("days", "apps")) db.delete(table, "date >= ?", arrayOf(rebuildFrom.toString()))
+    }
     for ((date, totals) in acc.days) {
       val day = date.toString()
       db.execSQL("INSERT OR IGNORE INTO days VALUES (?,0,0,0,0)", arrayOf(day))

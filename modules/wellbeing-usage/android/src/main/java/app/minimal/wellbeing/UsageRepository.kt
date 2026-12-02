@@ -2,7 +2,6 @@ package app.minimal.wellbeing
 
 import android.app.AppOpsManager
 import android.app.KeyguardManager
-import android.app.NotificationManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -49,6 +48,7 @@ internal object UsageRepository {
 
   @Synchronized fun status(context: Context): Map<String, Any?> {
     val supported = supported(context)
+    val restrictionSupported = supported && LimitRestrictionService.supported(context)
     val unlockedStorage = context.getSystemService(UserManager::class.java).isUserUnlocked
     val storage = if (supported && unlockedStorage) db(context) else null
     val allowed = supported && granted(context)
@@ -59,8 +59,11 @@ internal object UsageRepository {
       }
     }
     return mapOf("supported" to supported, "granted" to allowed, "enabled" to (storage?.value("enabled") == "true"),
-      "notificationsGranted" to context.getSystemService(NotificationManager::class.java).areNotificationsEnabled(),
-      "locked" to locked(context), "lastRefresh" to storage?.timestamp("lastRefresh")?.takeIf { it > 0 })
+      "notificationsGranted" to UsageAdvisories.notificationsEnabled(context),
+      "locked" to locked(context), "lastRefresh" to storage?.timestamp("lastRefresh")?.takeIf { it > 0 },
+      "restrictionSupported" to restrictionSupported,
+      "restrictionEnabled" to (restrictionSupported && LimitRestrictionService.enabled(context)),
+      "restrictionConnected" to (restrictionSupported && LimitRestrictionService.connected()))
   }
 
   @Synchronized fun setEnabled(context: Context, enabled: Boolean, schedule: (Context, Boolean) -> Unit) {
@@ -73,17 +76,23 @@ internal object UsageRepository {
       }
     }
     schedule(context, enabled)
+    LimitRestrictionService.reconcile()
   }
 
   @Synchronized fun clear(context: Context) {
     if (supported(context)) db(context).clear(System.currentTimeMillis())
     UsageAdvisories.dismiss(context)
+    LimitRestrictionService.reconcile()
   }
 
   @Synchronized fun policy(context: Context, json: String) {
     if (!supported(context)) return
     JSONObject(json)
-    db(context).set("policy", json)
+    val storage = db(context)
+    if (storage.value("policy") == json) return
+    storage.set("policy", json)
+    LimitRestrictionService.reconcile()
+    refresh(context)
   }
 
   // The cursor is exclusive at the end of each successful query. Rows and the
@@ -112,9 +121,9 @@ internal object UsageRepository {
     return acc
   }
 
-  @Synchronized fun refresh(context: Context) {
+  @Synchronized fun refresh(context: Context): LimitReading? {
     val status = status(context)
-    if (status["supported"] != true || status["granted"] != true || status["enabled"] != true || status["locked"] == true) return
+    if (status["supported"] != true || status["granted"] != true || status["enabled"] != true || status["locked"] == true) return null
     val now = System.currentTimeMillis()
     val zone = ZoneId.systemDefault()
     val storage = db(context)
@@ -123,13 +132,52 @@ internal object UsageRepository {
       storage.set("interrupted", false)
     }
     val cursor = storage.timestamp("cursor")
-    if (now <= cursor) return
-    val resume = cursor > 0 && now - cursor <= DAY && storage.value("zone") == zone.id
-    val start = maxOf(cursor, storage.timestamp("floor"), now - LOOKBACK)
-    val acc = accumulate(context, start, now, if (resume) storage.state() else null, zone) ?: return
-    storage.commit(acc, now, zone)
-    val policy = storage.value("policy") ?: return
-    UsageAdvisories.evaluate(context, storage, JSONObject(policy), now, zone, acc.state.visible())
+    val today = localDay(now, zone)
+    val savedZone = storage.value("zone")
+    // Rebuild days affected by a timezone or small backwards clock change.
+    // Replace affected totals atomically to avoid counting the same interval twice.
+    if (cursor > now + LOOKBACK) return null
+    val rebuild = if (cursor > now || (savedZone != null && savedZone != zone.id)) {
+      val oldToday = savedZone?.let { localDay(now, ZoneId.of(it)) } ?: today
+      minOf(today, oldToday)
+    } else null
+    val floor = storage.timestamp("floor")
+    val baseline = rebuild?.let { midnight(it, zone) } ?: cursor
+    val resume = rebuild == null && cursor > 0 && now - cursor <= DAY
+    val start = maxOf(baseline, floor, now - LOOKBACK)
+    val visible = if (start < now) {
+      val acc = accumulate(context, start, now, if (resume) storage.state() else null, zone) ?: return null
+      storage.commit(acc, now, zone, rebuild)
+      acc.state.visible()
+    } else if (resume && cursor == now) storage.state().visible() else return null
+    val policy = storage.value("policy")?.let(::JSONObject) ?: return LimitReading(now, zone, visible, emptyList())
+    val limits = dailyLimits(policy, today)
+    val date = today.toString()
+    val coverage = if (limits.isNotEmpty()) storage.coverage(date, date)[date] else null
+    val labels = AppLabels(context)
+    val progress = if (coverage != null && coverage.covered > 0 && coverage.end == now) {
+      val apps = storage.apps(date, date)[date].orEmpty()
+      limits.map { it.progress(apps, labels::get) }
+    } else emptyList()
+    return LimitReading(now, zone, visible, progress).also {
+      UsageAdvisories.evaluate(context, storage, policy, it, labels)
+    }
+  }
+
+  @Synchronized fun restrictionForeground(context: Context): String? {
+    if (!supported(context) || locked(context) || !granted(context)) return null
+    val policy = db(context).value("policy")?.let(::JSONObject) ?: return null
+    if (dailyLimits(policy, LocalDate.now()).none { it.block }) return null
+    return refresh(context)?.visible
+  }
+
+  @Synchronized fun restrictions(context: Context, pkg: String): LimitReading? {
+    if (!supported(context) || locked(context) || !granted(context)) return null
+    val policy = db(context).value("policy")?.let(::JSONObject) ?: return null
+    val category = AppLabels(context).get(pkg).category
+    if (dailyLimits(policy, LocalDate.now()).none { it.block && it.matches(pkg, category) }) return null
+    val reading = refresh(context) ?: return null
+    return reading.copy(limits = reading.limits.filter { it.rule.block && it.rule.matches(pkg, category) })
   }
 
   private fun matchedDuration(

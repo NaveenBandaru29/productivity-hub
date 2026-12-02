@@ -8,6 +8,10 @@ version = '1.0.0'
 
 android {
   namespace "app.minimal.wellbeing"
+
+  defaultConfig {
+    consumerProguardFiles 'consumer-rules.pro'
+  }
 }
 
 dependencies {

@@ -1,183 +1,94 @@
 import { router } from "expo-router";
-import { View, Text, useWindowDimensions } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { modules } from "../../src/hub/registry";
-import { Page, Label, run, useColors } from "../../src/hub/ui";
-import { Reveal, Touch } from "../../src/hub/motion";
+import { IconTile, Page, Label, run, useColors } from "../../src/hub/ui";
+import { Reveal, SlidingHighlight, Touch } from "../../src/hub/motion";
 import { Icon } from "../../src/hub/icons";
+import { layout, spacing, typography } from "../../src/hub/design";
 import { setSetting, settings, useHub } from "../../src/hub/storage";
 import type { AppsLayout } from "../../src/hub/backup";
 
 const layouts = [
-  { view: "cards", label: "Card view", caption: "Cards", icon: "cards" },
-  { view: "grid", label: "App grid view", caption: "Grid", icon: "apps" },
+  { view: "cards", label: "Card view", icon: "cards" },
+  { view: "grid", label: "App grid view", icon: "apps" },
 ] as const;
+const slot = layout.touchTarget;
 
 function LayoutSwitch({ selected }: { selected: AppsLayout }) {
   const c = useColors();
-  const { width, fontScale } = useWindowDimensions();
-  const compact = width / fontScale < 310;
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        padding: 3,
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: c.border,
-        backgroundColor: c.surface,
-      }}
-    >
-      {layouts.map(({ view, label, caption, icon }) => {
-        const active = view === selected;
-        return (
-          <Touch
-            key={view}
-            feedback
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            accessibilityState={{ selected: active }}
-            aria-pressed={active}
-            onPress={() => run(() => setSetting({ key: "appsLayout", view }))}
-            style={{
-              minWidth: 44,
-              minHeight: 44,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              paddingHorizontal: compact ? 8 : 12,
-              gap: 6,
-              borderRadius: 12,
-              backgroundColor: active ? c.wash : c.surface,
-            }}
-          >
-            <Icon name={icon} size={24} color={active ? c.accent : c.muted} />
-            {/* {!compact && (
-              <Text
-                style={{
-                  color: active ? c.accent : c.muted,
-                  fontWeight: active ? "700" : "500",
-                }}
-              >
-                {caption}
-              </Text>
-            )} */}
-          </Touch>
-        );
-      })}
+    <View role="group" accessibilityLabel="App layout"
+      style={[styles.switcher, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <SlidingHighlight index={selected === "grid" ? 1 : 0} slot={slot}
+        style={[styles.highlight, { backgroundColor: c.wash }]} />
+      {layouts.map(({ view, label, icon }) => (
+        <Touch key={view} feedback accessibilityRole="button" accessibilityLabel={label}
+          aria-pressed={view === selected} accessibilityState={{ selected: view === selected }}
+          onPress={() => run(() => setSetting({ key: "appsLayout", view }))}
+          style={styles.segment}>
+          <Icon name={icon} size={19} color={view === selected ? c.accent : c.muted} />
+        </Touch>
+      ))}
     </View>
   );
 }
 
 export default function Apps() {
   const c = useColors();
+  const { width, fontScale } = useWindowDimensions();
+  const wide = width / fontScale >= layout.tablet;
   const view = useHub((s) => settings(s.rows).appsLayout);
   const grid = view === "grid";
   return (
     <Page title="Apps" headerAction={<LayoutSwitch selected={view} />}>
-      <Reveal
-        key={view}
-        style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          alignItems: "flex-start",
-          rowGap: grid ? 20 : 16,
-          columnGap: grid ? 0 : 16,
-        }}
-      >
+      <Reveal key={view} exit={false} style={[styles.collection, grid ? styles.gridCollection : !wide && styles.stack]}>
         {modules.map((m) => (
-          <Touch
-            key={m.id}
-            accessibilityRole="button"
-            accessibilityLabel={m.name}
+          <Touch key={m.id} accessibilityRole="button" accessibilityLabel={m.name}
             onPress={() => router.push(m.entry)}
-            style={
-              grid
-                ? {
-                  flexBasis: "25%",
-                  minWidth: 80,
-                  maxWidth: 112,
-                  alignItems: "center",
-                  paddingVertical: 6,
-                  paddingHorizontal: 3,
-                  gap: 8,
-                }
-                : {
-                  backgroundColor: c.surface,
-                  padding: 22,
-                  borderRadius: 22,
-                  borderWidth: 1,
-                  borderColor: c.border,
-                  flexGrow: 1,
-                  flexBasis: 280,
-                  maxWidth: 440,
-                  gap: 18,
-                }
-            }
-          >
-            {grid ? (
-              <>
-                <View
-                  style={{
-                    width: 60,
-                    height: 60,
-                    borderRadius: 17,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: c.accentFill,
-                  }}
-                >
-                  <Icon name={m.icon} color={c.onAccent} size={30} />
-                </View>
-                <Text
-                  style={{
-                    fontSize: 14,
-                    fontWeight: "600",
-                    textAlign: "center",
-                    color: c.fg,
-                  }}
-                >
-                  {m.name}
-                </Text>
-              </>
-            ) : (
-              <>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                  }}
-                >
-                  <View
-                    style={{
-                      backgroundColor: c.wash,
-                      padding: 14,
-                      borderRadius: 18,
-                    }}
-                  >
-                    <Icon name={m.icon} color={c.accent} size={30} />
-                  </View>
-                  <Icon name="arrow" color={c.muted} />
-                </View>
-                <View>
-                  <Label small>{m.category}</Label>
-                  <Text
-                    style={{
-                      fontSize: 28,
-                      fontWeight: "600",
-                      letterSpacing: -1,
-                      color: c.fg,
-                    }}
-                  >
-                    {m.name}
-                  </Text>
-                </View>
-              </>
-            )}
+            style={grid ? styles.gridItem : [styles.card, wide && styles.wideCard,
+            { backgroundColor: c.surface, borderColor: c.border }]}>
+            <IconTile icon={m.icon} size={grid ? 56 : 48} />
+            <View style={grid ? styles.gridText : styles.cardText}>
+              {!grid && <Label small>{m.category}</Label>}
+              <Text style={[grid ? styles.gridTitle : styles.cardTitle, { color: c.fg }]}>
+                {m.name}
+              </Text>
+              {!grid && <Label small>{m.description}</Label>}
+            </View>
+            {!grid && <Icon name="next" size={18} color={c.muted} />}
           </Touch>
         ))}
       </Reveal>
     </Page>
   );
 }
+
+const styles = StyleSheet.create({
+  switcher: { flexDirection: "row", padding: 3, borderWidth: 1, borderRadius: layout.controlRadius },
+  highlight: { position: "absolute", start: 3, top: 3, bottom: 3, width: slot, borderRadius: 8 },
+  segment: { width: slot, height: slot, alignItems: "center", justifyContent: "center", borderRadius: 8 },
+  collection: { flexDirection: "row", flexWrap: "wrap", gap: spacing.lg },
+  gridCollection: { gap: spacing.sm },
+  stack: { flexDirection: "column" },
+  card: {
+    minHeight: 112, padding: spacing.lg, borderRadius: layout.radius, borderWidth: 1,
+    flexDirection: "row", gap: spacing.md, alignItems: "center",
+  },
+  wideCard: { flexGrow: 1, flexBasis: "42%" },
+  cardText: { flex: 1, minWidth: 0, gap: 2 },
+  cardTitle: typography.section,
+  gridItem: {
+    width: 80,
+    maxWidth: "46%",
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    alignItems: "center",
+  },
+  gridText: { alignSelf: "stretch", minWidth: 0 },
+  gridTitle: {
+    ...typography.caption,
+    textAlign: "center",
+    fontWeight: "600",
+  },
+});

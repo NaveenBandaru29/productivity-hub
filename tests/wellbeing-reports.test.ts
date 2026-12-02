@@ -30,6 +30,9 @@ const rule: Limit = {
   enabled: true,
   targetKind: "app",
   warnAt80: true,
+  period: "daily",
+  graceMinutes: 0,
+  dayOverrides: [],
 };
 const binding: LimitBinding = {
   ruleId: id,
@@ -177,7 +180,7 @@ test("limit thresholds, category sums and ten minute exceptions reset by local d
   );
 });
 
-test("unbound, removed and paused rules are excluded from native policy", () => {
+test("only bound, enabled daily rules are exported to Android advisories", () => {
   const limit: Row = {
     id,
     updated: 1,
@@ -193,6 +196,10 @@ test("unbound, removed and paused rules are excluded from native policy", () => 
     value: { ...binding, extendedDate: "2026-11-24" },
   };
   assert.equal(nativeLimitPolicy([limit]).length, 0);
+  assert.equal(nativeLimitPolicy([limit, local])[0]?.blockWhenReached, undefined);
+  const blocking: Row = { ...local, value: { ...local.value, blockWhenReached: true } };
+  assert.equal(nativeLimitPolicy([limit, blocking])[0]?.blockWhenReached, true);
+  assert.equal(nativeLimitPolicy([{ ...limit, value: { ...rule, period: "weekly" } }, blocking]).length, 0);
   assert.equal(
     nativeLimitPolicy([limit, { ...local, deleted: true }]).length,
     0,
@@ -202,13 +209,19 @@ test("unbound, removed and paused rules are excluded from native policy", () => 
       .length,
     0,
   );
+  for (const period of ["weekly", "monthly"] as const) {
+    assert.deepEqual(nativeLimitPolicy([{ ...limit, value: { ...rule, period } }, local]), []);
+  }
   assert.deepEqual(nativeLimitPolicy([limit, local]), [
     {
       id,
       targetType: "app",
       target: "app.a",
       minutes: 100,
+      period: "daily",
+      graceMinutes: 0,
       warnAt80: true,
+      dayOverrides: [],
       extensionDay: "2026-11-24",
     },
   ]);
@@ -260,4 +273,42 @@ test("edited budgets use the effective target for each date and preserve consecu
   const days = [usage("2026-11-22", 70), usage("2026-11-23", 30)];
   assert.equal(budgetHistory(budgets, "daily", days, "2026-11-24").streak, 2);
   assert.equal(goalSchema.safeParse({ ...goal, minutes: 1500 }).success, false);
+});
+
+test("extensions expire tomorrow for every period and grace delays the warning", () => {
+  for (const period of ["daily", "weekly", "monthly"] as const) {
+    const limit = { ...rule, period, graceMinutes: 10 };
+    const local = { ...binding, extendedDate: "2026-11-23" };
+    const progress = (date: string, minutes: number) => limitProgress(limit, local, [usage(date, minutes)], date);
+    assert.equal(progress("2026-11-23", 0).budgetMs, 110 * minute);
+    assert.equal(progress("2026-11-24", 80).threshold, 0);
+    assert.equal(progress("2026-11-24", 90).threshold, 80);
+    assert.equal(progress("2026-11-24", 100).threshold, 100);
+    assert.equal(progress("2026-11-24", 0).extended, false);
+  }
+});
+
+test("weekly limit coverage distinguishes zero, missing days and future observations", () => {
+  const date = "2026-11-24";
+  const local = { ...rule, period: "weekly" as const };
+  const progress = (days: UsageDay[]) => limitProgress(local, binding, days, date);
+  assert.equal(progress([usage("2026-11-25", 40)]).coverage, "unavailable");
+  const partial = progress([usage(date, 0), usage("2026-11-23", 40, "unavailable"), usage("2026-11-25", 40)]);
+  assert.equal(partial.coverage, "partial");
+  assert.equal(partial.usedMs, 0);
+  assert.equal(progress([usage("2026-11-23", 0), usage(date, 0)]).coverage, "complete");
+});
+
+test("paused groups suppress a member until every containing group resumes", () => {
+  const limit: Row = { kind: "wellbeing.limit", id, updated: 1, deleted: false, value: rule };
+  const local: Row = { kind: "wellbeing.binding", id, updated: 1, deleted: false, value: binding };
+  const group = (groupId: string, enabled: boolean): Row => ({
+    kind: "wellbeing.limitGroup", id: groupId, updated: 1, deleted: false,
+    value: { id: groupId, name: "Social", limitIds: [id], enabled },
+  });
+  const active = group("30000000-aaaa-4000-8000-aaaaaaaaaaaa", true);
+  const paused = group("40000000-aaaa-4000-8000-aaaaaaaaaaaa", false);
+  assert.deepEqual(nativeLimitPolicy([limit, local, active, paused]), []);
+  assert.equal(nativeLimitPolicy([limit, local, active, { ...paused, deleted: true }]).length, 1);
+  assert.equal(nativeLimitPolicy([{ ...limit, value: { ...rule, enabled: false } }, local, active]).length, 0);
 });

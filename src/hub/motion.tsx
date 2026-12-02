@@ -1,12 +1,15 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import {
   AccessibilityInfo,
+  I18nManager,
+  Platform,
   Pressable,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
 import Animated, {
+  Easing,
   useReducedMotion,
   useSharedValue,
   useAnimatedStyle,
@@ -69,6 +72,47 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
 export function useQuietMotion() {
   return useContext(MotionPreference);
 }
+export const slideTiming = {
+  duration: 220,
+  easing: Easing.out(Easing.cubic),
+  reduceMotion: ReduceMotion.System,
+};
+
+export function SlidingHighlight({
+  index,
+  slot,
+  style,
+  testID,
+  vertical = false,
+}: {
+  index: number;
+  slot: number;
+  style: StyleProp<ViewStyle>;
+  testID?: string;
+  vertical?: boolean;
+}) {
+  const quiet = useQuietMotion();
+  const position = useSharedValue(index);
+  const step = !vertical && I18nManager.isRTL ? -slot : slot;
+  useEffect(() => {
+    position.value = quiet ? index : withTiming(index, slideTiming);
+  }, [index, position, quiet]);
+  const animated = useAnimatedStyle(() => ({
+    transform: vertical ? [{ translateY: step * position.value }] : [{ translateX: step * position.value }],
+  }));
+  return (
+    <Animated.View
+      testID={testID}
+      pointerEvents="none"
+      accessible={false}
+      style={[
+        style,
+        quiet ? { transform: vertical ? [{ translateY: step * index }] : [{ translateX: step * index }] } : animated,
+      ]}
+    />
+  );
+}
+
 export function selectionFeedback() {
   void Haptics.selectionAsync().catch(() => {});
 }
@@ -109,10 +153,10 @@ export function Touch({
         props.onBlur?.(e);
       }}
       onHoverIn={() => {
-        hovered.value = withTiming(1, { duration: 120 });
+        hovered.value = quiet ? 1 : withTiming(1, { duration: 120 });
       }}
       onHoverOut={() => {
-        hovered.value = withTiming(0, { duration: 120 });
+        hovered.value = quiet ? 0 : withTiming(0, { duration: 120 });
       }}
       style={[
         style,
@@ -143,19 +187,54 @@ export function Touch({
 export function Reveal({
   children,
   style,
+  exit = true,
 }: {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  exit?: boolean;
+}) {
+  if (Platform.OS === "web") return <WebReveal style={style}>{children}</WebReveal>;
+  return <NativeReveal style={style} exit={exit}>{children}</NativeReveal>;
+}
+
+function NativeReveal({
+  children,
+  style,
+  exit,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  exit: boolean;
 }) {
   const quiet = useQuietMotion();
   return (
     <Animated.View
       entering={quiet ? undefined : enter}
-      exiting={quiet ? undefined : leave}
+      exiting={!quiet && exit ? leave : undefined}
       layout={quiet ? undefined : rearrange}
       style={style}
     >
       {children}
     </Animated.View>
   );
+}
+
+// Animate the view itself in the browser so route changes keep its layout and DOM children intact.
+function WebReveal({
+  children,
+  style,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const quiet = useQuietMotion();
+  const progress = useSharedValue(quiet ? 1 : 0);
+  useEffect(() => {
+    progress.value = quiet ? 1 : withTiming(1, slideTiming);
+  }, [progress, quiet]);
+  const animated = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateY: (1 - progress.value) * 6 }],
+  }));
+  return <Animated.View style={[style, !quiet && animated]}>{children}</Animated.View>;
 }

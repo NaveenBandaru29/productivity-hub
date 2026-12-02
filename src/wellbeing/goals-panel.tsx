@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { View } from "react-native";
+import { spacing } from "../hub/design";
 import { randomUUID } from "expo-crypto";
 import { Btn, Field, Label, Panel, Row, useNow } from "../hub/ui";
 import { useHub, mutateRows } from "../hub/storage";
@@ -9,6 +10,7 @@ import { dayKey, shiftDay } from "../reminders/model";
 import { useWellbeingUsage } from "./usage-context";
 import { duration, periodDates } from "./reports";
 import { CoverageNote } from "./reports-panels";
+import { CardHeading, ProgressMeter, StatusRow } from "./ui";
 import { budgetHistory, goalProgress, goalSchema, type Goal } from "./goals";
 import { completedFocusCount } from "./focus-model";
 
@@ -67,20 +69,27 @@ function GoalBudget({ period }: { period: Goal["period"] }) {
     setRemoving(false);
   }
   return (
-    <Panel
-      title={daily ? "Daily screen-time budget" : "Weekly screen-time budget"}
-    >
+    <Panel>
+      <CardHeading icon={daily ? "time" : "calendar"}
+        title={daily ? "Daily screen-time budget" : "Weekly screen-time budget"} />
       {active && current ? (
         <>
           <Label bold>
             {duration(active.minutes * 60000)} {daily ? "per day" : "per week"}
           </Label>
           {current.observed ? (
-            <Label>
-              {duration(current.amountMs)} recorded ·{" "}
-              {duration(Math.max(0, active.minutes * 60000 - current.amountMs))}{" "}
-              remaining
-            </Label>
+            <>
+              <Label>
+                {duration(current.amountMs)} recorded ·{" "}
+                {duration(Math.max(0, active.minutes * 60000 - current.amountMs))}{" "}
+                remaining
+              </Label>
+              <ProgressMeter
+                value={current.amountMs / (active.minutes * 60000)}
+                label={daily ? "Daily budget used" : "Weekly budget used"}
+                warning={current.amountMs >= active.minutes * 60000}
+              />
+            </>
           ) : (
             <Label small>
               Usage is unavailable for the current {daily ? "day" : "week"}.
@@ -105,6 +114,7 @@ function GoalBudget({ period }: { period: Goal["period"] }) {
         <Row>
           <Btn
             title={active ? "Edit budget" : "Set budget"}
+            icon={active ? "settings" : "plus"}
             onPress={() =>
               setMinutes(String(active?.minutes ?? (daily ? 120 : 840)))
             }
@@ -176,7 +186,7 @@ function GoalBudget({ period }: { period: Goal["period"] }) {
     </Panel>
   );
 }
-export function GoalsPanel() {
+export function GoalsPanel({ wide = false }: { wide?: boolean }) {
   const rows = useHub((s) => s.rows);
   const { days } = useWellbeingUsage();
   const today = dayKey(useNow());
@@ -189,27 +199,31 @@ export function GoalsPanel() {
   ).history.filter((day) => day.outcome === "met").length;
   return (
     <>
-      <Panel title="Goals & Progress">
-        <Label>
-          {sessions} completed focus {sessions === 1 ? "session" : "sessions"}
-        </Label>
+      <Panel>
+        <CardHeading title="Your progress" icon="insights" />
+        <StatusRow icon="check" title={sessions + " completed focus " +
+          (sessions === 1 ? "session" : "sessions")} />
         <Label small>
           Budget streaks count finished periods with complete usage coverage.
         </Label>
       </Panel>
-      <GoalBudget period="daily" />
-      <GoalBudget period="weekly" />
-      <Panel title="Milestones">
-        <Label>
-          {sessions ? "Achieved" : "In progress"} · First completed focus
-          session
-        </Label>
-        <Label>
-          {qualifyingDays >= 7
-            ? "Achieved"
-            : Math.min(qualifyingDays, 7) + " of 7"}{" "}
-          · Seven complete days within budget
-        </Label>
+      <View style={{ gap: spacing.lg, flexDirection: wide ? "row" : "column", alignItems: wide ? "flex-start" : "stretch" }}>
+        <View style={wide && { flex: 1, minWidth: 0 }}><GoalBudget period="daily" /></View>
+        <View style={wide && { flex: 1, minWidth: 0 }}><GoalBudget period="weekly" /></View>
+      </View>
+      <Panel>
+        <CardHeading title="Milestones" icon="star" />
+        <StatusRow
+          icon={sessions ? "check" : "time"}
+          title="First completed focus session"
+          detail={sessions ? "Achieved" : "In progress"}
+        />
+        <StatusRow
+          icon={qualifyingDays >= 7 ? "check" : "calendar"}
+          title="Seven complete days within budget"
+          detail={qualifyingDays >= 7 ? "Achieved" : Math.min(qualifyingDays, 7) + " of 7 days"}
+        />
+        <ProgressMeter value={qualifyingDays / 7} label="Progress toward seven days within budget" />
       </Panel>
     </>
   );

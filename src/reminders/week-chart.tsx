@@ -1,33 +1,33 @@
 import React, { useEffect } from "react";
+import { spacing, typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
-import { Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
 } from "react-native-reanimated";
-import { Panel, Label, useColors } from "../hub/ui";
+import { IconTile, Label, Panel, useColors } from "../hub/ui";
 import { useQuietMotion } from "../hub/motion";
 import { localDay } from "./model";
-function Bar({ fraction, color }: { fraction: number; color: string }) {
+function Bar({ fraction, color, plotHeight }: {
+  fraction: number;
+  color: string;
+  plotHeight: number;
+}) {
   const quiet = useQuietMotion(),
     value = useSharedValue(quiet ? fraction : 0);
   useEffect(() => {
     value.value = quiet ? fraction : withTiming(fraction, { duration: 280 });
   }, [fraction, quiet, value]);
   const style = useAnimatedStyle(() => ({
-    transform: [{ scaleY: value.value }],
+    height: value.value * plotHeight,
   }));
   return (
     <Animated.View
       style={[
-        {
-          height: "100%",
-          width: "100%",
-          backgroundColor: color,
-          transformOrigin: "bottom",
-          borderRadius: 6,
-        },
+        styles.fill,
+        { backgroundColor: color },
         style,
       ]}
     />
@@ -43,59 +43,62 @@ export function WeekChart({
   const c = useColors(),
     max = Math.max(1, ...days.map((d) => d.count)),
     sum = days.reduce((n, d) => n + d.count, 0);
+  const plotHeight = sum ? 80 : 44;
+
   return (
-    <Panel title="Reminder completions">
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-        <Text
-          style={{
-            fontSize: 46,
-            letterSpacing: -2,
-            fontWeight: "600",
-            color: c.fg,
-          }}
-        >
-          {sum}
+    <Panel>
+      <View style={styles.heading}>
+        <IconTile icon="calendar" size={40} />
+        <Text accessibilityRole="header" style={[styles.title, { color: c.fg }]}>
+          Reminder completions
         </Text>
+      </View>
+      <View style={styles.summary}>
+        <Text style={[styles.total, { color: c.fg }]}>{sum}</Text>
         <Label small>in the last 7 days</Label>
       </View>
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          gap: 6,
-        }}
-      >
-        {days.map((d, i) => (
-          <View
-            accessible
-            accessibilityLabel={
-              formatDate(d.date) + ", " + d.count + " completed"
-            }
-            key={d.date}
-            style={{ flex: 1, alignItems: "center", gap: 6 }}
-          >
-            <Label small>{d.count}</Label>
+      <View style={styles.chart}>
+        {days.map(({ date, count }) => {
+          const day = localDay(date);
+          return (
             <View
-              style={{
-                height: 96,
-                width: "60%",
-                maxWidth: 40,
-                backgroundColor: c.wash,
-                borderRadius: 6,
-                overflow: "hidden",
-              }}
+              accessible
+              accessibilityLabel={`${formatDate(date)}, ${count} completed`}
+              key={date}
+              style={styles.column}
             >
-              <Bar fraction={d.count / max} color={c.accent} />
+              <Text style={[styles.tick, { color: c.fg }]} maxFontSizeMultiplier={1.5}>
+                {count}
+              </Text>
+              <View style={[styles.track, { height: plotHeight, backgroundColor: c.bg }]}>
+                {count > 0 && <Bar fraction={count / max} color={c.accent} plotHeight={plotHeight} />}
+              </View>
+              <Text style={[styles.tick, { color: c.muted }]} maxFontSizeMultiplier={1.5}>
+                {day.toLocaleDateString(undefined, { weekday: "narrow" })}
+              </Text>
+              <Text style={[styles.tick, { color: c.muted }]} maxFontSizeMultiplier={1.5}>
+                {day.getDate()}
+              </Text>
             </View>
-            <Label small>
-              {localDay(d.date).toLocaleDateString(undefined, {
-                weekday: "narrow",
-              })}
-            </Label>
-          </View>
-        ))}
+          );
+        })}
       </View>
-      <Label small>{total} completed overall</Label>
+      <View style={[styles.footer, { borderColor: c.border }]}>
+        <Label small>{total} completed overall</Label>
+      </View>
     </Panel>
   );
 }
+
+const styles = StyleSheet.create({
+  heading: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  title: { ...typography.section, flex: 1 },
+  summary: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", columnGap: spacing.sm },
+  total: { ...typography.display, fontVariant: ["tabular-nums"] },
+  chart: { flexDirection: "row", gap: spacing.xs },
+  column: { flex: 1, minWidth: 0, alignItems: "center", gap: spacing.xs },
+  tick: { ...typography.caption, fontVariant: ["tabular-nums"], textAlign: "center" },
+  track: { width: "68%", maxWidth: 36, borderRadius: 6, overflow: "hidden" },
+  fill: { position: "absolute", bottom: 0, width: "100%", borderRadius: 6 },
+  footer: { borderTopWidth: 1, paddingTop: spacing.md },
+});

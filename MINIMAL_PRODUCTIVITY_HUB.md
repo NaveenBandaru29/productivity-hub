@@ -7,7 +7,9 @@ Minimal Productivity Hub is an offline-first productivity app for Android and iO
 ## Mini-apps
 
 - [Reminders](src/reminders/README.md) covers the calendar, editor, recurrence, notifications, and module-specific verification.
-- [Digital Wellbeing](src/wellbeing/README.md) combines screen-time reporting, goals, advisory limits and focus sessions. It contributes an optional Home widget and shortcut, and a weekly Insights report.
+- [Digital Wellbeing](src/wellbeing/README.md) combines screen-time reporting, goals, usage limits and focus sessions. It contributes an optional Home widget and shortcut, and a weekly Insights report.
+
+- [Water Intake Tracker](src/water/README.md) logs drinks, tracks a personal goal and shows seven days of intake.
 
 ## Features and user experience
 
@@ -46,7 +48,7 @@ The phone navigation uses a rounded bar with a sliding accent highlight. Wide sc
 
 `src/hub/storage.ts` serializes writes, validates records, and refreshes the Zustand snapshot after the transaction. Native uses the `productivity-hub.db` SQLite database with WAL enabled. Web uses the `minimal-productivity-hub` IndexedDB database and keys records by kind and ID. Settings, series, occurrence events, and reminder lists are stored as separate record kinds.
 
-Settings exports version 2 JSON and accepts both version 1 hub backups and version 2 files. Portable wellbeing records include budgets, daily limit rules and recurring focus schedules. Measured activity, session history, permissions and device bindings stay out of manual backups. Restore validates each file and merges it in a single transaction. Unique records are retained, newer edits win, and the local record wins a timestamp tie. Deletion markers prevent an older backup from reviving deleted rules. A newer imported rule that requires targets must be bound again on this device.
+Settings exports version 4 JSON when water records are present and version 3 otherwise. It accepts versions 1 through 4. Drink logs and personal water goals are portable. Portable wellbeing records include budgets, daily, weekly and monthly limits, limit groups with their member IDs, and recurring focus schedules. Android opts out of OS backup and excludes private storage from device transfer. Measured activity, session history, permissions and device bindings stay out of manual backups. Restore validates each file and merges it in a single transaction. Unique records are retained, newer edits win, and the local record wins a timestamp tie. Deletion markers prevent an older backup from reviving deleted rules. A newer imported rule that requires targets must be bound again on this device.
 
 ## Development and verification
 

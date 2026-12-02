@@ -1,6 +1,7 @@
 import React from "react";
 import { View } from "react-native";
 import House from "lucide-react-native/icons/house";
+import Droplet from "lucide-react-native/icons/droplet";
 import Leaf from "lucide-react-native/icons/leaf";
 import LayoutGrid from "lucide-react-native/icons/layout-grid";
 import PanelsTopLeft from "lucide-react-native/icons/panels-top-left";
@@ -28,8 +29,12 @@ import Monitor from "lucide-react-native/icons/monitor";
 import Pipette from "lucide-react-native/icons/pipette";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import X from "lucide-react-native/icons/x";
+import Palette from "lucide-react-native/icons/palette";
+import Download from "lucide-react-native/icons/download";
+import Upload from "lucide-react-native/icons/upload";
 
 const icons = {
+  water: Droplet,
   wellbeing: Leaf,
   home: House,
   apps: LayoutGrid,
@@ -58,6 +63,9 @@ const icons = {
   custom: Pipette,
   delete: Trash2,
   close: X,
+  palette: Palette,
+  download: Download,
+  upload: Upload,
 };
 export type IconName = keyof typeof icons;
 export function Icon({

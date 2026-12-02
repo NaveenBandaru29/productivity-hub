@@ -1,9 +1,13 @@
-import React, { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import React, { Fragment, useEffect, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useHub, useTimeFormat } from "../hub/storage";
 import { Btn, Label, Panel, Row, useColors, useNow } from "../hub/ui";
-import { Touch } from "../hub/motion";
+import { Reveal, Touch } from "../hub/motion";
+import { Icon } from "../hub/icons";
+import { layout, spacing, typography } from "../hub/design";
+import { Skeleton } from "../hub/loading";
+import { ActionRow, CardHeading, Choices, ProgressMeter, StatusRow } from "./ui";
 import { dayKey, localDay, shiftDay } from "../reminders/model";
 import { formatDate } from "../hub/format-date";
 import { clockTime, formatTime } from "../hub/format-time";
@@ -19,6 +23,7 @@ import {
 } from "./reports";
 import type { UsageDay } from "./usage";
 import { completedFocusCount } from "./focus-model";
+import { appUsageColor, UsageDonut } from "./usage-donut";
 
 function openSection(section: string, extra?: Record<string, string>) {
   router.push({ pathname: "/wellbeing", params: { section, ...extra } });
@@ -26,32 +31,37 @@ function openSection(section: string, extra?: Record<string, string>) {
 
 function UsageState() {
   const { status, loading, error, refresh } = useWellbeingUsage();
-  const message = error
-    ? error
-    : loading
-      ? "Loading usage history…"
-      : !status?.supported
-        ? "Device usage is available in the Android development or production build."
-        : status.locked
-          ? "Unlock your device to refresh usage."
-          : !status.granted
-            ? "Grant Usage Access in Android settings to see your activity."
-            : !status.enabled
-              ? "Turn on local tracking to see your activity."
-              : "No usage history for this period.";
+  const c = useColors();
+  if (loading && !error) {
+    return (
+      <View style={[styles.measurement, { backgroundColor: c.bg }]}>
+        <Skeleton heights={[28, 10, 10]} label="Loading usage history" />
+        <Label small>Loading usage history</Label>
+      </View>
+    );
+  }
+  const needsSettings = status?.supported && (!status.granted || !status.enabled);
+  const title = error ? "Couldn’t refresh usage"
+    : !status?.supported ? "Device usage unavailable"
+    : status.locked ? "Device locked"
+    : !status.granted ? "Usage Access is off"
+    : !status.enabled ? "Local tracking paused"
+    : "No measurements yet";
+  const detail = error ?? (!status?.supported
+    ? "Screen-time reports are available in the native Android app."
+    : status.locked
+      ? "Unlock your device to refresh your activity."
+      : !status.granted
+        ? "Grant Usage Access in Android settings to see your activity."
+        : !status.enabled
+          ? "Resume local tracking to measure new activity."
+          : "Activity will appear here once Android provides a measurement.");
   return (
-    <View style={{ gap: 8 }}>
-      <Label small>{message}</Label>
-      {error ? (
-        <Btn title="Retry" onPress={refresh} />
-      ) : (
-        !!status?.supported &&
-        (!status.granted || !status.enabled) && (
-          <Btn
-            title="Tracking settings"
-            onPress={() => openSection("settings")}
-          />
-        )
+    <View style={[styles.measurement, { backgroundColor: c.bg }]}>
+      <StatusRow icon="system" title={title} detail={detail} />
+      {error && <Row><Btn title="Retry" onPress={refresh} /></Row>}
+      {!error && needsSettings && (
+        <Row><Btn title="Tracking settings" onPress={() => openSection("settings")} /></Row>
       )}
     </View>
   );
@@ -88,9 +98,7 @@ function Total({ ms }: { ms: number }) {
     <Text
       style={{
         color: c.fg,
-        fontSize: 34,
-        fontWeight: "700",
-        letterSpacing: -1.4,
+        ...typography.display,
         fontVariant: ["tabular-nums"],
       }}
     >
@@ -129,15 +137,21 @@ function DailyChart({
   days,
   dates,
   packageName,
+  selectedDate,
+  onSelectDate,
 }: {
   days: UsageDay[];
   dates: string[];
   packageName?: string;
+  selectedDate?: string;
+  onSelectDate?: (date: string) => void;
 }) {
   const c = useColors();
-  const [selected, setSelected] = useState<string | null>(null);
+  const [localSelection, setLocalSelection] = useState<string | null>(null);
+  const selected = selectedDate ?? localSelection;
+  const byDate = new Map(days.map((day) => [day.date, day]));
   const bars = dates.map((date) => {
-    const day = days.find((d) => d.date === date);
+    const day = byDate.get(date);
     const missing = !day || day.coverage === "unavailable";
     const value = missing
       ? null
@@ -156,26 +170,19 @@ function DailyChart({
       : duration(bar.value) + (bar.partial ? " · partial" : ""));
   const active = bars.find((bar) => bar.date === selected);
   return (
-    <View style={{ gap: 6 }}>
+    <View style={styles.chart}>
       {Array.from({ length: Math.ceil(bars.length / 7) }, (_, index) => (
-        <View key={index} style={{ flexDirection: "row", gap: 4 }}>
+        <View key={index} style={styles.chartWeek}>
           {bars.slice(index * 7, (index + 1) * 7).map((bar) => (
             <Touch
               key={bar.date}
               accessibilityRole="button"
               accessibilityLabel={describe(bar)}
               accessibilityState={{ selected: bar.date === selected }}
-              onPress={() => setSelected(bar.date)}
-              style={{
-                flexBasis: "13%",
-                flexShrink: 1,
-                alignItems: "center",
-                justifyContent: "flex-end",
-                paddingVertical: 4,
-                minHeight: 72,
-                borderRadius: 6,
-                backgroundColor: bar.date === selected ? c.wash : c.surface,
-              }}
+              onPress={() => (onSelectDate ?? setLocalSelection)(bar.date)}
+              style={[styles.chartDay, {
+                backgroundColor: bar.date === selected ? c.wash : c.bg,
+              }]}
             >
               {bar.value !== null ? (
                 <View
@@ -183,7 +190,9 @@ function DailyChart({
                     height: Math.max(2, (bar.value / peak) * 45),
                     width: "52%",
                     borderRadius: 4,
-                    backgroundColor: c.accent,
+                    backgroundColor: bar.partial && bar.value > 0 ? c.wash : c.accent,
+                    borderColor: c.accent,
+                    borderWidth: bar.partial && bar.value > 0 ? 1 : 0,
                   }}
                 />
               ) : (
@@ -196,14 +205,14 @@ function DailyChart({
           ))}
         </View>
       ))}
-      <Label small>
+      <Text accessibilityLiveRegion="polite" style={[styles.caption, { color: c.muted }]}>
         {active
           ? describe(active)
           : formatDate(dates[0]) +
             " – " +
             formatDate(dates[dates.length - 1]) +
-            " · Tap a day for details"}
-      </Label>
+            " · Select a day for details"}
+      </Text>
     </View>
   );
 }
@@ -213,13 +222,16 @@ function Summary({
   title,
   chart,
   shortcut,
+  donut = false,
 }: {
   period: Period;
   title: string;
   chart?: boolean;
   shortcut?: boolean;
+  donut?: boolean;
 }) {
   const { days } = useWellbeingUsage();
+  const c = useColors();
   const today = dayKey(useNow());
   const dates = periodDates(period, today);
   const report = summarize(days, dates);
@@ -240,17 +252,32 @@ function Summary({
         : [],
     )
     .sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
+  const budgetMs = dailyBudget ? dailyBudget.minutes * 60000 : 0;
+  const budgetTitle = !dailyBudget ? "Set a daily budget"
+    : !report.observed ? "Daily budget " + duration(budgetMs) + " · remaining unavailable"
+    : duration(Math.max(0, budgetMs - report.totalMs)) + " remaining of " + duration(budgetMs)
+      + (report.complete ? "" : " · partial usage");
   return (
-    <Panel title={title}>
+    <Panel>
+      <CardHeading icon="insights" title={title} />
       {report.observed ? (
         <>
-          <Touch
+          {donut ? (
+            <UsageDonut total={report.totalMs} apps={report.apps}
+              openUsage={() => openSection("usage", { period })}
+              openApp={app => openSection("usage", { period, app: app.packageName })} />
+          ) : <Touch
             accessibilityRole="button"
             accessibilityLabel={"View screen time, " + duration(report.totalMs)}
             onPress={() => openSection("usage", { period })}
+            style={[styles.totalLink, { backgroundColor: c.wash }]}
           >
-            <Total ms={report.totalMs} />
-          </Touch>
+            <View style={styles.grow}>
+              <Total ms={report.totalMs} />
+              <Label small>Foreground app time</Label>
+            </View>
+            <Icon name="next" color={c.accent} size={18} />
+          </Touch>}
           <Row>
             <Btn
               title={report.unlocks + " unlocks"}
@@ -271,13 +298,17 @@ function Summary({
             <Label small>{coverageLabel(report)}</Label>
           )}
           <CoverageNote dates={dates} />
-          {report.apps.length > 0 && (
-            <View style={{ gap: 5 }}>
+          {!donut && report.apps.length > 0 && (
+            <View style={styles.list}>
               <Label bold>Most used apps</Label>
               {report.apps.slice(0, 3).map((app) => (
-                <Btn
+                <ActionRow
                   key={app.packageName}
-                  title={app.label + " · " + duration(app.durationMs)}
+                  packageName={app.packageName}
+                  icon="apps"
+                  title={app.label}
+                  value={duration(app.durationMs)}
+                  label={app.label + " · " + duration(app.durationMs)}
                   onPress={() =>
                     openSection("usage", { period, app: app.packageName })
                   }
@@ -290,23 +321,13 @@ function Summary({
         <UsageState />
       )}
       {period === "today" && (
-        <Btn
-          title={
-            dailyBudget
-              ? report.observed
-                ? duration(
-                    Math.max(0, dailyBudget.minutes * 60000 - report.totalMs),
-                  ) +
-                  " remaining of " +
-                  duration(dailyBudget.minutes * 60000) +
-                  (report.complete ? "" : " · partial usage")
-                : "Daily budget " +
-                  duration(dailyBudget.minutes * 60000) +
-                  " · remaining unavailable"
-              : "Set a daily budget"
-          }
-          onPress={() => openSection("goals")}
-        />
+        <View style={styles.list}>
+          {budgetMs > 0 && report.observed > 0 && (
+            <ProgressMeter value={report.totalMs / budgetMs} label="Daily budget used"
+              warning={report.totalMs >= budgetMs} />
+          )}
+          <ActionRow icon="time" title={budgetTitle} onPress={() => openSection("goals")} />
+        </View>
       )}
       {chart && (
         <Btn
@@ -330,7 +351,7 @@ function Summary({
   );
 }
 export function OverviewUsage() {
-  return <Summary period="today" title="Screen time today" shortcut />;
+  return <Summary period="today" title="Screen time today" donut shortcut />;
 }
 export function TodayUsage() {
   return <Summary period="today" title="Today's screen time" shortcut />;
@@ -339,12 +360,59 @@ export function WeeklyUsage() {
   return <Summary period="week" title="Weekly screen time" chart shortcut />;
 }
 
-export function UsagePanel() {
+function DailyBreakdown({ day, date, onSelectApp }: {
+  day?: UsageDay;
+  date: string;
+  onSelectApp: (packageName: string) => void;
+}) {
+  const c = useColors();
+  const measured = day && day.coverage !== "unavailable" ? day : undefined;
+  const apps = [...(measured?.apps ?? [])].filter(app => app.durationMs > 0)
+    .sort((a, b) => b.durationMs - a.durationMs || a.label.localeCompare(b.label));
+  const appTime = apps.reduce((sum, app) => sum + app.durationMs, 0);
+  return (
+    <View style={styles.list}>
+      <CardHeading icon="apps" title="Screen time by app" detail={formatDate(date)} />
+      {!measured ? <Label small>No usage measurements for this date.</Label> : (
+        <>
+          <Total ms={measured.totalMs} />
+          <Label small>{measured.coverage === "partial" ? "Partial foreground app time" : "Foreground app time"}</Label>
+          {apps.length ? (
+            <>
+              <View aria-hidden style={[styles.distribution, { backgroundColor: c.border }]}>
+                {apps.map(app => <View key={app.packageName} style={{ flex: app.durationMs, backgroundColor: appUsageColor(app.packageName) }} />)}
+              </View>
+              <Label small>Share of app time. Apps used side by side can overlap.</Label>
+              {apps.map(app => {
+                const percent = Math.round(app.durationMs / appTime * 100);
+                return <ActionRow key={app.packageName} packageName={app.packageName} icon="apps" title={app.label}
+                  detail={percent + "% of app time"} value={duration(app.durationMs)}
+                  label={app.label + ", " + duration(app.durationMs) + ", " + percent + "% of app time"}
+                  onPress={() => onSelectApp(app.packageName)} />;
+              })}
+            </>
+          ) : <Label small>No foreground app activity recorded.</Label>}
+        </>
+      )}
+    </View>
+  );
+}
+
+const periodOptions = (Object.keys(periodTitles) as Period[]).map((value) => ({
+  value, label: periodTitles[value],
+}));
+const rankOptions = [
+  { value: "duration", label: "Screen time" },
+  { value: "launches", label: "Foreground entries" },
+] as const;
+
+export function UsagePanel({ wide = false }: { wide?: boolean }) {
   const { days } = useWellbeingUsage();
   const today = dayKey(useNow());
   const [period, setPeriod] = useState<Period>("today");
   const [rank, setRank] = useState<"duration" | "launches">("duration");
   const [selected, select] = useState<string | null>(null);
+  const [selectedDay, selectDay] = useState<string | null>(null);
   const params = useLocalSearchParams<{
     period?: string;
     app?: string;
@@ -353,6 +421,7 @@ export function UsagePanel() {
   useEffect(() => {
     if (params.period && Object.hasOwn(periodTitles, params.period))
       setPeriod(params.period as Period);
+    selectDay(null);
     select(params.app ?? null);
     setRank(params.metric === "entries" ? "launches" : "duration");
   }, [params.app, params.metric, params.period]);
@@ -364,21 +433,25 @@ export function UsagePanel() {
       : [...report.apps].sort(
           (a, b) => b.launches - a.launches || b.durationMs - a.durationMs,
         );
+  const date = selectedDay && dates.includes(selectedDay) ? selectedDay : dates[dates.length - 1];
+  const day = days.find(entry => entry.date === date);
   const detail = apps.find((app) => app.packageName === selected);
   const colors = useColors();
   return (
     <>
-      <Panel title="Usage">
-        <Row>
-          {(Object.keys(periodTitles) as Period[]).map((p) => (
-            <Btn
-              key={p}
-              title={periodTitles[p]}
-              selected={period === p}
-              onPress={() => setPeriod(p)}
-            />
-          ))}
-        </Row>
+      <Panel>
+        <CardHeading icon="insights" title="Screen time" />
+        <Choices
+          label="Reporting period"
+          scrollable
+          options={periodOptions}
+          value={period}
+          onChange={(next) => {
+            setPeriod(next);
+            selectDay(null);
+            select(null);
+          }}
+        />
         {report.observed ? (
           <>
             <Total ms={report.totalMs} />
@@ -388,147 +461,139 @@ export function UsagePanel() {
             </Label>
             <Label small>{coverageLabel(report)}</Label>
             <CoverageNote dates={dates} />
-            {dates.length > 1 ? (
-              <DailyChart days={days} dates={dates} />
-            ) : (
-              report.apps.length > 0 && (
-                <View style={{ gap: 7 }}>
-                  <Label small>Screen time by app</Label>
-                  {report.apps.slice(0, 5).map((app) => (
-                    <Touch
-                      key={app.packageName}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        app.label +
-                        ", " +
-                        duration(app.durationMs) +
-                        ", view trend"
-                      }
-                      onPress={() => select(app.packageName)}
-                      style={{
-                        gap: 5,
-                        minHeight: 44,
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Label small>
-                        {app.label} · {duration(app.durationMs)}
-                      </Label>
-                      <View
-                        style={{
-                          height: 5,
-                          borderRadius: 3,
-                          backgroundColor: colors.wash,
-                        }}
-                      >
-                        <View
-                          style={{
-                            height: 5,
-                            borderRadius: 3,
-                            backgroundColor: colors.accent,
-                            width: `${Math.min(100, (100 * app.durationMs) / Math.max(1, report.apps[0].durationMs))}%`,
-                          }}
-                        />
-                      </View>
-                    </Touch>
-                  ))}
-                </View>
-              )
-            )}
             <Trend days={days} today={today} period={period} />
           </>
         ) : (
           <UsageState />
         )}
       </Panel>
-      {report.observed > 0 && (
-        <Panel title="Apps">
-          <Row>
-            <Btn
-              title="Screen time"
-              selected={rank === "duration"}
-              onPress={() => setRank("duration")}
-            />
-            <Btn
-              title="Foreground entries"
-              selected={rank === "launches"}
-              onPress={() => setRank("launches")}
-            />
-          </Row>
-          {apps.length ? (
-            apps.map((app) => (
-              <Btn
-                key={app.packageName}
-                title={
-                  app.label +
-                  " · " +
-                  (rank === "duration"
-                    ? duration(app.durationMs)
-                    : app.launches + " est. entries")
-                }
-                selected={app.packageName === selected}
-                onPress={() =>
-                  select(app.packageName === selected ? null : app.packageName)
-                }
-              />
-            ))
-          ) : (
-            <Label small>No app activity recorded.</Label>
-          )}
+      {dates.length > 1 && (
+        <Panel>
+          <CardHeading icon="calendar" title="Screen-time trend" />
+          <DailyChart days={days} dates={dates} selectedDate={date} onSelectDate={selectDay} />
         </Panel>
       )}
-      {detail && (
-        <Panel title={detail.label}>
-          <Label>
-            {duration(detail.durationMs)} · {detail.launches} estimated
-            foreground {detail.launches === 1 ? "entry" : "entries"}
-          </Label>
-          <Label small>
-            {detail.category} · {detail.packageName}
-          </Label>
-          <Label small>
-            {dates.length === 1 ? "Seven-day usage trend" : "Usage trend"}
-          </Label>
-          <DailyChart
-            days={days}
-            dates={
-              dates.length === 1
-                ? Array.from({ length: 7 }, (_, i) => shiftDay(dates[0], i - 6))
-                : dates
-            }
-            packageName={detail.packageName}
-          />
-          <Btn
-            title="Set app limit"
-            onPress={() =>
-              openSection("limits", {
-                target: detail.packageName,
-                targetKind: "app",
-              })
-            }
-          />
-        </Panel>
-      )}
-      {report.categories.length > 0 && (
-        <Panel title="Categories">
-          <Label small>
-            Apps used side by side can each accrue foreground time.
-          </Label>
-          {report.categories.map(([category, ms]) => (
-            <Btn
-              key={category}
-              title={category + " · " + duration(ms)}
-              hint={"Set limit for " + category + ", " + duration(ms)}
-              onPress={() =>
-                openSection("limits", {
-                  target: category,
-                  targetKind: "category",
-                })
-              }
-            />
-          ))}
-        </Panel>
-      )}
+      <Panel><DailyBreakdown day={day} date={date} onSelectApp={select} /></Panel>
+      <View style={[styles.ranking, wide && styles.columns]}>
+        {report.observed > 0 && (
+          <View style={wide && styles.apps}>
+            <Panel>
+              <CardHeading title="Apps" icon="apps" />
+              <Choices label="Rank apps by" scrollable options={rankOptions} value={rank} onChange={setRank} />
+              {apps.length ? (
+                <View style={styles.list}>
+                  {apps.map((app) => {
+                    const value = rank === "duration"
+                      ? duration(app.durationMs)
+                      : app.launches + " est. entries";
+                    return (
+                      <Fragment key={app.packageName}>
+                        <ActionRow
+                          packageName={app.packageName}
+                          icon="apps"
+                          title={app.label}
+                          value={value}
+                          label={app.label + " · " + value}
+                          selected={app.packageName === selected}
+                          onPress={() => select(app.packageName === selected ? null : app.packageName)}
+                        />
+                        {detail?.packageName === app.packageName && (
+                          <Reveal style={[styles.detail, { backgroundColor: colors.bg }]}>
+                            <CardHeading title={detail.label} icon="apps" packageName={detail.packageName} />
+                            <Label>
+                              {duration(detail.durationMs)} · {detail.launches} estimated
+                              foreground {detail.launches === 1 ? "entry" : "entries"}
+                            </Label>
+                            <Label small>{detail.category} · {detail.packageName}</Label>
+                            <Label small>
+                              {dates.length === 1 ? "Seven-day usage trend" : "Usage trend"}
+                            </Label>
+                            <DailyChart
+                              days={days}
+                              dates={dates.length === 1
+                                ? Array.from({ length: 7 }, (_, i) => shiftDay(dates[0], i - 6))
+                                : dates}
+                              packageName={detail.packageName}
+                            />
+                            <Row>
+                              <Btn
+                                title="Set app limit"
+                                icon="bell"
+                                onPress={() => openSection("limits", {
+                                  target: detail.packageName,
+                                  targetKind: "app",
+                                })}
+                              />
+                            </Row>
+                          </Reveal>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </View>
+              ) : (
+                <Label small>No app activity recorded.</Label>
+              )}
+            </Panel>
+          </View>
+        )}
+        {report.categories.length > 0 && (
+          <View style={wide && styles.categories}>
+            <Panel>
+              <CardHeading title="Categories" icon="list" />
+              <Label small>
+                Apps used side by side can each accrue foreground time.
+              </Label>
+              {report.categories.map(([category, ms]) => (
+                <ActionRow
+                  key={category}
+                  title={category}
+                  value={duration(ms)}
+                  label={"Set limit for " + category + ", " + duration(ms)}
+                  onPress={() =>
+                    openSection("limits", {
+                      target: category,
+                      targetKind: "category",
+                    })
+                  }
+                />
+              ))}
+            </Panel>
+          </View>
+        )}
+      </View>
     </>
   );
 }
+
+
+const styles = StyleSheet.create({
+  measurement: { padding: spacing.lg, borderRadius: layout.controlRadius, gap: spacing.md },
+  ranking: { gap: spacing.lg },
+  columns: { flexDirection: "row", alignItems: "flex-start" },
+  apps: { flex: 3, minWidth: 0 },
+  categories: { flex: 2, minWidth: 0 },
+  totalLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 14,
+    borderRadius: 14,
+  },
+  grow: { flex: 1, minWidth: 0 },
+  list: { gap: 8 },
+  distribution: { flexDirection: "row", height: 8, borderRadius: 4, overflow: "hidden" },
+  chart: { gap: 6 },
+  chartWeek: { flexDirection: "row", gap: 4 },
+  chartDay: {
+    flexBasis: "13%",
+    flexShrink: 1,
+    alignItems: "center",
+    justifyContent: "flex-end",
+    paddingVertical: 6,
+    minHeight: 74,
+    borderRadius: 8,
+  },
+  caption: { fontSize: 13, lineHeight: 19, fontVariant: ["tabular-nums"] },
+  detail: { padding: 12, gap: 10, borderRadius: 14 },
+});

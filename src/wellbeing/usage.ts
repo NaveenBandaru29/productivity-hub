@@ -26,6 +26,9 @@ export interface UsageStatus {
   notificationsGranted: boolean;
   locked: boolean;
   lastRefresh: number | null;
+  restrictionSupported?: boolean;
+  restrictionEnabled?: boolean;
+  restrictionConnected?: boolean;
 }
 
 export interface UsagePolicy {
@@ -36,7 +39,11 @@ export interface UsagePolicy {
     target: string;
     minutes: number;
     warnAt80: boolean;
+    graceMinutes: number;
+    dayOverrides: { dayOfWeek: number; minutes: number }[];
+    period: "daily";
     extensionDay?: string;
+    blockWhenReached?: boolean;
   }[];
   focusSessions?: { id: string; startAt: number; endAt: number; apps: string[]; categories: string[] }[];
   focusSchedules?: {
@@ -49,8 +56,11 @@ export interface UsagePolicy {
 interface NativeUsage {
   status(): Promise<UsageStatus>;
   openSettings(): Promise<boolean>;
+  openRestrictionSettings?(): Promise<boolean>;
+  openNotificationSettings?(): Promise<boolean>;
   setEnabled(enabled: boolean): Promise<void>;
   readDays(days: number): Promise<UsageDay[]>;
+  appIcons?(packages: string[]): Promise<Record<string, string>>;
   clearHistory(): Promise<void>;
   syncPolicy(json: string): Promise<void>;
 }
@@ -72,6 +82,14 @@ export async function openUsageSettings(): Promise<boolean> {
   return native ? native.openSettings() : false;
 }
 
+export async function openUsageNotificationSettings(): Promise<boolean> {
+  return native?.openNotificationSettings?.() ?? false;
+}
+
+export async function openRestrictionSettings(): Promise<boolean> {
+  return native?.openRestrictionSettings?.() ?? false;
+}
+
 export async function setUsageEnabled(enabled: boolean): Promise<void> {
   await native?.setEnabled(enabled);
 }
@@ -79,6 +97,10 @@ export async function setUsageEnabled(enabled: boolean): Promise<void> {
 export async function readUsage(days = 7): Promise<UsageDay[]> {
   const count = Number.isFinite(days) ? Math.max(1, Math.min(90, Math.floor(days))) : 7;
   return native ? native.readDays(count) : [];
+}
+
+export function readAppIcons(packages: string[]): Promise<Record<string, string>> {
+  return native?.appIcons?.(packages) ?? Promise.resolve({});
 }
 
 export async function clearUsageHistory(): Promise<void> {

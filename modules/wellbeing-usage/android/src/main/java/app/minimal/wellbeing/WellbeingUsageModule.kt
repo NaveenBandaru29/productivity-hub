@@ -31,8 +31,16 @@ class WellbeingUsageModule : Module() {
         } catch (_: ActivityNotFoundException) { false } catch (_: SecurityException) { false }
       }
     }
+    AsyncFunction("openNotificationSettings") { UsageAdvisories.openSettings(context) }
+    AsyncFunction("openRestrictionSettings") {
+      LimitRestrictionService.supported(context) && try {
+        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+      } catch (_: ActivityNotFoundException) { false } catch (_: SecurityException) { false }
+    }
     AsyncFunction("setEnabled") { enabled: Boolean -> UsageRepository.setEnabled(context, enabled, UsageWorker::schedule) }
     AsyncFunction("readDays") { days: Int -> UsageRepository.read(context, days) }
+    AsyncFunction("appIcons") { packages: List<String> -> AppIcons.read(context, packages) }
     AsyncFunction("clearHistory") { UsageRepository.clear(context) }
     AsyncFunction("syncPolicy") { json: String -> UsageRepository.policy(context, json) }
   }
