@@ -7,7 +7,7 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
 } from "react-native-reanimated";
-import { IconTile, Label, Panel, useColors } from "../hub/ui";
+import { Label, Panel, useColors } from "../hub/ui";
 import { useQuietMotion } from "../hub/motion";
 import { localDay } from "./model";
 function Bar({ fraction, color, plotHeight }: {
@@ -43,12 +43,11 @@ export function WeekChart({
   const c = useColors(),
     max = Math.max(1, ...days.map((d) => d.count)),
     sum = days.reduce((n, d) => n + d.count, 0);
-  const plotHeight = sum ? 80 : 44;
+  const plotHeight = sum ? 96 : 48;
 
   return (
     <Panel>
       <View style={styles.heading}>
-        <IconTile icon="calendar" size={40} />
         <Text accessibilityRole="header" style={[styles.title, { color: c.fg }]}>
           Reminder completions
         </Text>
@@ -70,7 +69,7 @@ export function WeekChart({
               <Text style={[styles.tick, { color: c.fg }]} maxFontSizeMultiplier={1.5}>
                 {count}
               </Text>
-              <View style={[styles.track, { height: plotHeight, backgroundColor: c.bg }]}>
+              <View style={[styles.track, { height: plotHeight, backgroundColor: c.wash }]}>
                 {count > 0 && <Bar fraction={count / max} color={c.accent} plotHeight={plotHeight} />}
               </View>
               <Text style={[styles.tick, { color: c.muted }]} maxFontSizeMultiplier={1.5}>
@@ -94,11 +93,11 @@ const styles = StyleSheet.create({
   heading: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   title: { ...typography.section, flex: 1 },
   summary: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", columnGap: spacing.sm },
-  total: { ...typography.display, fontVariant: ["tabular-nums"] },
-  chart: { flexDirection: "row", gap: spacing.xs },
+  total: { ...typography.metric, fontVariant: ["tabular-nums"] },
+  chart: { flexDirection: "row", gap: spacing.sm },
   column: { flex: 1, minWidth: 0, alignItems: "center", gap: spacing.xs },
   tick: { ...typography.caption, fontVariant: ["tabular-nums"], textAlign: "center" },
-  track: { width: "68%", maxWidth: 36, borderRadius: 6, overflow: "hidden" },
-  fill: { position: "absolute", bottom: 0, width: "100%", borderRadius: 6 },
-  footer: { borderTopWidth: 1, paddingTop: spacing.md },
+  track: { width: "68%", maxWidth: 34, borderRadius: 9, overflow: "hidden" },
+  fill: { position: "absolute", bottom: 0, width: "100%", borderRadius: 9 },
+  footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md },
 });

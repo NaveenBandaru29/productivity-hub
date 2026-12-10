@@ -11,6 +11,7 @@ import Svg, {
   Rect,
   Stop,
 } from "react-native-svg";
+import { fonts, layout, spacing, typography } from "../hub/design";
 import { useQuietMotion } from "../hub/motion";
 import { useColors } from "../hub/theme";
 import { reservoirColors } from "./reservoir-colors";
@@ -67,32 +68,6 @@ export function Reservoir({
   const wave = 2 + Math.sin(frame.phase * Math.PI * 6) * (1 - frame.phase) * 9;
   return (
     <View style={[styles.card, { backgroundColor: paint.deep }]}>
-      <Svg
-        width="100%"
-        height="100%"
-        style={StyleSheet.absoluteFill}
-        viewBox="0 0 450 240"
-        preserveAspectRatio="none"
-        accessible={false}
-      >
-        <Defs>
-          <LinearGradient id={id + "sea"} x2="1" y2="1">
-            <Stop stopColor={paint.deep} />
-            <Stop offset="1" stopColor={paint.shallow} />
-          </LinearGradient>
-        </Defs>
-        <Rect width="450" height="240" fill={"url(#" + id + "sea)"} />
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <Path
-            key={i}
-            d={`M ${160 + i * 19} 250 Q 190 ${160 - i * 12} 322 ${162 - i * 10} T 475 ${28 - i * 9}`}
-            fill="none"
-            stroke={paint.light}
-            strokeOpacity={0.13}
-            strokeWidth={1}
-          />
-        ))}
-      </Svg>
       <View style={styles.copy}>
         <Text style={[styles.kicker, { color: paint.light }]}>Daily hydration</Text>
         <Text style={[styles.date, { color: paint.light }]}>{date}</Text>
@@ -107,13 +82,13 @@ export function Reservoir({
         {goal !== null && (
           <Text style={[styles.status, { color: paint.light }]}>
             {ml >= goal
-              ? "✓  Daily goal reached"
+              ? "Daily goal reached"
               : volume(goal - ml, unit) + " " + unit + " to go"}
           </Text>
         )}
       </View>
       <View style={styles.instrument}>
-        <Svg width={100} height={150} viewBox="0 0 114 170" accessible={false}>
+        <Svg width={100} height={150} viewBox="0 0 114 170" aria-hidden>
           <Defs>
             <ClipPath id={id + "clip"}>
               <Path d={vessel} />
@@ -189,32 +164,28 @@ export function Reservoir({
 }
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 26,
+    borderRadius: layout.radius,
     overflow: "hidden",
-    padding: 24,
+    padding: spacing.lg,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 6,
-    minHeight: 232,
+    minHeight: 196,
   },
   copy: { flex: 1, minWidth: 0, gap: 3 },
-  kicker: { fontWeight: "700", fontSize: 16 },
+  kicker: typography.eyebrow,
   date: { fontSize: 13 },
   total: {
-    fontSize: 40,
+    ...typography.metric,
+    fontSize: 42,
+    lineHeight: 46,
     letterSpacing: -1.8,
-    fontWeight: "700",
     marginTop: 14,
-    fontVariant: ["tabular-nums"],
   },
-  unit: { fontSize: 20, letterSpacing: 0 },
-  detail: { fontSize: 15 },
-  status: { fontWeight: "600", fontSize: 14, marginTop: 12 },
+  unit: { ...typography.metric, fontSize: 20, letterSpacing: 0 },
+  detail: { ...typography.caption, fontSize: 15 },
+  status: { ...typography.label, marginTop: 14, letterSpacing: 0.1 },
   instrument: { alignItems: "center" },
-  percent: {
-    fontSize: 17,
-    fontWeight: "700",
-    fontVariant: ["tabular-nums"],
-  },
+  percent: { ...typography.numeric, fontSize: 17, fontFamily: fonts.bold },
 });

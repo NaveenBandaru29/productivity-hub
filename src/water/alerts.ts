@@ -1,3 +1,4 @@
+import { AndroidImportance } from "expo-notifications";
 import * as Notifications from "expo-notifications";
 import { Linking, Platform } from "react-native";
 import { useHub } from "../hub/storage";
@@ -8,7 +9,7 @@ async function prepareChannel() {
   if (Platform.OS === "android")
     await Notifications.setNotificationChannelAsync(channel, {
       name: "Hydration reminders",
-      importance: Notifications.AndroidImportance.DEFAULT,
+      importance: AndroidImportance.DEFAULT,
     });
 }
 export async function waterPermission() {

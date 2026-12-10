@@ -1,3 +1,4 @@
+import { QuickCapture } from "../notes/capture";
 import type { ComponentType } from "react";
 import type { Href } from "expo-router";
 import type { IconName } from "./icons";
@@ -64,6 +65,11 @@ export const modules: HubModule[] = [
     widgets: [{ id: "water.today", title: "Water today", render: WaterWidget }],
     shortcuts: [],
     insights: WaterInsights,
+  },
+  {
+    id: "notes", name: "Notes", category: "Writing",
+    description: "Capture a thought, keep a checklist, or return to an idea.", icon: "note", entry: "/notes",
+    widgets: [], shortcuts: [{ id:"notes.capture", title:"Quick Thought", render:QuickCapture }],
   },
 ];
 export const widgets = modules.flatMap((m) => [...m.widgets, ...m.shortcuts]);

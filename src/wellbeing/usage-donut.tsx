@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
-import { spacing, typography } from "../hub/design";
+import { fonts, spacing, typography } from "../hub/design";
 import { Touch } from "../hub/motion";
 import { Label, useColors } from "../hub/ui";
 import { AppIcon } from "./app-icon";
 import { duration } from "./reports";
 import type { UsageApp } from "./usage";
 
-const palette = ["#6676E6", "#BB68A5", "#359B91", "#C78746", "#8B65D3", "#658F48", "#487EAF", "#CB696D"];
+const palette = ["#5F7F6B", "#8C6A4F", "#6B6F8A", "#A8843F", "#7D5F73", "#4F7C82", "#8A7B5C", "#8A5D5A"];
 
 export function appUsageColor(packageName: string) {
   let hash = 0;
@@ -38,6 +38,14 @@ export function UsageDonut({ total, apps, openUsage, openApp }: {
   }
   const circumference = 2 * Math.PI * 91;
   let offset = 0;
+  const arcs = [];
+  for (const segment of segments) {
+    const arc = circumference * segment.time / appTime;
+    const gap = segments.length > 1 ? Math.min(5, arc / 3) : 0;
+    const start = offset + gap / 2;
+    offset += arc;
+    arcs.push({ ...segment, length: arc - gap, start });
+  }
 
   return (
     <View style={styles.content}>
@@ -51,18 +59,12 @@ export function UsageDonut({ total, apps, openUsage, openApp }: {
         <View pointerEvents="none" aria-hidden style={StyleSheet.absoluteFill}>
           <Svg width="100%" height="100%" viewBox="0 0 208 208">
             <Circle cx={104} cy={104} r={91} fill="none" stroke={c.border} strokeWidth={15} />
-            {segments.map(segment => {
-              const arc = circumference * segment.time / appTime;
-              const gap = segments.length > 1 ? Math.min(5, arc / 3) : 0;
-              const start = offset + gap / 2;
-              offset += arc;
-              return (
+            {arcs.map(segment => (
                 <Circle key={segment.id} cx={104} cy={104} r={91} fill="none"
                   stroke={segment.color} strokeWidth={15}
-                  strokeDasharray={[arc - gap, circumference]} strokeDashoffset={-start}
+                  strokeDasharray={[segment.length, circumference]} strokeDashoffset={-segment.start}
                   rotation={-90} originX={104} originY={104} />
-              );
-            })}
+            ))}
           </Svg>
         </View>
         <View style={styles.center}>
@@ -112,6 +114,6 @@ const styles = StyleSheet.create({
   legend: { gap: 3 },
   item: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  app: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: "600" },
+  app: { flex: 1, minWidth: 0, fontSize: 15, fontFamily: fonts.semibold },
   value: { ...typography.caption, fontVariant: ["tabular-nums"] },
 });

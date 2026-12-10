@@ -1,8 +1,9 @@
 import React from "react";
+import {persistNote,setNoteReminder,moveNote,linkedReminders} from "../src/notes/actions";
+import {blankNote,notesIn} from "../src/notes/model";
 import { formatDate } from "../src/hub/format-date";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { act, render, screen, fireEvent } from "@testing-library/react-native";
-import { Alert } from "react-native";
 import * as N from "expo-notifications";
 import { router } from "expo-router";
 import {
@@ -36,6 +37,7 @@ import Home from "../app/(tabs)/index";
 import Apps from "../app/(tabs)/apps";
 import { AppearancePanel } from "../src/hub/appearance";
 import { settings } from "../src/hub/storage";
+import { usePopupStore } from "../src/hub/popup-store";
 import { Editor } from "../src/reminders/editor";
 import { recordSchema, type Row } from "../src/hub/backup";
 import { nativeLimitPolicy } from "../src/wellbeing/limits";
@@ -126,6 +128,68 @@ const series: Series = {
   rule: { kind: "once" },
 };
 beforeAll(initialize);
+test("notebook reminder and trash changes persist through restart and stale backup import", async () => {
+  const noteId="ce9a7251-c598-44f0-b77c-23881c4d99e4";
+  const get=()=>useHub.getState().rows;
+  await persistNote(noteId,blankNote(),{title:"Travel journal",labels:["trip"]});
+  await setNoteReminder(noteId,{date:future,time:"14:15"});
+  expect(linkedReminders(get()).get(noteId)?.time).toBe("14:15");
+  const backup=encodeBackup(get());
+  await moveNote(noteId,"archive");await moveNote(noteId,"trash");await moveNote(noteId,"restore");
+  expect(notesIn(get()).find(r=>r.id===noteId)?.value.state).toBe("archive");
+  expect(linkedReminders(get()).has(noteId)).toBe(false);
+  await moveNote(noteId,"trash");await moveNote(noteId,"erase");
+  await restore(backup);await restore(backup);await initialize();
+  const tombstone=get().find(r=>r.kind==="notes.note" && r.id===noteId);
+  expect(tombstone).toMatchObject({deleted:true,value:{title:"",body:"",labels:[]}});
+  expect(linkedReminders(get()).has(noteId)).toBe(false);
+});
+test("editing and trashing a note reconcile its Android reminder without duplicate alerts", async () => {
+  const noteId = "50fc7e03-7cd4-4e83-bad0-c011149df968";
+  const schedule = jest.mocked(N.scheduleNotificationAsync);
+  const pending = jest.mocked(N.getAllScheduledNotificationsAsync);
+  const cancel = jest.mocked(N.cancelScheduledNotificationAsync);
+  const nowAt = (time: string) => new Date(future + "T" + time);
+
+  await persistNote(noteId, blankNote(), { title: "Review the journal" });
+  await setNoteReminder(noteId, { date: future, time: "09:10" });
+  await reconcile();
+
+  const first = schedule.mock.calls[0][0];
+  expect(first).toMatchObject({
+    content: { title: "Review the journal", data: { series: noteId, module: "reminders" } },
+    trigger: { channelId: "reminders", date: nowAt("09:10") },
+  });
+  // The native API returns normalized triggers. Reconciliation uses identifier and content.
+  const nativeEntry = (request: N.NotificationRequestInput) => ({
+    identifier: request.identifier!,
+    content: request.content,
+    trigger: null,
+  }) as N.NotificationRequest;
+  pending.mockResolvedValue([nativeEntry(first)]);
+  schedule.mockClear();
+  await reconcile();
+  expect(schedule).not.toHaveBeenCalled();
+
+  await setNoteReminder(noteId, { date: future, time: "16:20" });
+  await reconcile();
+  expect(cancel).toHaveBeenCalledWith(first.identifier);
+  expect(schedule).toHaveBeenCalledTimes(1);
+  const updated = schedule.mock.calls[0][0];
+  expect(updated).toMatchObject({
+    identifier: first.identifier,
+    trigger: { date: nowAt("16:20") },
+  });
+
+  pending.mockResolvedValue([nativeEntry(updated)]);
+  schedule.mockClear();
+  cancel.mockClear();
+  await moveNote(noteId, "trash");
+  await reconcile();
+  expect(cancel).toHaveBeenCalledWith(updated.identifier);
+  expect(schedule).not.toHaveBeenCalled();
+});
+
 test("Water launches from Apps, logs drinks, saves a goal and keeps deletions after repeated restore", async () => {
   await render(<Apps />);
   await fireEvent.press(screen.getByRole("button", { name: "Water Intake Tracker" }));
@@ -143,7 +207,10 @@ test("Water launches from Apps, logs drinks, saves a goal and keeps deletions af
   expect(await screen.findByText(/125 mL to go/)).toBeTruthy();
   const snapshot = encodeBackup(useHub.getState().rows);
   await fireEvent.press(screen.getByRole("button", { name: /^Remove 125 mL at / }));
-  await press("Remove");
+  const removal = usePopupStore.getState().current;
+  expect(removal?.title).toBe("Remove this drink?");
+  await removal?.onConfirm?.();
+  usePopupStore.getState().complete(true);
   expect(await screen.findByText(/250 mL to go/)).toBeTruthy();
   await screen.unmount();
   useHub.setState({ rows: [] });
@@ -190,6 +257,7 @@ test("wellbeing alert opens its own destination", async () => {
 });
 beforeEach(() => {
   jest.clearAllMocks();
+  usePopupStore.setState({ current: null, queue: [], busy: false, error: null });
   require("expo-sqlite/kv-store").default.reset();
   (N.getAllScheduledNotificationsAsync as jest.Mock).mockResolvedValue([]);
   (N.getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
@@ -223,25 +291,20 @@ test("SQLite restore merges by timestamp, retains ties and deletions, and surviv
 });
 test("launch asks once when permission is available, including across overlapping requests", async () => {
   const denied = { granted: false, canAskAgain: true };
+  usePopupStore.setState({ current: null, queue: [], busy: false, error: null });
   (N.getPermissionsAsync as jest.Mock).mockResolvedValue(denied);
   (N.requestPermissionsAsync as jest.Mock).mockResolvedValue(denied);
-  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-  try {
-    await Promise.all([offerNotificationPermission(), offerNotificationPermission()]);
-    expect(N.requestPermissionsAsync).toHaveBeenCalledTimes(1);
-    expect(alert).not.toHaveBeenCalled();
+  await Promise.all([offerNotificationPermission(), offerNotificationPermission()]);
+  expect(N.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+  expect(usePopupStore.getState().current).toBeNull();
 
-    await offerNotificationPermission();
-    await requestAlerts();
-    expect(N.requestPermissionsAsync).toHaveBeenCalledTimes(1);
-    expect(alert).toHaveBeenCalledWith(
-      "Reminder saved",
-      expect.any(String),
-      expect.arrayContaining([expect.objectContaining({ text: "Open settings" })]),
-    );
-  } finally {
-    alert.mockRestore();
-  }
+  await offerNotificationPermission();
+  await requestAlerts();
+  expect(N.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+  const popup = usePopupStore.getState().current;
+  expect(popup?.title).toBe("Reminder saved");
+  expect(popup?.confirmLabel).toBe("Open settings");
+  expect(popup?.tone).toBe("warning");
 });
 
 test("launch skips the system prompt when notifications are granted or managed in Settings", async () => {
@@ -253,13 +316,13 @@ test("launch skips the system prompt when notifications are granted or managed i
 
 test("denial preserves the reminder, recovery schedules it once, completion cancels it", async () => {
   await write([seriesRow(series)]);
-  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  usePopupStore.setState({ current: null, queue: [], busy: false, error: null });
   (N.getPermissionsAsync as jest.Mock).mockResolvedValue({
     granted: false,
     canAskAgain: false,
   });
   await requestAlerts();
-  expect(alert).toHaveBeenCalled();
+  expect(usePopupStore.getState().current?.title).toBe("Reminder saved");
   expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
   expect(
     selectReminders(useHub.getState().rows).series.some((s) => s.id === id),
@@ -290,7 +353,6 @@ test("denial preserves the reminder, recovery schedules it once, completion canc
       (e) => e.series === id && e.completed,
     ),
   ).toBe(true);
-  alert.mockRestore();
 });
 test("Home is today-only, Apps opens Reminders, calendar forwards the selected date to creation", async () => {
   await render(<Home />);

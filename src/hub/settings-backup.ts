@@ -1,9 +1,10 @@
-import { Alert, Platform } from "react-native";
+import { Platform } from "react-native";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import * as Documents from "expo-document-picker";
 import { encodeBackup, type Row } from "./backup";
 import { restore } from "./storage";
+import { confirmPopup, notifyPopup } from "./popup-store";
 
 const filename = "productivity-hub-backup.json";
 
@@ -17,6 +18,13 @@ export async function exportBackup(rows: Row[]) {
     link.download = filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
+    notifyPopup({
+      tone: "success",
+      title: "Backup exported",
+      description: "The backup file is ready. Keep it somewhere safe.",
+      confirmLabel: "Done",
+      hideCancel: true,
+    });
     return;
   }
   if (!(await Sharing.isAvailableAsync()))
@@ -27,6 +35,13 @@ export async function exportBackup(rows: Row[]) {
     mimeType: "application/json",
     UTI: "public.json",
   });
+  notifyPopup({
+    tone: "success",
+    title: "Backup exported",
+    description: "The backup file is ready. Keep it somewhere safe.",
+    confirmLabel: "Done",
+    hideCancel: true,
+  });
 }
 
 export async function importBackup() {
@@ -35,17 +50,33 @@ export async function importBackup() {
     copyToCacheDirectory: true,
   });
   if (doc.canceled) return;
-  await restore(
+  const text =
     Platform.OS === "web"
       ? await (await fetch(doc.assets[0].uri)).text()
-      : await new File(doc.assets[0].uri).text(),
-  );
-  if (Platform.OS === "web") {
-    window.alert("Backup restored");
-    return;
-  }
-  Alert.alert(
-    "Backup restored",
-    "Your reminders, settings, and portable wellbeing rules have been combined.",
-  );
+      : await new File(doc.assets[0].uri).text();
+  const restored = await confirmPopup({
+    tone: "warning",
+    icon: "warning",
+    title: "Restore this backup?",
+    description:
+      "Backup records are merged with what is already on this device. Nothing is replaced.",
+    details: [
+      { label: "File", value: doc.assets[0].name ?? filename },
+      { label: "Effect", value: "Adds reminders, settings and portable rules" },
+    ],
+    confirmLabel: "Restore backup",
+    cancelLabel: "Cancel",
+    onConfirm: async () => {
+      await restore(text);
+    },
+  });
+  if (!restored) return;
+  notifyPopup({
+    tone: "success",
+    title: "Backup restored",
+    description:
+      "Your reminders, settings and portable wellbeing rules were combined with this device.",
+    confirmLabel: "Done",
+    hideCancel: true,
+  });
 }

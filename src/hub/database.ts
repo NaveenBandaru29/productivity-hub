@@ -1,3 +1,4 @@
+import { noteMigration, noteTables } from "../notes/model";
 import * as SQLite from "expo-sqlite";
 import { type Row, recordSchema } from "./backup";
 import { reminderMigration, reminderTables } from "../reminders/migration";
@@ -10,7 +11,7 @@ async function openDatabase() {
   try {
     await db.execAsync(
       "PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS hub_settings (id TEXT PRIMARY KEY, updated INTEGER NOT NULL, body TEXT NOT NULL);" +
-        reminderMigration + wellbeingMigration + waterMigration,
+        reminderMigration + wellbeingMigration + waterMigration + noteMigration,
     );
     return db;
   } catch (error) {
@@ -31,6 +32,7 @@ const tables = {
   ...reminderTables,
   ...wellbeingTables,
   ...waterTables,
+  ...noteTables,
 } as const;
 
 export async function loadRecords() {

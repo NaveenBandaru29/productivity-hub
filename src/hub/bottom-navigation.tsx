@@ -1,7 +1,7 @@
 import { useState, type ComponentProps } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { Tabs } from "expo-router";
-import { layout, spacing, typography } from "./design";
+import { fonts, layout, shadow, spacing, typography } from "./design";
 import { Icon } from "./icons";
 import { SlidingHighlight, Touch } from "./motion";
 import { useColors } from "./theme";
@@ -17,6 +17,11 @@ type BarProps = Parameters<
   NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 >[0];
 
+/**
+ * A floating dock rather than a wall-to-wall bar. It detaches from the screen
+ * edge into one soft surface, so the page keeps its air and the active tab
+ * travels in a single capsule. On wide screens the same idea becomes a rail.
+ */
 export function BottomNavigation({
   state,
   insets,
@@ -27,47 +32,56 @@ export function BottomNavigation({
   const c = useColors();
   const [width, setWidth] = useState(0);
   const slot = width / state.routes.length;
+  const capsule = Math.max(52, Math.min(100, slot - 6));
   const [railHeight, setRailHeight] = useState(0);
-  return (
-    <View
-      style={wide ? [styles.rail, { backgroundColor: c.surface, borderColor: c.border,
-        paddingTop: Math.max(insets.top, spacing.xxl) }] : {
-        backgroundColor: c.bg,
-        paddingLeft: insets.left + 12,
-        paddingRight: insets.right + 12,
-        paddingBottom: Math.max(insets.bottom, 8),
-        paddingTop: 5,
-      }}
-    >
-      {wide && (
-        <View style={styles.brand}>
-          <View style={[styles.brandMark, { backgroundColor: c.wash }]}>
-            <Icon name="apps" size={20} color={c.accent} />
-          </View>
-          <Text style={[styles.brandName, { color: c.fg }]}>Productivity Hub</Text>
-        </View>
-      )}
+
+  function press(key: string, active: boolean) {
+    const event = emitter.emit({
+      type: "tabPress",
+      target: key,
+      canPreventDefault: true,
+    });
+    if (!event.defaultPrevented && !active) navigateToTab(key);
+  }
+
+  if (wide)
+    return (
       <View
-        style={!wide && [
-          styles.bar,
-          { backgroundColor: c.surface, borderColor: c.border },
+        style={[
+          styles.rail,
+          {
+            backgroundColor: c.surface,
+            borderColor: c.border,
+            paddingTop: Math.max(insets.top, spacing.xxl),
+          },
         ]}
       >
+        <View style={styles.brand}>
+          <View style={[styles.brandMark, { backgroundColor: c.accent }]} />
+          <Text style={[styles.brandName, { color: c.fg }]}>
+            Productivity Hub
+          </Text>
+        </View>
         <View
           accessibilityRole="tablist"
-          style={wide ? styles.railTrack : styles.track}
+          style={styles.railTrack}
           onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
         >
-          {(wide ? railHeight > 0 : slot > 0) && (
+          {railHeight > 0 && (
             <SlidingHighlight
               index={state.index}
-              slot={wide ? railHeight + spacing.xs : slot}
-              vertical={wide}
+              slot={railHeight + spacing.xs}
+              vertical
               testID="bottom-tab-highlight"
               style={[
-                wide ? styles.railHighlight : styles.highlight,
-                { width: wide ? "100%" : Math.max(0, slot - 4),
-                  height: wide ? railHeight : undefined, backgroundColor: c.wash },
+                styles.railHighlight,
+                {
+                  width: "100%",
+                  start: 0,
+                  height: railHeight,
+                  backgroundColor: c.wash,
+                  borderColor: c.border,
+                },
               ]}
             />
           )}
@@ -83,27 +97,117 @@ export function BottomNavigation({
                 accessibilityLabel={entry[1]}
                 accessibilityState={{ selected: active }}
                 aria-selected={active}
-                onPress={() => {
-                  const event = emitter.emit({
-                    type: "tabPress",
-                    target: route.key,
-                    canPreventDefault: true,
-                  });
-                  if (!event.defaultPrevented && !active)
-                    navigateToTab(route.key);
-                }}
+                onPress={() => press(route.key, active)}
                 onLongPress={() =>
                   emitter.emit({ type: "tabLongPress", target: route.key })
                 }
                 feedback
-                onLayout={wide && index === 0 ? (e) => setRailHeight(e.nativeEvent.layout.height) : undefined}
-                style={wide ? styles.railTab : styles.tab}
+                onLayout={
+                  index === 0
+                    ? (e) => setRailHeight(e.nativeEvent.layout.height)
+                    : undefined
+                }
+                style={styles.railTab}
               >
-                <Icon name={entry[2]} size={21} color={color} />
+                <Icon name={entry[2]} size={20} color={color} />
                 <Text
                   style={[
-                    wide ? styles.railLabel : styles.label,
-                    { color, fontWeight: active ? "700" : "500" },
+                    styles.railLabel,
+                    { color, fontFamily: active ? fonts.semibold : fonts.medium },
+                  ]}
+                >
+                  {entry[1]}
+                </Text>
+              </Touch>
+            );
+          })}
+        </View>
+        <View style={[styles.railFoot, { borderTopColor: c.border }]}>
+          <View
+            style={[styles.railFootDot, { backgroundColor: c.success }]}
+          />
+          <Text style={[typography.caption, { color: c.muted, flex: 1 }]}>
+            Offline by design
+          </Text>
+        </View>
+      </View>
+    );
+
+  return (
+    <View
+      style={[
+        styles.dockArea,
+        {
+          backgroundColor: c.bg,
+          paddingLeft: Math.max(insets.left, spacing.lg),
+          paddingRight: Math.max(insets.right, spacing.lg),
+          paddingBottom: Math.max(insets.bottom, spacing.md),
+        },
+      ]}
+    >
+      <View
+        style={[
+          styles.dock,
+          {
+            backgroundColor: c.surface,
+            borderColor: c.border,
+            boxShadow: shadow.floating,
+          },
+        ]}
+      >
+        <View
+          accessibilityRole="tablist"
+          style={styles.track}
+          onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+        >
+          {slot > 0 && (
+            <SlidingHighlight
+              index={state.index}
+              slot={slot}
+              testID="bottom-tab-highlight"
+              style={[
+                styles.highlight,
+                {
+                  start: (slot - capsule) / 2,
+                  width: capsule,
+                  backgroundColor: c.wash,
+                  borderColor: c.border,
+                },
+              ]}
+            />
+          )}
+          {state.routes.map((route, index) => {
+            const entry = routes.find(([name]) => name === route.name);
+            if (!entry) return null;
+            const active = state.index === index;
+            const color = active ? c.accent : c.muted;
+            return (
+              <Touch
+                key={route.key}
+                accessibilityRole="tab"
+                accessibilityLabel={entry[1]}
+                accessibilityState={{ selected: active }}
+                aria-selected={active}
+                onPress={() => press(route.key, active)}
+                onLongPress={() =>
+                  emitter.emit({ type: "tabLongPress", target: route.key })
+                }
+                feedback
+                style={styles.tab}
+              >
+                <Icon
+                  name={entry[2]}
+                  size={active ? 22 : 21}
+                  color={color}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.label,
+                    {
+                      color,
+                      fontFamily: active ? fonts.semibold : fonts.medium,
+                    },
                   ]}
                 >
                   {entry[1]}
@@ -118,41 +222,82 @@ export function BottomNavigation({
 }
 
 const styles = StyleSheet.create({
-  rail: { width: 204, borderEndWidth: 1, paddingHorizontal: spacing.md },
-  brand: { flexDirection: "row", alignItems: "center", gap: spacing.sm,
-    marginHorizontal: spacing.xs, marginBottom: spacing.xl },
-  brandMark: { width: 36, height: 36, borderRadius: layout.controlRadius,
-    alignItems: "center", justifyContent: "center" },
-  brandName: { flex: 1, ...typography.body, fontWeight: "700", letterSpacing: -0.45 },
-  railTrack: { gap: spacing.xs },
-  railHighlight: { position: "absolute", top: 0, start: 0, borderRadius: layout.controlRadius },
-  railTab: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 48,
-    paddingHorizontal: spacing.md, borderRadius: layout.controlRadius },
-  railLabel: { ...typography.body, flex: 1 },
-  bar: {
-    borderRadius: layout.radius,
-    borderWidth: 1,
-    padding: 4,
-    maxWidth: 580,
-    width: "100%",
-    alignSelf: "center",
+  rail: {
+    width: 232,
+    borderEndWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.lg,
   },
-  track: { flexDirection: "row" },
+  brand: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm + 2,
+    marginHorizontal: spacing.sm,
+    marginBottom: spacing.xl,
+  },
+  brandMark: { width: 13, height: 13, borderRadius: 4 },
+  brandName: {
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 20,
+    fontFamily: fonts.bold,
+    letterSpacing: -0.4,
+  },
+  railTrack: { gap: spacing.xs, flex: 1 },
+  railHighlight: {
+    position: "absolute",
+    top: 0,
+    start: 0,
+    borderRadius: layout.controlRadius,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  railTab: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+    borderRadius: layout.controlRadius,
+  },
+  railLabel: { ...typography.body, flex: 1 },
+  railFoot: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.md,
+    paddingHorizontal: spacing.sm,
+    marginTop: spacing.lg,
+  },
+  railFootDot: { width: 6, height: 6, borderRadius: 3 },
+  dockArea: { paddingTop: spacing.sm, alignItems: "center" },
+  dock: {
+    width: "100%",
+    maxWidth: 430,
+    padding: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 28,
+  },
+  track: { flexDirection: "row", width: "100%" },
   highlight: {
     position: "absolute",
-    start: 2,
     top: 0,
     bottom: 0,
-    borderRadius: 14,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   tab: {
     flex: 1,
-    minHeight: 52,
+    minHeight: 54,
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
-    paddingVertical: 5,
-    borderRadius: 14,
+    gap: 4,
+    borderRadius: 22,
   },
-  label: { fontSize: 12, textAlign: "center" },
+  label: {
+    fontSize: 11,
+    lineHeight: 14,
+    letterSpacing: 0.1,
+    textAlign: "center",
+  },
 });

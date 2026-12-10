@@ -14,7 +14,7 @@ import { useWellbeingUsage } from "./usage-context";
 import { ActionRow, CardHeading, Choices } from "./ui";
 
 const titles = {
-  overview: "Digital Wellbeing",
+  overview: "Wellbeing",
   usage: "Usage",
   focus: "Focus",
   goals: "Goals & progress",
@@ -54,8 +54,10 @@ export function WellbeingScreen() {
   return (
     <Page
       title={titles[section]}
+      eyebrow="Digital wellbeing"
       onBack={() => {
-        if (router.canGoBack()) router.back();
+        if (section === "goals" || section === "limits" || section === "settings") go("overview");
+        else if (router.canGoBack()) router.back();
         else router.replace("/apps");
       }}
       scrollRef={scrollRef}
@@ -68,7 +70,7 @@ export function WellbeingScreen() {
         {section === "overview" && (
           <>
             {!onboarded && (
-              <Panel tinted>
+              <Panel>
                 <CardHeading icon="wellbeing" title="Get started"
                   detail="See where your screen time goes and make room for focus." />
                 <Label small>{status?.supported

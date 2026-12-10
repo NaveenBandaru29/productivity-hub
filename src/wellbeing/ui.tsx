@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { layout, spacing, typography } from "../hub/design";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import { fonts, spacing, typography } from "../hub/design";
 import { Icon, type IconName } from "../hub/icons";
 import { SlidingHighlight, Touch, useQuietMotion } from "../hub/motion";
 import { IconTile, run, useColors } from "../hub/ui";
@@ -44,7 +49,12 @@ export function Choices<T extends string>({
           styles.choice,
           sliding && styles.tab,
           scrollable && styles.scrollChoice,
-          selected && (!sliding || !slot) && { backgroundColor: c.wash },
+          selected &&
+            (!sliding || !slot) && {
+              backgroundColor: c.wash,
+              borderColor: c.accent,
+              borderWidth: 1,
+            },
         ]}
       >
         {option.icon && <Icon name={option.icon} color={color} size={16} />}
@@ -54,28 +64,54 @@ export function Choices<T extends string>({
   });
   if (scrollable) {
     return (
-      <View accessibilityRole="radiogroup" accessibilityLabel={label}
-        style={[styles.choices, { backgroundColor: c.bg, borderColor: c.border }]}>
-        <ScrollView horizontal nestedScrollEnabled keyboardShouldPersistTaps="handled"
-          showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollChoices}>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={label}
+        style={[
+          styles.choices,
+          { backgroundColor: c.surface, borderColor: c.border },
+        ]}
+      >
+        <ScrollView
+          horizontal
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.scrollChoices}
+        >
           {choices}
         </ScrollView>
       </View>
     );
   }
   return (
-    <View accessibilityRole={sliding ? "tablist" : "radiogroup"} accessibilityLabel={label}
-      style={[styles.choices, { backgroundColor: c.bg, borderColor: c.border }, sliding && styles.tabs]}>
+    <View
+      accessibilityRole={sliding ? "tablist" : "radiogroup"}
+      accessibilityLabel={label}
+      style={[
+        styles.choices,
+        { backgroundColor: c.surface, borderColor: c.border },
+      ]}
+    >
       <View
-        style={[styles.choicesRow, sliding && styles.tabsRow]}
-        onLayout={sliding ? (event) => setWidth(event.nativeEvent.layout.width) : undefined}
+        style={styles.choicesRow}
+        onLayout={
+          sliding ? (event) => setWidth(event.nativeEvent.layout.width) : undefined
+        }
       >
         {sliding && slot > 0 && index >= 0 && (
           <SlidingHighlight
             index={index}
             slot={slot}
             testID="wellbeing-tab-highlight"
-            style={[styles.tabHighlight, { width: Math.max(0, slot - 4), backgroundColor: c.wash }]}
+            style={[
+              styles.tabHighlight,
+              {
+                width: Math.max(0, slot - 6),
+                backgroundColor: c.wash,
+                borderColor: c.border,
+              },
+            ]}
           />
         )}
         {choices}
@@ -84,7 +120,12 @@ export function Choices<T extends string>({
   );
 }
 
-export function CardHeading({ icon, packageName, title, detail }: {
+export function CardHeading({
+  icon,
+  packageName,
+  title,
+  detail,
+}: {
   icon: IconName;
   packageName?: string;
   title: string;
@@ -93,7 +134,11 @@ export function CardHeading({ icon, packageName, title, detail }: {
   const c = useColors();
   return (
     <View style={styles.heading}>
-      {packageName ? <AppIcon packageName={packageName} size={40} fallback={icon} /> : <IconTile icon={icon} size={40} />}
+      {packageName ? (
+        <AppIcon packageName={packageName} size={40} fallback={icon} />
+      ) : (
+        <IconTile icon={icon} size={40} />
+      )}
       <View style={styles.grow}>
         <Text accessibilityRole="header" style={[styles.title, { color: c.fg }]}>
           {title}
@@ -104,7 +149,11 @@ export function CardHeading({ icon, packageName, title, detail }: {
   );
 }
 
-export function StatusRow({ icon, title, detail }: {
+export function StatusRow({
+  icon,
+  title,
+  detail,
+}: {
   icon: IconName;
   title: string;
   detail?: string;
@@ -121,7 +170,16 @@ export function StatusRow({ icon, title, detail }: {
   );
 }
 
-export function ActionRow({ icon, packageName, title, detail, value, label, selected, onPress }: {
+export function ActionRow({
+  icon,
+  packageName,
+  title,
+  detail,
+  value,
+  label,
+  selected,
+  onPress,
+}: {
   icon?: IconName;
   packageName?: string;
   title: string;
@@ -135,27 +193,40 @@ export function ActionRow({ icon, packageName, title, detail, value, label, sele
   return (
     <Touch
       accessibilityRole="button"
-      accessibilityLabel={label ?? [title, detail, value].filter(Boolean).join(", ")}
+      accessibilityLabel={
+        label ?? [title, detail, value].filter(Boolean).join(", ")
+      }
       accessibilityState={selected === undefined ? undefined : { selected }}
       feedback
       onPress={() => run(onPress)}
-      style={[styles.action, {
-        backgroundColor: selected ? c.wash : c.surface,
-        borderColor: selected ? c.accent : c.border,
-      }]}
+      style={[
+        styles.action,
+        {
+          backgroundColor: selected ? c.wash : c.surface,
+          borderColor: selected ? c.accent : c.border,
+        },
+      ]}
     >
-      {packageName ? <AppIcon packageName={packageName} fallback={icon} /> : icon && <IconTile icon={icon} size={34} />}
+      {packageName ? (
+        <AppIcon packageName={packageName} fallback={icon} />
+      ) : (
+        icon && <IconTile icon={icon} size={34} />
+      )}
       <View style={styles.grow}>
         <Text style={[styles.rowTitle, { color: c.fg }]}>{title}</Text>
         {detail && <Text style={[styles.detail, { color: c.muted }]}>{detail}</Text>}
       </View>
       {value && <Text style={[styles.value, { color: c.muted }]}>{value}</Text>}
-      <Icon name="next" color={c.muted} size={16} />
+      <Icon name="next" color={c.muted} size={15} />
     </Touch>
   );
 }
 
-export function ProgressMeter({ value, label, warning = false }: {
+export function ProgressMeter({
+  value,
+  label,
+  warning = false,
+}: {
   value: number;
   label: string;
   warning?: boolean;
@@ -165,10 +236,12 @@ export function ProgressMeter({ value, label, warning = false }: {
   const fraction = Math.min(1, Math.max(0, value));
   const progress = useSharedValue(quiet ? fraction : 0);
   useEffect(() => {
-    progress.value = quiet ? fraction : withTiming(fraction, {
-      duration: 260,
-      easing: Easing.out(Easing.cubic),
-    });
+    progress.value = quiet
+      ? fraction
+      : withTiming(fraction, {
+          duration: 260,
+          easing: Easing.out(Easing.cubic),
+        });
   }, [fraction, progress, quiet]);
   const fill = useAnimatedStyle(() => ({
     transform: [{ scaleX: progress.value }],
@@ -181,8 +254,16 @@ export function ProgressMeter({ value, label, warning = false }: {
       accessibilityValue={{ min: 0, max: 100, now: Math.round(fraction * 100) }}
       style={[styles.track, { backgroundColor: c.border }]}
     >
-      <Animated.View style={[styles.fill, { backgroundColor: warning ? c.danger : c.accent },
-      quiet ? { transform: [{ scaleX: fraction }] } : fill]} />
+      <Animated.View
+        style={[
+          styles.fill,
+          {
+            backgroundColor: warning ? c.warning : c.accent,
+            transformOrigin: "left center",
+          },
+          quiet ? { transform: [{ scaleX: fraction }] } : fill,
+        ]}
+      />
     </View>
   );
 }
@@ -190,50 +271,60 @@ export function ProgressMeter({ value, label, warning = false }: {
 const styles = StyleSheet.create({
   choices: {
     padding: 4,
-    borderWidth: 1,
-    borderRadius: layout.controlRadius,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 18,
   },
   scrollChoices: { gap: 4, alignItems: "center" },
-  scrollChoice: { flex: 0, minHeight: 44, paddingHorizontal: spacing.md },
+  scrollChoice: { flex: 0, minHeight: 42, paddingHorizontal: spacing.md },
   choicesRow: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
-  tabs: { paddingHorizontal: 2 },
-  tabsRow: { flexWrap: "nowrap", gap: 0 },
-  tab: { minWidth: 0, flexWrap: "wrap" },
+  tab: { minWidth: 0, minHeight: 42, flexWrap: "wrap" },
   tabHighlight: {
     position: "absolute",
-    start: 2,
-    top: 0,
-    bottom: 0,
-    borderRadius: layout.controlRadius - 4,
+    start: 3,
+    top: 3,
+    bottom: 3,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   choice: {
     flex: 1,
     minWidth: 76,
+    minHeight: 42,
     paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.md,
-    borderRadius: layout.controlRadius - 4,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
-    gap: 5,
+    gap: 7,
   },
-  choiceLabel: { flexShrink: 1, fontWeight: "600", textAlign: "center" },
+  choiceLabel: {
+    flexShrink: 1,
+    fontFamily: fonts.semibold,
+    fontSize: 14,
+    textAlign: "center",
+  },
   heading: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   grow: { flex: 1, minWidth: 0, gap: 3 },
   title: typography.section,
   detail: typography.caption,
-  rowTitle: { fontSize: 15, fontWeight: "600" },
+  rowTitle: typography.subheading,
   action: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    minHeight: 52,
-    borderWidth: 1,
-    borderRadius: layout.controlRadius,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
+    gap: spacing.md,
+    minHeight: 64,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 18,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
   },
-  value: { maxWidth: "32%", textAlign: "right", fontSize: 13, fontVariant: ["tabular-nums"] },
-  track: { height: 7, borderRadius: 4, overflow: "hidden" },
-  fill: { height: "100%", borderRadius: 4, transformOrigin: "left center" },
+  value: {
+    maxWidth: "32%",
+    textAlign: "right",
+    fontSize: 13,
+    fontVariant: ["tabular-nums"],
+  },
+  track: { height: 8, borderRadius: 999, overflow: "hidden" },
+  fill: { height: "100%", borderRadius: 999 },
 });

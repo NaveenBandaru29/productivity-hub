@@ -1,8 +1,10 @@
+import { AndroidImportance } from "expo-notifications";
 import * as N from "expo-notifications";
 import deviceStorage from "expo-sqlite/kv-store";
-import { Alert, Linking, Platform } from "react-native";
+import { Linking, Platform } from "react-native";
 import { router } from "expo-router";
 import { settings, useHub, write } from "./storage";
+import { openPopup } from "./popup-store";
 import { selectReminders, eventRow } from "../reminders/records";
 import { emptyEvent, itemAt } from "../reminders/model";
 import { pendingAlerts } from "../reminders/alerts";
@@ -20,7 +22,7 @@ export async function configureAlerts() {
   if (Platform.OS === "android")
     await N.setNotificationChannelAsync(channel, {
       name: "Reminders",
-      importance: N.AndroidImportance.HIGH,
+      importance: AndroidImportance.HIGH,
     });
   await N.setNotificationCategoryAsync(category, [
     {
@@ -63,10 +65,18 @@ export async function requestAlerts() {
   await configureAlerts();
   const permission = await offerNotificationPermission();
   if (!permission.granted)
-    Alert.alert("Reminder saved", "Turn on notifications to get an alert.", [
-      { text: "Later" },
-      { text: "Open settings", onPress: () => void Linking.openSettings() },
-    ]);
+    openPopup({
+      tone: "warning",
+      icon: "bell",
+      title: "Reminder saved",
+      description:
+        "Notifications are off, so no alert will appear at the chosen time. Turn them on to get reminded.",
+      confirmLabel: "Open settings",
+      cancelLabel: "Later",
+      onConfirm: async () => {
+        await Linking.openSettings();
+      },
+    });
   await reconcile();
 }
 let queue = Promise.resolve();

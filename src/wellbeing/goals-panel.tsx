@@ -11,6 +11,7 @@ import { useWellbeingUsage } from "./usage-context";
 import { duration, periodDates } from "./reports";
 import { CoverageNote } from "./reports-panels";
 import { CardHeading, ProgressMeter, StatusRow } from "./ui";
+import { usePopup } from "../hub/popup";
 import { budgetHistory, goalProgress, goalSchema, type Goal } from "./goals";
 import { completedFocusCount } from "./focus-model";
 
@@ -40,7 +41,7 @@ function GoalBudget({ period }: { period: Goal["period"] }) {
   const { history, streak } = budgetHistory(goals, period, days, today);
   const current = active && goalProgress(active, days, today).current;
   const [minutes, setMinutes] = useState<string | null>(null);
-  const [removing, setRemoving] = useState(false);
+  const { confirm } = usePopup();
   const [expanded, setExpanded] = useState(false);
   async function update(value: number | null) {
     const newGoal =
@@ -66,7 +67,6 @@ function GoalBudget({ period }: { period: Goal["period"] }) {
       return changes;
     });
     setMinutes(null);
-    setRemoving(false);
   }
   return (
     <Panel>
@@ -120,7 +120,33 @@ function GoalBudget({ period }: { period: Goal["period"] }) {
             }
           />
           {active && (
-            <Btn title="End budget" onPress={() => setRemoving(true)} />
+            <Btn
+              title="End budget"
+              onPress={() =>
+                void confirm({
+                  tone: "danger",
+                  icon: "delete",
+                  title: "End this budget?",
+                  description:
+                    "The budget and its target are removed. Measured usage history stays on this device.",
+                  details: [
+                    {
+                      label: "Budget",
+                      value: daily ? "Daily screen time" : "Weekly screen time",
+                    },
+                    {
+                      label: "Target",
+                      value:
+                        duration(active.minutes * 60000) +
+                        (daily ? " per day" : " per week"),
+                    },
+                  ],
+                  confirmLabel: "End budget",
+                  cancelLabel: "Keep budget",
+                  onConfirm: () => update(null),
+                })
+              }
+            />
           )}
         </Row>
       ) : (
@@ -154,12 +180,6 @@ function GoalBudget({ period }: { period: Goal["period"] }) {
             <Btn title="Cancel" onPress={() => setMinutes(null)} />
           </Row>
         </View>
-      )}
-      {removing && (
-        <Row>
-          <Btn title="Confirm end budget" onPress={() => update(null)} />
-          <Btn title="Keep budget" onPress={() => setRemoving(false)} />
-        </Row>
       )}
       {history.length > 0 && (
         <View style={{ gap: 8 }}>

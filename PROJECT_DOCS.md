@@ -10,6 +10,7 @@
 - **Reminders** — Full-featured reminders with recurrences, lists, stars, completion tracking
 - **Wellbeing** — Screen time tracking, app limits (daily/weekly/monthly), focus modes, goals
 - [Water Intake Tracker](src/water/README.md) — Daily drink logs, personal goals and seven-day intake history
+- [Notes](src/notes/README.md) — Offline notebook, quick capture, checklists and linked reminders
 - **Apps Launcher** — Customizable app grid/card launcher with shortcuts
 - **Dashboard** — Drag-and-drop widget home screen
 
@@ -193,7 +194,7 @@ palette = {
 ```
 
 ### 6.3 Accent System (`src/hub/accent.ts`)
-- User-selectable accent color (default `#316C56`)
+- User-selectable accent color (default `#31649B`; presets include a neutral graphite gray)
 - Automatic contrast adjustment for accessibility
 - Generates: `accentFill`, `accent`, `onAccent`, `wash`, `bg`, `surface`, `border`
 

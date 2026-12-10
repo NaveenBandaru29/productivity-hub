@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { formatDate } from "../hub/format-date";
+import { fonts, typography } from "../hub/design";
 import { Btn, Label, Panel, Row, useColors } from "../hub/ui";
 import { localDay } from "../reminders/model";
 import { reportDays, volume, type Unit } from "./hydration";
@@ -69,8 +70,8 @@ export function WaterReport({
               <Text
                 style={{
                   color: i === 0 ? ink : c.fg,
-                  fontSize: 15,
-                  fontWeight: "700",
+                  ...typography.numeric,
+                  fontFamily: fonts.bold,
                 }}
               >
                 {i === 0
@@ -103,8 +104,7 @@ export function WaterReport({
               <Text
                 style={{
                   color: c.fg,
-                  fontWeight: "600",
-                  fontVariant: ["tabular-nums"],
+                  ...typography.numeric,
                 }}
               >
                 {volume(ml, unit)} {unit}
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     paddingBottom: 8,
   },
-  number: { fontSize: 27, fontWeight: "700", letterSpacing: -1 },
+  number: typography.metric,
   day: { gap: 5, paddingVertical: 3 },
   dateLine: {
     flexDirection: "row",

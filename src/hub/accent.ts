@@ -34,11 +34,17 @@ export function contrast(first: string, second: string) {
 }
 
 export function surfaceColors(accent: string, dark: boolean) {
-  if (!dark) return palette.light;
+  if (!dark)
+    return {
+      ...palette.light,
+      // A trace of the accent in the paper keeps screens from feeling grey.
+      bg: mixColor(palette.light.bg, accent, 0.018),
+      border: mixColor(palette.light.border, accent, 0.05),
+    };
   return {
     ...palette.dark,
     bg: mixColor(palette.dark.bg, accent, 0.035),
-    surface: mixColor(palette.dark.surface, accent, 0.075),
+    surface: mixColor(palette.dark.surface, accent, 0.06),
     border: mixColor(palette.dark.border, accent, 0.12),
   };
 }
@@ -46,7 +52,7 @@ export function surfaceColors(accent: string, dark: boolean) {
 export function accentColors(accentFill: string, dark: boolean) {
   const surfaces = surfaceColors(accentFill, dark);
   const { bg, surface } = surfaces;
-  const wash = mixColor(surface, accentFill, dark ? 0.17 : 0.1);
+  const wash = mixColor(surface, accentFill, dark ? 0.14 : 0.075);
   const onAccent =
     contrast(accentFill, "#FFFFFF") >= 4.5 ? "#FFFFFF" : "#000000";
   const ink = dark ? "#FFFFFF" : "#000000";
@@ -61,5 +67,27 @@ export function accentColors(accentFill: string, dark: boolean) {
   ) {
     accent = mixColor(accentFill, ink, step / 20);
   }
-  return { ...surfaces, accentFill, onAccent, accent, wash };
+  return {
+    ...surfaces,
+    accentFill,
+    onAccent,
+    accent,
+    wash,
+    // A second, stronger paper tint for selected rows and feature chrome.
+    tint: mixColor(surface, accentFill, dark ? 0.22 : 0.13),
+  };
+}
+
+/**
+ * Three soft stops for the signature gradient behind the day card. They stay
+ * close to the surface so text keeps its contrast and the colour reads as
+ * light, not as decoration.
+ */
+export function veil(accent: string, dark: boolean) {
+  const { surface } = surfaceColors(accent, dark);
+  return {
+    near: mixColor(surface, accent, dark ? 0.2 : 0.12),
+    far: mixColor(surface, accent, dark ? 0.06 : 0.035),
+    edge: mixColor(surface, accent, dark ? 0.02 : 0.01),
+  };
 }

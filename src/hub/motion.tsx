@@ -23,19 +23,14 @@ import Animated, {
 import * as Haptics from "expo-haptics";
 
 import { useColors } from "./theme";
+import { motion } from "./design";
 
 const MotionPreference = createContext(false);
-const spring = {
-  damping: 22,
-  stiffness: 300,
-  mass: 0.65,
-  overshootClamping: true,
-  reduceMotion: ReduceMotion.System,
-};
+const spring = { ...motion.spring, reduceMotion: ReduceMotion.System };
 export const enter = FadeInDown.withInitialValues({
   transform: [{ translateY: 6 }],
 })
-  .duration(180)
+  .duration(motion.base)
   .reduceMotion(ReduceMotion.System);
 export const leave = FadeOut.duration(110).reduceMotion(ReduceMotion.System);
 export const rearrange = LinearTransition.duration(180).reduceMotion(
@@ -73,7 +68,7 @@ export function useQuietMotion() {
   return useContext(MotionPreference);
 }
 export const slideTiming = {
-  duration: 220,
+  duration: motion.slide,
   easing: Easing.out(Easing.cubic),
   reduceMotion: ReduceMotion.System,
 };
@@ -117,6 +112,13 @@ export function selectionFeedback() {
   void Haptics.selectionAsync().catch(() => {});
 }
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/** A ring around a control is for keyboard travel, not for every tap. */
+function showsFocusRing(event: { target?: unknown }) {
+  if (Platform.OS !== "web") return true;
+  const element = event.target as HTMLElement | undefined;
+  return Boolean(element?.matches?.(":focus-visible"));
+}
 export function Touch({
   style,
   feedback = false,
@@ -133,9 +135,11 @@ export function Touch({
     pressed = useSharedValue(0),
     hovered = useSharedValue(0);
   const [focused, setFocused] = useState(false);
+  const disabled = props.disabled === true;
   const animated = useAnimatedStyle(() => ({
     transform: [{ scale: quiet ? 1 : 1 - pressed.value * 0.027 }],
-    opacity: 1 - pressed.value * 0.13 - hovered.value * 0.07,
+    // The disabled dim lives here so the animated style cannot override it.
+    opacity: (disabled ? 0.45 : 1) * (1 - pressed.value * 0.13 - hovered.value * 0.07),
   }));
   return (
     <AnimatedPressable
@@ -145,7 +149,7 @@ export function Touch({
         props["aria-expanded"] ?? props.accessibilityState?.expanded
       }
       onFocus={(e) => {
-        setFocused(true);
+        setFocused(showsFocusRing(e as unknown as { target?: unknown }));
         props.onFocus?.(e);
       }}
       onBlur={(e) => {
@@ -167,7 +171,6 @@ export function Touch({
           outlineColor: accent,
           outlineOffset: 2,
         },
-        props.disabled && { opacity: 0.45 },
       ]}
       onPressIn={() => {
         pressed.value = quiet ? 1 : withTiming(1, { duration: 75 });

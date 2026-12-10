@@ -4,6 +4,7 @@ import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { Icon } from "../hub/icons";
 import { Touch } from "../hub/motion";
 import { run, useColors } from "../hub/ui";
+import { fonts } from "../hub/design";
 import { remove } from "./actions";
 import type { Item } from "./model";
 
@@ -50,7 +51,7 @@ export function SwipeToDelete({
           }}
         >
           <Icon name="delete" size={20} color={c.surface} />
-          <Text style={{ fontWeight: "600", color: c.surface }}>Delete</Text>
+          <Text style={{ fontFamily: fonts.semibold, color: c.surface }}>Delete</Text>
         </Touch>
       )}
     >

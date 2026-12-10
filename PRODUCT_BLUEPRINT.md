@@ -31,7 +31,7 @@ Want to manage their everyday activities intentionally.
 3. Planned Mini-Applications
 #	Mini-Application	Status
 1	To-do List / Task Manager	Planned
-2	Notes and Quick Thoughts	Planned
+2	Notes	Local notebook, quick capture, checklists and linked reminders implemented
 3	Pomodoro Timer / Focus Mode	Planned
 4	Calendar and Daily Planner	Planned
 5	Expense Tracker	Planned

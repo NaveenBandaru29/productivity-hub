@@ -4,7 +4,7 @@ import { layout, spacing, typography } from "./design";
 import { Icon, type IconName } from "./icons";
 import { Touch } from "./motion";
 import { ToggleSwitch } from "./toggle-switch";
-import { Page, run, useColors } from "./ui";
+import { GroupLabel, IconTile, Page, run, useColors } from "./ui";
 
 export function SettingsPage({
   title,
@@ -16,9 +16,7 @@ export function SettingsPage({
   children: React.ReactNode;
 }) {
   return (
-    <Page
-      narrow title={title} onBack={onBack} backLabel="Back to Settings"
-    >
+    <Page narrow title={title} onBack={onBack} backLabel="Back to Settings">
       {children}
     </Page>
   );
@@ -32,14 +30,23 @@ export function SettingsGroup({
   children: React.ReactNode;
 }) {
   const c = useColors();
+  const items = React.Children.toArray(children);
   return (
     <View style={styles.group}>
-      <Text accessibilityRole="header" style={[styles.heading, { color: c.muted }]}>
-        {title}
-      </Text>
-      <View style={[styles.rows, { backgroundColor: c.surface, borderColor: c.border }]}>
-        {React.Children.toArray(children).map((child, index) => (
-          <View key={index} style={index > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border } : undefined}>
+      <GroupLabel style={styles.heading}>{title}</GroupLabel>
+      <View
+        style={[
+          styles.rows,
+          { backgroundColor: c.surface, borderColor: c.border },
+        ]}
+      >
+        {items.map((child, index) => (
+          <View key={index}>
+            {index > 0 && (
+              <View
+                style={[styles.separator, { backgroundColor: c.border }]}
+              />
+            )}
             {child}
           </View>
         ))}
@@ -71,15 +78,21 @@ export function SettingsRow({
       accessibilityState={checked === undefined ? undefined : { checked }}
       onPress={() => run(onPress)}
       feedback={checked !== undefined}
-      style={[styles.row, { backgroundColor: c.surface }]}
+      style={styles.row}
     >
-      <Icon name={icon} color={c.fg} size={19} />
+      <IconTile icon={icon} size={34} />
       <Text style={[styles.label, { color: c.fg }]}>{title}</Text>
       {value && (
-        <Text style={[styles.value, { color: c.muted }]}>{value}</Text>
+        <Text numberOfLines={1} style={[styles.value, { color: c.muted }]}>
+          {value}
+        </Text>
+      )}
+      {checked && (
+        <View style={[styles.mark, { backgroundColor: c.accentFill }]}>
+          <Icon name="check" color={c.onAccent} size={13} />
+        </View>
       )}
       {chevron && <Icon name="next" color={c.muted} size={16} />}
-      {checked && <Icon name="check" color={c.accent} size={19} />}
     </Touch>
   );
 }
@@ -97,8 +110,8 @@ export function SettingsToggle({
 }) {
   const c = useColors();
   return (
-    <View style={[styles.row, { backgroundColor: c.surface }]}>
-      <Icon name={icon} color={c.fg} size={19} />
+    <View style={styles.row}>
+      <IconTile icon={icon} size={34} />
       <Text style={[styles.label, { color: c.fg }]}>{title}</Text>
       <ToggleSwitch
         label={title}
@@ -128,37 +141,50 @@ export function SettingsIconButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={() => run(onPress)}
-      style={styles.iconButton}
+      style={[styles.iconButton, { backgroundColor: c.bg }]}
     >
-      <Icon name={icon} color={c.fg} size={19} />
+      <Icon name={icon} color={c.fg} size={18} />
     </Touch>
   );
 }
 
 const styles = StyleSheet.create({
-  group: { gap: 8 },
+  group: { gap: spacing.sm },
   heading: {
-    fontSize: 14,
-    fontWeight: "600",
-    paddingHorizontal: 4,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.xs,
   },
-  rows: { borderWidth: 1, borderRadius: layout.radius, padding: spacing.xs },
+  rows: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: layout.radius,
+    overflow: "hidden",
+  },
+  separator: {
+    height: StyleSheet.hairlineWidth,
+    marginStart: spacing.md,
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 56,
+    // minHeight: 66,
     gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: layout.controlRadius,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md + 2,
   },
-  label: { flex: 1, ...typography.body, fontWeight: "600" },
-  value: { maxWidth: "37%", textAlign: "right", fontSize: 13 },
-  iconButton: {
-    width: 48,
-    height: 48,
+  label: { flex: 1, ...typography.bodyStrong },
+  value: { maxWidth: "40%", textAlign: "right", ...typography.caption },
+  mark: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 10,
+  },
+  iconButton: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 20,
   },
 });

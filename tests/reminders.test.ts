@@ -161,7 +161,7 @@ test("backup round trip retains tombstones and rejects invalid or duplicate rows
   };
   const b = backupSchema.parse(JSON.parse(encodeBackup([row])));
   assert.deepEqual(b.records, [row]);
-  assert.equal(backupSchema.safeParse({ ...b, version: 6 }).success, false);
+  assert.equal(backupSchema.safeParse({ ...b, version: 7 }).success, false);
   assert.equal(
     backupSchema.safeParse({ ...b, records: [row, row] }).success,
     false,

@@ -34,7 +34,7 @@ function UsageState() {
   const c = useColors();
   if (loading && !error) {
     return (
-      <View style={[styles.measurement, { backgroundColor: c.bg }]}>
+      <View style={[styles.measurement, { backgroundColor: c.wash }]}>
         <Skeleton heights={[28, 10, 10]} label="Loading usage history" />
         <Label small>Loading usage history</Label>
       </View>
@@ -57,7 +57,7 @@ function UsageState() {
           ? "Resume local tracking to measure new activity."
           : "Activity will appear here once Android provides a measurement.");
   return (
-    <View style={[styles.measurement, { backgroundColor: c.bg }]}>
+    <View style={[styles.measurement, { backgroundColor: c.wash }]}>
       <StatusRow icon="system" title={title} detail={detail} />
       {error && <Row><Btn title="Retry" onPress={refresh} /></Row>}
       {!error && needsSettings && (
@@ -232,14 +232,15 @@ function Summary({
 }) {
   const { days } = useWellbeingUsage();
   const c = useColors();
-  const today = dayKey(useNow());
+  const now = useNow();
+  const today = dayKey(now);
   const dates = periodDates(period, today);
   const report = summarize(days, dates);
   const rows = useHub((s) => s.rows);
   const start = localDay(dates[0]);
   start.setHours(0, 0, 0, 0);
   const completed = chart
-    ? completedFocusCount(rows, start.getTime(), Date.now() + 1)
+    ? completedFocusCount(rows, start.getTime(), now.getTime() + 1)
     : 0;
   const dailyBudget = rows
     .flatMap((r) =>
@@ -420,6 +421,8 @@ export function UsagePanel({ wide = false }: { wide?: boolean }) {
   }>();
   useEffect(() => {
     if (params.period && Object.hasOwn(periodTitles, params.period))
+      // An incoming deep link resets the local report controls.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setPeriod(params.period as Period);
     selectDay(null);
     select(params.app ?? null);

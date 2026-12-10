@@ -10,6 +10,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { useQuietMotion, selectionFeedback, rearrange } from "./motion";
 import { calendarPageOffset } from "./gesture-decisions";
+import { fonts } from "./design";
 
 export function CalendarSwipe({
   children,
@@ -110,7 +111,7 @@ export function DraggableWidget({
           justifyContent: "space-between",
         }}
       >
-        <Text style={{ flex: 1, color, fontSize: 16, fontWeight: "500" }}>{label}</Text>
+        <Text style={{ flex: 1, color, fontSize: 16, fontFamily: fonts.medium }}>{label}</Text>
         <GestureDetector gesture={pan}>
           <Animated.View
             accessible={false}

@@ -33,7 +33,31 @@ import Palette from "lucide-react-native/icons/palette";
 import Download from "lucide-react-native/icons/download";
 import Upload from "lucide-react-native/icons/upload";
 
+import Pin from "lucide-react-native/icons/pin";
+import Archive from "lucide-react-native/icons/archive";
+import Search from "lucide-react-native/icons/search";
+import Tag from "lucide-react-native/icons/tag";
+import PenLine from "lucide-react-native/icons/pen-line";
+import Bold from "lucide-react-native/icons/bold";
+import Italic from "lucide-react-native/icons/italic";
+import Heading from "lucide-react-native/icons/heading";
+import ListChecks from "lucide-react-native/icons/list-checks";
+
+import Ellipsis from "lucide-react-native/icons/ellipsis";
+import TriangleAlert from "lucide-react-native/icons/triangle-alert";
+import CircleAlert from "lucide-react-native/icons/circle-alert";
+import Info from "lucide-react-native/icons/info";
+import History from "lucide-react-native/icons/history";
+import LogOut from "lucide-react-native/icons/log-out";
+
 const icons = {
+  warning: TriangleAlert,
+  alert: CircleAlert,
+  info: Info,
+  history: History,
+  logout: LogOut,
+  more: Ellipsis,
+  pin:Pin, archive:Archive, search:Search, tag:Tag, pen:PenLine, bold:Bold, italic:Italic, heading:Heading, checklist:ListChecks,
   water: Droplet,
   wellbeing: Leaf,
   home: House,

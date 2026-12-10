@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-import { View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { useLocalSearchParams } from "expo-router";
 import { Btn, Field, Label, Panel, Row, useNow } from "../hub/ui";
@@ -23,6 +22,7 @@ import { refreshUsage, useWellbeingUsage } from "./usage-context";
 import { duration } from "./reports";
 import { CoverageNote } from "./reports-panels";
 import { ActionRow, CardHeading, Choices, ProgressMeter } from "./ui";
+import { usePopup } from "../hub/popup";
 import { RestrictionAccess } from "./restriction-access";
 
 const categories = [
@@ -141,8 +141,7 @@ export function LimitsPanel() {
   const groups = boundLimitGroups(rows);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [groupDraft, setGroupDraft] = useState<{ id: string; name: string; limitIds: string[]; enabled: boolean } | null>(null);
-  const [confirmExtend, setConfirmExtend] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const { confirm } = usePopup();
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [alertsDenied, setAlertsDenied] = useState(false);
@@ -169,6 +168,8 @@ export function LimitsPanel() {
     const app = days
       .flatMap((d) => d.apps)
       .find((a) => a.packageName === target);
+    // Apply a new router target once while preserving edits on subsequent usage refreshes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setDraft({
       ...draftFor(existing),
       kind: params.targetKind,
@@ -309,7 +310,7 @@ export function LimitsPanel() {
               {(alertsDenied || (preferences.warnings && !status.notificationsGranted)) && (
                 <Btn title="Open notification settings" icon="settings" onPress={openWellbeingNotificationSettings} />
               )}
-            </>
+              </>
           )}
         <Choices label="Limit settings" sliding options={limitSections} value={activeTab} onChange={setActiveTab} />
         {activeTab === "limits" && (
@@ -345,25 +346,31 @@ export function LimitsPanel() {
                 />
                 <Btn
                   title="Remove"
-                  onPress={() => setConfirmDelete(g.id)}
+                  onPress={() =>
+                    void confirm({
+                      tone: "danger",
+                      icon: "delete",
+                      title: "Remove this group?",
+                      description:
+                        "The limits in this group stay active. Only the group itself is removed.",
+                      details: [
+                        { label: "Group", value: g.name },
+                        {
+                          label: "Limits",
+                          value: String(
+                            entries.filter((entry) =>
+                              g.limitIds.includes(entry.rule.id),
+                            ).length,
+                          ),
+                        },
+                      ],
+                      confirmLabel: "Remove group",
+                      cancelLabel: "Keep group",
+                      onConfirm: () => write([groupRow(g, true)]),
+                    })
+                  }
                 />
               </Row>
-              {confirmDelete === g.id && (
-                <Row>
-                  <Btn
-                    title="Confirm removal"
-                    danger
-                    onPress={async () => {
-                      await write([groupRow(g, true)]);
-                      setConfirmDelete(null);
-                    }}
-                  />
-                  <Btn
-                    title="Cancel"
-                    onPress={() => setConfirmDelete(null)}
-                  />
-                </Row>
-              )}
             </Panel>
           ))}
         </Panel>
@@ -575,55 +582,62 @@ export function LimitsPanel() {
                   )
                 )}
                 {progress.extended && (
-                  <Label small>Today's 10-minute extension is active.</Label>
+                  <Label small>Today&apos;s 10-minute extension is active.</Label>
                 )}
                 {active &&
                   progress.threshold === 100 &&
                   !progress.extended &&
-                  (confirmExtend === rule.id ? (
-                    <View style={{ gap: 8 }}>
-                      <Label>
-                        Add 10 minutes to this limit? Each limit has one
-                        extension per local day.
-                      </Label>
-                      <Row>
-                        <Btn
-                          primary
-                          title="Confirm extension"
-                          onPress={async () => {
-                            const date = dayKey(new Date());
-                            await mutateRows((rows) => {
-                              const current = boundLimits(rows).find(
-                                (e) => e.rule.id === rule.id,
-                              );
-                              if (
-                                !current?.binding ||
-                                !current.rule.enabled || current.pausedByGroup ||
-                                (current.binding.extendedDate !== null && current.binding.extendedDate >= date)
-                              )
-                                return [];
-                              return [
-                                bindingRow({
-                                  ...current.binding,
-                                  extendedDate: date,
-                                }),
-                              ];
-                            });
-                            setConfirmExtend(null);
-                          }}
-                        />
-                        <Btn
-                          title="Cancel extension"
-                          onPress={() => setConfirmExtend(null)}
-                        />
-                      </Row>
-                    </View>
-                  ) : (
-                    <Btn
-                      title="Extend by 10 minutes"
-                      onPress={() => setConfirmExtend(rule.id)}
-                    />
-                  ))}
+                  <Btn
+                    title="Extend by 10 minutes"
+                    onPress={() =>
+                      void confirm({
+                        tone: "info",
+                        icon: "time",
+                        title: "Add 10 minutes?",
+                        description:
+                          "Each limit has one extension per local day. The extra time applies now.",
+                        details: [
+                          {
+                            label: "Limit",
+                            value: binding?.label ?? rule.targetKind,
+                          },
+                          {
+                            label: "Allowance",
+                            value:
+                              periodLabel(rule.period) +
+                              " · " +
+                              rule.minutes +
+                              " min",
+                          },
+                        ],
+                        confirmLabel: "Add 10 minutes",
+                        cancelLabel: "Not now",
+                        onConfirm: async () => {
+                          const date = dayKey(new Date());
+                          await mutateRows((rows) => {
+                            const current = boundLimits(rows).find(
+                              (e) => e.rule.id === rule.id,
+                            );
+                            if (
+                              !current?.binding ||
+                              !current.rule.enabled ||
+                              current.pausedByGroup ||
+                              (current.binding.extendedDate !== null &&
+                                current.binding.extendedDate >= date)
+                            )
+                              return [];
+                            return [
+                              bindingRow({
+                                ...current.binding,
+                                extendedDate: date,
+                              }),
+                            ];
+                          });
+                        },
+                      })
+                    }
+                  />
+                }
               </>
             )}
             <Row>
@@ -639,31 +653,55 @@ export function LimitsPanel() {
               />
               <Btn
                 title="Remove limit"
-                onPress={() => setConfirmDelete(rule.id)}
+                onPress={() =>
+                  void confirm({
+                    tone: "danger",
+                    icon: "delete",
+                    title: "Remove this limit?",
+                    description:
+                      "The allowance and its group membership are removed. Usage history stays on this device.",
+                    details: [
+                      {
+                        label: "Limit",
+                        value: binding?.label ?? "Unbound " + rule.targetKind,
+                      },
+                      {
+                        label: "Allowance",
+                        value:
+                          periodLabel(rule.period) +
+                          " · " +
+                          rule.minutes +
+                          " min",
+                      },
+                      ...(binding?.blockWhenReached
+                        ? [{ label: "Blocking", value: "On" }]
+                        : []),
+                    ],
+                    confirmLabel: "Remove limit",
+                    cancelLabel: "Keep limit",
+                    onConfirm: async () => {
+                      await mutateRows((rows) => [
+                        ruleRow(rule, true),
+                        ...(binding ? [bindingRow(binding, true)] : []),
+                        ...boundLimitGroups(rows)
+                          .filter((group) =>
+                            group.limitIds.includes(rule.id),
+                          )
+                          .map((group) =>
+                            groupRow({
+                              ...group,
+                              limitIds: group.limitIds.filter(
+                                (id) => id !== rule.id,
+                              ),
+                            }),
+                          ),
+                      ]);
+                      if (draft?.id === rule.id) setDraft(null);
+                    },
+                  })
+                }
               />
             </Row>
-            {confirmDelete === rule.id && (
-              <Row>
-                <Btn
-                  title="Confirm removal"
-                  onPress={async () => {
-                    await mutateRows(rows => [
-                      ruleRow(rule, true),
-                      ...(binding ? [bindingRow(binding, true)] : []),
-                      ...boundLimitGroups(rows)
-                        .filter(group => group.limitIds.includes(rule.id))
-                        .map(group => groupRow({ ...group, limitIds: group.limitIds.filter(id => id !== rule.id) })),
-                    ]);
-                    if (draft?.id === rule.id) setDraft(null);
-                    setConfirmDelete(null);
-                  }}
-                />
-                <Btn
-                  title="Keep limit"
-                  onPress={() => setConfirmDelete(null)}
-                />
-              </Row>
-            )}
           </Panel>
         );
       })}

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { spacing, typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
 import { clockTime, formatTime } from "../hub/format-time";
 import { Icon } from "../hub/icons";
 import { Reveal, Touch } from "../hub/motion";
+import { usePopup } from "../hub/popup";
 import { useHub, useTimeFormat } from "../hub/storage";
 import {
   Btn,
@@ -48,7 +50,7 @@ type Tab = (typeof tabs)[number]["value"];
 function Timeline({ drinks, unit }: { drinks: Drink[]; unit: Unit }) {
   const c = useColors();
   const format = useTimeFormat();
-  const [removing, setRemoving] = useState<string | null>(null);
+  const { confirm } = usePopup();
   if (!drinks.length)
     return <Label small>Your first drink today will appear here.</Label>;
   return (
@@ -84,34 +86,38 @@ function Timeline({ drinks, unit }: { drinks: Drink[]; unit: Unit }) {
               </Label>
               <Label small>{time}</Label>
             </View>
-            {removing === id ? (
-              <Row>
-                <Btn
-                  title="Remove"
-                  danger
-                  onPress={async () => {
-                    await removeWaterRecord("water.drink", id);
-                    setRemoving(null);
-                  }}
-                />
-                <Btn title="Keep" quiet onPress={() => setRemoving(null)} />
-              </Row>
-            ) : (
-              <Btn
-                title={
-                  "Remove " +
-                  volume(value.ml, unit) +
-                  " " +
-                  unit +
-                  " at " +
-                  time
-                }
-                icon="delete"
-                iconOnly
-                quiet
-                onPress={() => setRemoving(id)}
-              />
-            )}
+            <Btn
+              title={
+                "Remove " +
+                volume(value.ml, unit) +
+                " " +
+                unit +
+                " at " +
+                time
+              }
+              icon="delete"
+              iconOnly
+              quiet
+              onPress={() =>
+                void confirm({
+                  tone: "danger",
+                  icon: "delete",
+                  title: "Remove this drink?",
+                  description:
+                    "It will be removed from today’s total. You can log it again at any time.",
+                  details: [
+                    {
+                      label: "Amount",
+                      value: volume(value.ml, unit) + " " + unit,
+                    },
+                    { label: "Time", value: time },
+                  ],
+                  confirmLabel: "Remove drink",
+                  cancelLabel: "Keep drink",
+                  onConfirm: () => removeWaterRecord("water.drink", id),
+                })
+              }
+            />
           </View>
         );
       })}
@@ -124,7 +130,9 @@ export function WaterScreen() {
     today = dayKey(now),
     rows = useHub((s) => s.rows),
     c = useColors();
-  const { width } = useWindowDimensions();
+  const { confirm } = usePopup();
+  const { width, fontScale } = useWindowDimensions();
+  const columns = width / fontScale >= 800;
   const data = useMemo(() => summarizeWater(rows, today), [rows, today]);
   const history = useMemo(() => hydrationHistory(rows, today), [rows, today]);
   const prefs = preferences(rows),
@@ -165,28 +173,52 @@ export function WaterScreen() {
           onClose={() => setForm(null)}
         />
         {data.goal !== null && (
-          <Btn
-            title="Clear goal"
-            quiet
-            onPress={async () => {
-              await removeWaterRecord("water.goal", "daily");
-              setForm(null);
-            }}
-          />
+          <Row>
+            <Btn
+              title="Clear goal"
+              quiet
+              onPress={() =>
+                void confirm({
+                  tone: "danger",
+                  icon: "delete",
+                  title: "Clear your daily goal?",
+                  description:
+                    "The goal will be removed. Your logged drinks stay on this device.",
+                  details: [
+                    {
+                      label: "Current goal",
+                      value:
+                        data.goal === null
+                          ? "None"
+                          : volume(data.goal, unit) + " " + unit,
+                    },
+                  ],
+                  confirmLabel: "Clear goal",
+                  cancelLabel: "Keep goal",
+                  onConfirm: async () => {
+                    await removeWaterRecord("water.goal", "daily");
+                    setForm(null);
+                  },
+                })
+              }
+            />
+          </Row>
         )}
       </>
     ) : (
-      <Btn
-        title={data.goal === null ? "Set daily goal" : "Edit daily goal"}
-        icon="settings"
-        quiet
-        onPress={() => setForm("goal")}
-      />
+      <Row>
+        <Btn
+          title={data.goal === null ? "Set daily goal" : "Edit daily goal"}
+          icon="settings"
+          onPress={() => setForm("goal")}
+        />
+      </Row>
     );
-  const { accent: ink, wash: tint } = c;
+  const { accent: ink } = c;
   return (
     <Page
-      title={settings ? "Hydration settings" : "Water Intake Tracker"}
+      title={settings ? "Hydration settings" : "Water"}
+      eyebrow={settings ? "Hydration · Preferences" : "Hydration · Today"}
       onBack={back}
       headerAction={
         !settings && (
@@ -194,7 +226,6 @@ export function WaterScreen() {
             title="Hydration settings"
             icon="settings"
             iconOnly
-            quiet
             onPress={() => {
               setForm(null);
               setSettings(true);
@@ -243,8 +274,8 @@ export function WaterScreen() {
           <Reveal key={tab} style={styles.stack} exit={false}>
             {tab === "today" && (
               <>
-                <View style={[styles.stack, width >= 800 && styles.columns]}>
-                  <View style={styles.column}>
+                <View style={[styles.stack, columns && styles.columns]}>
+                  <View style={[styles.column, columns && styles.col]}>
                     <Reservoir
                       ml={data.todayMl}
                       goal={data.goal}
@@ -253,7 +284,7 @@ export function WaterScreen() {
                     />
                     {goalEditor}
                   </View>
-                  <View style={styles.column}>
+                  <View style={[styles.column, columns && styles.col]}>
                     <Panel title="Log a drink">
                       <View style={styles.presets}>
                         {[150, 250, 350, 500].map((ml) => (
@@ -265,17 +296,19 @@ export function WaterScreen() {
                               "Log " + volume(ml, unit) + " " + unit
                             }
                             onPress={() => run(() => add(ml))}
-                            style={[styles.serving, { backgroundColor: tint }]}
+                            style={[styles.serving, { backgroundColor: c.surface, borderColor: c.border }]}
                           >
-                            <Icon
-                              name="water"
-                              size={15 + ml / 85}
-                              color={ink}
-                            />
-                            <Text style={[styles.amount, { color: ink }]}>
+                            <Text style={[styles.amount, { color: c.fg }]}>
                               {volume(ml, unit)} {unit}
                             </Text>
-                            <Icon name="plus" size={15} color={ink} />
+                            <View
+                              style={[
+                                styles.plus,
+                                { backgroundColor: c.wash },
+                              ]}
+                            >
+                              <Icon name="plus" size={14} color={c.accent} />
+                            </View>
                           </Touch>
                         ))}
                       </View>
@@ -288,18 +321,20 @@ export function WaterScreen() {
                           onClose={() => setForm(null)}
                         />
                       ) : (
-                        <Btn
-                          title="Custom amount"
-                          icon="plus"
-                          quiet
-                          onPress={() => setForm("drink")}
-                        />
+                        <Row>
+                          <Btn
+                            title="Custom amount"
+                            icon="plus"
+                            quiet
+                            onPress={() => setForm("drink")}
+                          />
+                        </Row>
                       )}
                       {notice && (
                         <Reveal>
                           <Text
                             accessibilityLiveRegion="polite"
-                            style={{ color: ink, fontWeight: "600" }}
+                            style={[typography.label, { color: c.success }]}
                           >
                             {volume(notice.ml, unit)} {unit} added!
                           </Text>
@@ -308,13 +343,13 @@ export function WaterScreen() {
                     </Panel>
                   </View>
                 </View>
-                <View style={[styles.stack, width >= 800 && styles.columns]}>
-                  <View style={styles.column}>
+                <View style={[styles.stack, columns && styles.columns]}>
+                  <View style={[styles.column, columns && styles.col]}>
                     <Panel title="Today's drinks">
                       <Timeline drinks={data.drinks} unit={unit} />
                     </Panel>
                   </View>
-                  <View style={styles.column}>
+                  <View style={[styles.column, columns && styles.col]}>
                     <Panel title="Hydration rhythm">
                       <Row>
                         <Icon name="repeat" color={ink} />
@@ -395,7 +430,11 @@ export function WaterScreen() {
                           { borderBottomColor: c.border },
                         ]}
                       >
-                        <Icon name="calendar" color={ink} size={20} />
+                        <View
+                          style={[styles.rowIcon, { backgroundColor: c.wash }]}
+                        >
+                          <Icon name="calendar" color={ink} size={18} />
+                        </View>
                         <View style={{ flex: 1 }}>
                           <Label bold>
                             {day === today ? "Today" : formatDate(day)}
@@ -438,42 +477,58 @@ export function WaterScreen() {
   );
 }
 const styles = StyleSheet.create({
-  stack: { gap: 16 },
+  stack: { gap: spacing.xl },
   columns: { flexDirection: "row", alignItems: "flex-start" },
-  column: { flex: 1, minWidth: 0, gap: 8 },
+  column: { minWidth: 0, gap: 8 },
+  col: { flex: 1 },
   presets: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   serving: {
     flexGrow: 1,
     flexBasis: "45%",
-    minHeight: 52,
-    borderRadius: 14,
+    minHeight: 58,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 4,
-    paddingHorizontal: 12,
+    gap: 6,
+    paddingHorizontal: 14,
   },
-  amount: { fontSize: 16, fontWeight: "700" },
+  plus: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rowIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  amount: typography.subheading,
   entry: {
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
     gap: 10,
-    paddingVertical: 7,
+    paddingVertical: 9,
   },
   marker: {
-    height: 32,
-    width: 32,
-    borderRadius: 16,
+    height: 34,
+    width: 34,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
   historyRow: {
-    minHeight: 60,
+    minHeight: 64,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 8,
+    paddingVertical: 9,
   },
 });

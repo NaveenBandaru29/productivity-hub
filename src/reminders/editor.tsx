@@ -3,14 +3,17 @@ import { Reveal } from "../hub/motion";
 import { RepeatFields, repeatLabels } from "./repeat-fields";
 import { quickAdd } from "./quick-add";
 import React, { useRef, useState } from "react";
-import { Alert, Platform, TextInput, View, Text } from "react-native";
+import { StyleSheet, TextInput, View, Text } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
-import { useHub, write } from "../hub/storage";
+import { useHub, useTimeFormat, write } from "../hub/storage";
 import { selectReminders, eventRow } from "./records";
 import type { Row as StoredRow } from "../hub/backup";
 import { requestAlerts } from "../hub/notifications";
-import { Page, Panel, Field, Btn, IconTile, Row, Label, run, useColors } from "../hub/ui";
+import { Page, Panel, Field, Btn, IconTile, Row, Label, useColors } from "../hub/ui";
+import { usePopup } from "../hub/popup";
+import { formatDate } from "../hub/format-date";
+import { formatTime } from "../hub/format-time";
 import type { IconName } from "../hub/icons";
 import { spacing, typography } from "../hub/design";
 import { Picker } from "../hub/picker";
@@ -27,13 +30,13 @@ import {
   dateSchema,
 } from "./model";
 function ReminderTitleInput(props: React.ComponentProps<typeof TextInput>) {
-  const keyboard = useKeyboardField<React.ComponentRef<typeof TextInput>>();
+  const { ref: fieldRef, reveal, blur } = useKeyboardField<React.ComponentRef<typeof TextInput>>();
   return (
     <TextInput
       {...props}
-      ref={keyboard.ref}
-      onFocus={event => { keyboard.reveal(); props.onFocus?.(event); }}
-      onBlur={event => { keyboard.blur(); props.onBlur?.(event); }}
+      ref={fieldRef}
+      onFocus={event => { reveal(); props.onFocus?.(event); }}
+      onBlur={event => { blur(); props.onBlur?.(event); }}
     />
   );
 }
@@ -50,17 +53,18 @@ function ScheduleRow({
   const c = useColors();
   return (
     <View
-      style={{
+              style={{
         flexDirection: "row",
         flexWrap: "wrap",
         alignItems: "center",
         justifyContent: "space-between",
         gap: 8,
+        minHeight: 54,
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
         <IconTile icon={icon} size={32} />
-        <Text style={{ color: c.fg, ...typography.body, fontWeight: "600" }}>
+        <Text style={{ color: c.fg, ...typography.bodyStrong }}>
           {label}
         </Text>
       </View>
@@ -105,6 +109,12 @@ export function Editor() {
   const [busy, setBusy] = useState(false),
     lock = useRef(false);
   const c = useColors();
+  const timeFormat = useTimeFormat();
+  const { confirm } = usePopup();
+  const initial = useRef({
+    details: JSON.stringify(details),
+    rule: JSON.stringify(rule),
+  });
   const [showLists, setShowLists] = useState(false);
   const [showRepeat, setShowRepeat] = useState(false);
   const selectedList = rows.find(
@@ -120,7 +130,34 @@ export function Editor() {
   function field<K extends keyof Details>(k: K, v: Details[K]) {
     set((current) => ({ ...current, [k]: v }));
   }
-  function close() {
+  function isDirty() {
+    return (
+      JSON.stringify(details) !== initial.current.details ||
+      JSON.stringify(rule) !== initial.current.rule
+    );
+  }
+  function close(force = false) {
+    if (!force && isDirty()) {
+      void confirm({
+        tone: "warning",
+        icon: "warning",
+        title: "Discard these changes?",
+        description:
+          "This reminder was not saved. Your edits will be lost and the original will stay as it was.",
+        details: [
+          {
+            label: "Reminder",
+            value: details.title.trim() || "Untitled reminder",
+          },
+          { label: "Date", value: formatDate(details.date) },
+        ],
+        confirmLabel: "Discard changes",
+        cancelLabel: "Keep editing",
+        destructive: true,
+        onConfirm: () => close(true),
+      });
+      return;
+    }
     if (router.canGoBack()) router.back();
     else router.replace("/reminders");
   }
@@ -161,13 +198,13 @@ export function Editor() {
         });
     }
     await saveReminder(parsed.data, ruleSchema.parse(rule), item, scope, extra);
-    close();
+    close(true);
     await requestAlerts();
   }
   if (p.series && !item)
     return (
       <Page narrow title="Reminder unavailable">
-        <Btn title="Back to Reminders" onPress={close} />
+        <Btn title="Back to Reminders" onPress={() => close(true)} />
       </Page>
     );
   if (p.action === "snooze" && item)
@@ -176,7 +213,12 @@ export function Editor() {
         narrow
         title="Snooze reminder"
         headerAction={
-          <Btn title="Close reminder" icon="close" iconOnly onPress={close} />
+          <Btn
+            title="Close reminder"
+            icon="close"
+            iconOnly
+            onPress={() => close(true)}
+          />
         }
       >
         <Panel title={item.details.title}>
@@ -207,14 +249,15 @@ export function Editor() {
   return (
     <Page
       narrow
+      eyebrow={item ? "Reminders · Edit" : "Reminders · New"}
       title={item ? "Edit reminder" : "New reminder"}
       headerAction={
         <Btn title="Close reminder" icon="close" iconOnly onPress={close} />
       }
     >
-      <Panel>
+      <Panel plain>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: spacing.sm }}>
-          <Label bold>Details</Label>
+          <Label small>Details</Label>
           <Row>
             {!item && (
               <Btn
@@ -271,9 +314,7 @@ export function Editor() {
           }}
           style={{
             color: c.fg,
-            fontSize: 24,
-            fontWeight: "600",
-            letterSpacing: -0.65,
+            ...typography.section,
             minHeight: 50,
             paddingVertical: 8,
             paddingHorizontal: 2,
@@ -387,7 +428,9 @@ export function Editor() {
             onChange={(v) => field("date", v)}
           />
         </ScheduleRow>
-        <View style={{ height: 1, backgroundColor: c.border }} />
+        <View
+          style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border }}
+        />
         <ScheduleRow icon="light" label="All day">
           <ToggleSwitch
             label="All day"
@@ -408,7 +451,9 @@ export function Editor() {
         )}
         {repeatEditable && (
           <>
-            <View style={{ height: 1, backgroundColor: c.border }} />
+            <View
+          style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border }}
+        />
             <ScheduleRow icon="repeat" label="Repeat">
               <Btn
                 title={repeatLabels[rule.kind]}
@@ -443,42 +488,52 @@ export function Editor() {
           quiet
           title="Delete reminder"
           disabled={busy}
-          onPress={() => {
-            if (Platform.OS === "web") {
-              if (
-                window.confirm(
-                  scope === "future"
-                    ? "Delete this and future reminders?"
-                    : "Delete this reminder?",
-                )
-              )
-                return guarded(async () => {
-                  await remove(item, scope);
-                  close();
-                });
-              return;
-            }
-            return Alert.alert(
-              "Delete reminder?",
-              scope === "future"
-                ? "This and future reminders will be removed."
-                : "This reminder will be removed.",
-              [
-                { text: "Cancel", style: "cancel" },
+          onPress={() =>
+            void confirm({
+              tone: "danger",
+              icon: "delete",
+              title:
+                scope === "future"
+                  ? "Delete this and future reminders?"
+                  : "Delete this reminder?",
+              description:
+                scope === "future"
+                  ? "Every occurrence from this date forward will be removed. This cannot be undone."
+                  : "This occurrence will be removed. This cannot be undone.",
+              details: [
+                { label: "Reminder", value: item.details.title },
                 {
-                  text: "Delete",
-                  style: "destructive",
-                  onPress: () =>
-                    run(() =>
-                      guarded(async () => {
-                        await remove(item, scope);
-                        close();
-                      }),
-                    ),
+                  label: "Date",
+                  value:
+                    formatDate(item.details.date) +
+                    (item.details.time
+                      ? " · " + formatTime(item.details.time, timeFormat)
+                      : " · All day"),
                 },
+                {
+                  label: "Repeats",
+                  value: repeatLabels[item.series.rule.kind],
+                },
+                ...(scope === "future"
+                  ? [
+                      {
+                        label: "Applies to",
+                        value: "This and all future reminders",
+                      },
+                    ]
+                  : []),
               ],
-            );
-          }}
+              confirmLabel:
+                scope === "future"
+                  ? "Delete future reminders"
+                  : "Delete reminder",
+              cancelLabel: "Keep reminder",
+              onConfirm: async () => {
+                await remove(item, scope);
+                close(true);
+              },
+            })
+          }
         />
       )}
     </Page>

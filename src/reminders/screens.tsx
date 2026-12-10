@@ -1,8 +1,9 @@
 import { Icon } from "../hub/icons";
 import { formatDate } from "../hub/format-date";
-import { layout, spacing, typography } from "../hub/design";
+import { fonts, layout, shadow, spacing, typography } from "../hub/design";
 import { formatTime } from "../hub/format-time";
 import { SwipeToDelete } from "./swipe-to-delete";
+import { TaskCheck } from "./check";
 import { WeekChart } from "./week-chart";
 import { Touch, Reveal } from "../hub/motion";
 import { CalendarSwipe } from "../hub/gestures";
@@ -14,12 +15,11 @@ import { selectReminders } from "./records";
 import {
   Add,
   Btn,
-  IconTile,
+  EmptyState,
   Label,
   Page,
   Panel,
   Row,
-  run,
   useColors,
   useNow,
 } from "../hub/ui";
@@ -49,20 +49,15 @@ export function List({
   const timeFormat = useTimeFormat();
   if (!items.length)
     return (
-      <View
-        style={{
-          paddingVertical: spacing.md,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: spacing.md,
-        }}
-      >
-        <IconTile icon="calendar" />
-        <Label>No reminders for this day.</Label>
-      </View>
+      <EmptyState
+        compact
+        icon="calendar"
+        title="No reminders for this day."
+        description="Tap Add reminder to plan one."
+      />
     );
   return (
-    <View style={{ gap: spacing.sm }}>
+    <View>
       {items.map((i) => {
         const complete = !!i.event?.completed;
         const status = i.missed
@@ -74,48 +69,20 @@ export function List({
           <Reveal
             key={i.key}
             style={{
-              backgroundColor: c.bg,
-              borderWidth: 1,
-              borderRadius: layout.controlRadius,
-              paddingHorizontal: spacing.xs,
+              backgroundColor: "transparent",
+              borderBottomWidth: StyleSheet.hairlineWidth,
               borderColor: c.border,
+              minHeight: 64,
               flexDirection: "row",
               alignItems: "center",
-              gap: spacing.xs,
+              gap: spacing.sm,
             }}
           >
-            <Touch
-              feedback
-              accessibilityRole="checkbox"
-              accessibilityLabel={i.details.title}
-              accessibilityState={{ checked: complete }}
-              onPress={() => run(() => toggle(i))}
-              style={{
-                width: 44,
-                minHeight: 52,
-                justifyContent: "center",
-                alignItems: "center",
-              }}
-            >
-              <Reveal key={complete ? "complete" : "pending"} exit={false}>
-                <View
-                  style={{
-                    width: 23,
-                    height: 23,
-                    borderRadius: 8,
-                    borderWidth: 1.5,
-                    borderColor: c.accent,
-                    backgroundColor: complete ? c.accentFill : c.surface,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  {complete && (
-                    <Icon name="check" size={17} color={c.onAccent} />
-                  )}
-                </View>
-              </Reveal>
-            </Touch>
+            <TaskCheck
+              checked={complete}
+              label={i.details.title}
+              onPress={() => toggle(i)}
+            />
             <Touch
               accessibilityRole="button"
               accessibilityLabel={"Edit " + i.details.title}
@@ -125,19 +92,23 @@ export function List({
                   params: { series: i.series.id, original: i.original },
                 })
               }
-              style={{ flex: 1, minWidth: 0, paddingVertical: spacing.md, gap: spacing.xs }}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                paddingVertical: spacing.md,
+                gap: spacing.xs,
+              }}
             >
               <View
                 style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
               >
                 {i.details.star && (
-                  <Icon name="star" size={16} color={c.accent} filled />
+                  <Icon name="star" size={15} color={c.accent} filled />
                 )}
                 <Text
                   style={{
                     flexShrink: 1,
-                    ...typography.body,
-                    fontWeight: "700",
+                    ...typography.bodyStrong,
                     color: complete ? c.muted : c.fg,
                     textDecorationLine: complete ? "line-through" : "none",
                   }}
@@ -159,7 +130,7 @@ export function List({
                 >
                   <Icon
                     name={i.details.time ? "time" : "light"}
-                    size={14}
+                    size={13}
                     color={c.muted}
                   />
                   <Text
@@ -182,7 +153,7 @@ export function List({
                       gap: 4,
                     }}
                   >
-                    <Icon name="repeat" size={14} color={c.muted} />
+                    <Icon name="repeat" size={13} color={c.muted} />
                     <Text
                       style={{
                         color: c.muted,
@@ -196,7 +167,7 @@ export function List({
                 )}
                 {!!status && (
                   <Text
-                    style={{ color: c.danger, fontSize: 13, fontWeight: "600" }}
+                    style={{ color: c.danger, ...typography.label, fontSize: 13 }}
                   >
                     {status}
                   </Text>
@@ -211,8 +182,8 @@ export function List({
                 </Text>
               )}
             </Touch>
-            <View pointerEvents="none" style={{ marginEnd: spacing.sm }}>
-              <Icon name="next" size={16} color={c.muted} />
+            <View pointerEvents="none" style={{ marginEnd: 2 }}>
+              <Icon name="next" size={15} color={c.muted} />
             </View>
           </Reveal>
         );
@@ -228,7 +199,6 @@ export function List({
   );
 }
 export function TodayWidget() {
-  const c = useColors();
   const rows = useHub((s) => s.rows),
     now = useNow(),
     today = dayKey(now);
@@ -239,32 +209,8 @@ export function TodayWidget() {
     now,
     settings(rows).morning,
   );
-  const done = items.filter((item) => !!item.event?.completed).length;
   return (
     <Panel title="Today's reminders">
-      {items.length > 0 && (
-        <View style={{ gap: 8 }}>
-          <Label small>
-            {done} of {items.length} complete
-          </Label>
-          <View
-            style={{
-              height: 5,
-              borderRadius: 3,
-              backgroundColor: c.wash,
-              overflow: "hidden",
-            }}
-          >
-            <View
-              style={{
-                height: 5,
-                width: `${(100 * done) / items.length}%`,
-                backgroundColor: c.accent,
-              }}
-            />
-          </View>
-        </View>
-      )}
       <List items={items} today={today} swipeToDelete />
     </Panel>
   );
@@ -351,12 +297,38 @@ export function CalendarScreen() {
     () => (month ? scheduledDays(source, start, days, filter) : null),
     [month, source, start, days, filter],
   );
+  const dayItems = itemsOn(
+    source,
+    selected,
+    today,
+    now,
+    settings(rows).morning,
+  ).filter((i) => !filter || i.details.list === filter);
+  const open = dayItems.filter((i) => !i.event?.completed).length;
   return (
-    <Page title="Reminders" onBack={() => {
-      if (router.canGoBack()) router.back();
-      else router.replace("/apps");
-    }} footer={<Add onPress={() => add(selected)} />}>
-      <Panel>
+    <Page
+      title="Reminders"
+      eyebrow={
+        month
+          ? "Month view"
+          : now.toLocaleDateString(undefined, { month: "long", year: "numeric" })
+      }
+      onBack={() => {
+        if (router.canGoBack()) router.back();
+        else router.replace("/apps");
+      }}
+      footer={<Add onPress={() => add(selected)} />}
+    >
+      <View
+        style={[
+          styles.calendar,
+          {
+            backgroundColor: c.surface,
+            borderColor: c.border,
+            boxShadow: shadow.card,
+          },
+        ]}
+      >
         <View style={styles.calendarTools}>
           <View style={styles.calendarPaging}>
             <Btn
@@ -367,16 +339,23 @@ export function CalendarScreen() {
               iconOnly
               onPress={() => move(-1)}
             />
-            <Btn
-              title={d.toLocaleDateString(undefined, {
-                month: "long",
-                year: "numeric",
-              })}
-              icon={month ? "up" : "down"}
-              expanded={month}
-              quiet
+            <Touch
+              accessibilityRole="button"
+              accessibilityLabel={
+                month ? "Show week view" : "Show month view"
+              }
+              accessibilityState={{ expanded: month }}
               onPress={() => expand(!month)}
-            />
+              style={styles.monthButton}
+            >
+              <Text style={[typography.subheading, { color: c.fg }]}>
+                {d.toLocaleDateString(undefined, {
+                  month: "long",
+                  year: "numeric",
+                })}
+              </Text>
+              <Icon name={month ? "up" : "down"} size={15} color={c.muted} />
+            </Touch>
             <Btn
               quiet
               hint={month ? "Next month" : "Next week"}
@@ -386,7 +365,15 @@ export function CalendarScreen() {
               onPress={() => move(1)}
             />
           </View>
-          <Btn quiet title="Today" onPress={() => select(today)} />
+          <Btn
+            quiet
+            title="Today"
+            icon="calendar"
+            onPress={() => {
+              select(today);
+              expand(false);
+            }}
+          />
         </View>
         <CalendarSwipe onPage={move}>
           <Reveal
@@ -401,7 +388,9 @@ export function CalendarScreen() {
                     width: "14.28%",
                     textAlign: "center",
                     color: c.muted,
-                    fontSize: 12,
+                    fontSize: 11,
+                    letterSpacing: 0.4,
+                    textTransform: "uppercase",
                     paddingVertical: 6,
                   }}
                 >
@@ -433,22 +422,41 @@ export function CalendarScreen() {
                     paddingVertical: spacing.sm,
                     alignItems: "center",
                     justifyContent: "center",
-                    minHeight: month ? 46 : 56,
-                    borderWidth: 1,
-                    borderColor: k === today ? (on ? c.accentFill : c.accent) : "transparent",
-                    borderRadius: 12,
-                    backgroundColor: on ? c.accentFill : k === today ? c.wash : c.surface,
+                    minHeight: month ? 46 : 58,
+                    borderWidth: k === today && !on ? 1.5 : 0,
+                    borderColor: c.accent,
+                    borderRadius: 14,
+                    backgroundColor: on
+                      ? c.accentFill
+                      : k === today
+                        ? c.wash
+                        : "transparent",
                   }}
                 >
                   {!month && (
                     <Text
-                      style={{ color: on ? c.onAccent : c.muted, fontSize: 12 }}
+                      style={{
+                        color: on ? c.onAccent : c.muted,
+                        fontSize: 10,
+                        letterSpacing: 0.5,
+                        textTransform: "uppercase",
+                      }}
                     >
                       {dt.toLocaleDateString(undefined, { weekday: "narrow" })}
                     </Text>
                   )}
-                  <Text style={{ color: on ? c.onAccent : inMonth ? c.fg : c.muted,
-                    fontSize: 16, fontWeight: on || k === today ? "700" : "500", fontVariant: ["tabular-nums"] }}>
+                  <Text
+                    style={{
+                      color: on
+                        ? c.onAccent
+                        : inMonth
+                          ? c.fg
+                          : c.muted,
+                      fontSize: 16,
+                      fontFamily: on || k === today ? fonts.bold : fonts.medium,
+                      fontVariant: ["tabular-nums"],
+                    }}
+                  >
                     {dt.getDate()}
                   </Text>
                   {marked?.has(k) && (
@@ -456,10 +464,10 @@ export function CalendarScreen() {
                       testID={"reminder-dot-" + k}
                       style={{
                         position: "absolute",
-                        bottom: 4,
-                        width: 5,
-                        height: 5,
-                        borderRadius: 3,
+                        bottom: 5,
+                        width: 4,
+                        height: 4,
+                        borderRadius: 2,
                         backgroundColor: on ? c.onAccent : c.accent,
                       }}
                     />
@@ -469,8 +477,24 @@ export function CalendarScreen() {
             })}
           </Reveal>
         </CalendarSwipe>
-      </Panel>
-      <Panel title={formatDate(selected)}>
+      </View>
+
+      <View style={styles.dayHeader}>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text accessibilityRole="header" style={[typography.section, { color: c.fg }]}>
+            {formatDate(selected)}
+          </Text>
+          <Text style={[typography.caption, { color: c.muted }]}>
+            {dayItems.length
+              ? open + " open · " + (dayItems.length - open) + " done"
+              : "Nothing scheduled"}
+          </Text>
+        </View>
+        {selected !== today && (
+          <Btn title="Go to today" quiet onPress={() => select(today)} />
+        )}
+      </View>
+
       {lists.length > 0 && (
         <Row>
           <Btn
@@ -491,23 +515,64 @@ export function CalendarScreen() {
           )}
         </Row>
       )}
-        <List
-          items={itemsOn(
-            source,
-            selected,
-            today,
-            now,
-            settings(rows).morning,
-          ).filter((i) => !filter || i.details.list === filter)}
-          today={today}
-          swipeToDelete
-        />
+
+      <View
+        style={[
+          styles.dayList,
+          { backgroundColor: c.surface, borderColor: c.border },
+        ]}
+      >
+        <List items={dayItems} today={today} swipeToDelete />
+      </View>
+
+      <Panel plain>
+        <Label small>
+          Swipe a reminder to delete it. Hold nothing back: every change stays
+          on this device.
+        </Label>
       </Panel>
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  calendarTools: { flexDirection: "row", justifyContent: "space-between", gap: spacing.xs, flexWrap: "wrap" },
-  calendarPaging: { flexDirection: "row", alignItems: "center", gap: spacing.xs, flexWrap: "wrap" },
+  calendar: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: layout.radius,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  calendarTools: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.xs,
+    flexWrap: "wrap",
+  },
+  calendarPaging: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    flex: 1,
+    minWidth: 0,
+  },
+  monthButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: spacing.sm,
+    borderRadius: 12,
+  },
+  dayHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  dayList: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: layout.radius,
+    paddingHorizontal: spacing.lg,
+  },
 });

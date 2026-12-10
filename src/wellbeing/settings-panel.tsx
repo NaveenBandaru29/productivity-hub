@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { AppState, Linking, Platform, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { spacing } from "../hub/design";
-import { Btn, Label, Panel, Row, run } from "../hub/ui";
-import { Reveal } from "../hub/motion";
+import { Label, Panel, run } from "../hub/ui";
+import { usePopup } from "../hub/popup";
 import { SettingsToggle } from "../hub/settings-ui";
 import { mutateRows, useTimeFormat } from "../hub/storage";
 import { formatDate } from "../hub/format-date";
@@ -32,8 +32,8 @@ export function SettingsPanel({ wide = false }: { wide?: boolean }) {
   const format = useTimeFormat();
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [denied, setDenied] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [cleared, setCleared] = useState(false);
+  const { confirm, notify } = usePopup();
+
   const checkAlerts = useCallback(async () => {
     const granted = await notificationAccess();
     setAllowed(granted);
@@ -70,8 +70,6 @@ export function SettingsPanel({ wide = false }: { wide?: boolean }) {
     await clearUsageHistory();
     await mutateRows((rows) => purgeFocusHistory(rows, Date.now()));
     await refreshUsage();
-    setConfirmDelete(false);
-    setCleared(true);
   }
 
   return (
@@ -140,21 +138,38 @@ export function SettingsPanel({ wide = false }: { wide?: boolean }) {
           Android keeps 90 days of usage totals on this phone. Manual backups include
           goals and rules. Usage history, sessions and app selections stay on this device.
         </Label>
-        {confirmDelete ? (
-          <Reveal style={{ gap: 10 }}>
-            <Label>Delete measured usage and finished focus sessions from this device?</Label>
-            <Row>
-              <Btn title="Cancel" onPress={() => setConfirmDelete(false)} />
-              <Btn title="Delete history" danger icon="delete" onPress={clearHistory} />
-            </Row>
-          </Reveal>
-        ) : (
-          <ActionRow title="Clear wellbeing history" icon="delete" onPress={() => {
-            setConfirmDelete(true);
-            setCleared(false);
-          }} />
-        )}
-        {cleared && <Label small>Local history cleared.</Label>}
+        <ActionRow
+          title="Clear wellbeing history"
+          icon="delete"
+          onPress={() =>
+            void confirm({
+              tone: "danger",
+              icon: "history",
+              title: "Clear wellbeing history?",
+              description:
+                "Usage totals and finished focus sessions are deleted from this device. Goals, limits and other settings stay.",
+              details: [
+                {
+                  label: "Deletes",
+                  value: "Usage totals and finished focus sessions",
+                },
+                { label: "Keeps", value: "Goals, limits and settings" },
+              ],
+              confirmLabel: "Clear history",
+              cancelLabel: "Keep history",
+              onConfirm: async () => {
+                await clearHistory();
+                notify({
+                  tone: "success",
+                  title: "Wellbeing history cleared",
+                  description: "Your goals, limits and settings were kept.",
+                  confirmLabel: "Done",
+                  hideCancel: true,
+                });
+              },
+            })
+          }
+        />
       </Panel>
       <ActionRow title="Hub settings" detail="Appearance, time format and backup" icon="settings"
         onPress={() => router.push("/settings")} />

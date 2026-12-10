@@ -8,6 +8,7 @@ import {
 import { router } from "expo-router";
 import { formatDate } from "../src/hub/format-date";
 import { useHub } from "../src/hub/storage";
+import { usePopupStore } from "../src/hub/popup-store";
 import * as ui from "../src/hub/ui";
 import type { Row } from "../src/hub/backup";
 import { dayKey } from "../src/reminders/model";
@@ -226,16 +227,16 @@ test("a reached limit extends only after confirmation and only once today", asyn
   await fireEvent.press(
     screen.getByRole("button", { name: "Extend by 10 minutes" }),
   );
-  await fireEvent.press(
-    screen.getByRole("button", { name: "Cancel extension" }),
-  );
+  let extension = usePopupStore.getState().current;
+  expect(extension?.title).toBe("Add 10 minutes?");
+  usePopupStore.getState().complete(false);
   expect(screen.getByText("Daily limit reached")).toBeTruthy();
   await fireEvent.press(
     screen.getByRole("button", { name: "Extend by 10 minutes" }),
   );
-  await fireEvent.press(
-    screen.getByRole("button", { name: "Confirm extension" }),
-  );
+  extension = usePopupStore.getState().current;
+  await extension?.onConfirm?.();
+  usePopupStore.getState().complete(true);
   await waitFor(() =>
     expect(
       screen.getByText("Today's 10-minute extension is active."),

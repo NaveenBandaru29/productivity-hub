@@ -170,6 +170,25 @@ function compare(a: Item, b: Item) {
     a.details.title.localeCompare(b.details.title)
   );
 }
+/**
+ * Consecutive days with at least one completion, counting back from today.
+ * Yesterday keeps a streak alive until today ends, so a quiet morning never
+ * reads as a loss.
+ */
+export function completionStreak(data: Data, today: string) {
+  const days = new Set<string>();
+  for (const event of data.events.values())
+    if (event.completed && !event.removed)
+      days.add(dayKey(new Date(event.completed)));
+  let streak = 0;
+  let cursor = days.has(today) ? today : shiftDay(today, -1);
+  while (days.has(cursor)) {
+    streak++;
+    cursor = shiftDay(cursor, -1);
+  }
+  return streak;
+}
+
 export function itemsOn(
   data: Data,
   date: string,

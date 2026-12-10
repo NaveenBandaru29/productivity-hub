@@ -40,7 +40,7 @@ export function mutateRows(changes: (rows: Row[]) => Row[], importing = false) {
     if (valid.length === 0) return;
     await saveRecords(valid, importing);
     await refresh();
-    onChange();
+    if (valid.some(r => r.kind !== "notes.note" && !(r.kind === "hub.setting" && r.value.key === "notesLayout"))) onChange();
   });
 }
 export function write(rows: Row[], importing = false) {
@@ -71,7 +71,7 @@ export function settings(rows: Row[]) {
   let appearance: Extract<Setting, { key: "appearance" }> = {
     key: "appearance",
     mode: "system",
-    accent: "#316C56",
+    accent: "#31649B",
   };
   let dashboard: Extract<Setting, { key: "dashboard" }> = {
     key: "dashboard",
@@ -79,7 +79,7 @@ export function settings(rows: Row[]) {
     hidden: [],
   };
   let morning = "09:00";
-  let timeFormat: TimeFormat = "24-hour";
+  let timeFormat: TimeFormat = "12-hour";
   let appsLayout: AppsLayout = "cards";
   for (const r of rows)
     if (r.kind === "hub.setting" && !r.deleted) {

@@ -49,6 +49,7 @@ export function KeyboardScroll({ ref, children, ...props }: ScrollViewProps & { 
   }, [quiet]);
 
   useEffect(() => {
+    const invalidate = () => { ++revision.current; };
     const stop = observeKeyboard(area => {
       const wasOpen = viewport.current !== null;
       viewport.current = area;
@@ -66,7 +67,7 @@ export function KeyboardScroll({ ref, children, ...props }: ScrollViewProps & { 
         manual.current = false;
       }
     });
-    return () => { ++revision.current; stop(); };
+    return () => { invalidate(); stop(); };
   }, [quiet, reveal]);
 
   const focus = useCallback((anchor: Anchor, actionSpace: number | null) => {

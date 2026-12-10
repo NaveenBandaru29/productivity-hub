@@ -5,7 +5,8 @@ import { layout, spacing, typography } from "../hub/design";
 import { Picker } from "../hub/picker";
 import { formatDate } from "../hub/format-date";
 import { Reveal } from "../hub/motion";
-import { CardHeading, Choices, ProgressMeter, StatusRow } from "./ui";
+import { CardHeading, Choices, StatusRow } from "./ui";
+import { ProgressRing } from "../hub/progress-ring";
 import { useHub, useTimeFormat } from "../hub/storage";
 import { clockTime, formatTime, type TimeFormat } from "../hub/format-time";
 import { useWellbeingUsage } from "./usage-context";
@@ -47,14 +48,23 @@ function ActiveSession({ session }: { session: FocusSession }) {
     <Panel tinted>
       <CardHeading title={session.name} icon="time" detail={detail} />
       <View style={[styles.timer, { backgroundColor: c.surface }]}>
-        <Label small>Time remaining</Label>
-        <Text
-          accessibilityLabel={Math.floor(left / 60) + " minutes and " + (left % 60) + " seconds remaining"}
-          style={[styles.countdown, { color: c.fg }]}
-        >
-          {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+        <ProgressRing
+          value={progress}
+          size={196}
+          stroke={5}
+          label={
+            Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0")
+          }
+          accessibilityLabel={
+            Math.floor(left / 60) +
+            " minutes and " +
+            (left % 60) +
+            " seconds remaining"
+          }
+        />
+        <Text style={{ ...typography.caption, color: c.muted }}>
+          Time remaining
         </Text>
-        <ProgressMeter value={progress} label="Session progress" />
       </View>
       {confirm ? (
         <>
@@ -490,7 +500,11 @@ const styles = StyleSheet.create({
   columns: { flexDirection: "row", alignItems: "flex-start" },
   main: { flex: 3, minWidth: 0 },
   side: { flex: 2, minWidth: 0 },
-  timer: { borderRadius: layout.controlRadius, padding: spacing.lg, gap: spacing.sm },
-  countdown: { ...typography.displayWide, fontVariant: ["tabular-nums"] },
+  timer: {
+    borderRadius: layout.controlRadius,
+    padding: spacing.lg,
+    gap: spacing.xs,
+    alignItems: "center",
+  },
   scheduleFields: { gap: 10 },
 });
