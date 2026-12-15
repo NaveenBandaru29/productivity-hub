@@ -1,3 +1,5 @@
+import { router } from "expo-router";
+import { InsightCard, ReportIcon } from "../hub/insight-card";
 import React, { useEffect } from "react";
 import { spacing, typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
@@ -7,30 +9,37 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
 } from "react-native-reanimated";
-import { Label, Panel, useColors } from "../hub/ui";
-import { useQuietMotion } from "../hub/motion";
+import { Label, useColors } from "../hub/ui";
+import { slideTiming, Touch, useQuietMotion } from "../hub/motion";
 import { localDay } from "./model";
-function Bar({ fraction, color, plotHeight }: {
-  fraction: number;
-  color: string;
-  plotHeight: number;
-}) {
-  const quiet = useQuietMotion(),
-    value = useSharedValue(quiet ? fraction : 0);
+function Bar({ fraction }: { fraction: number }) {
+  const c = useColors();
+  const quiet = useQuietMotion();
+  const value = useSharedValue(quiet ? fraction : 0);
   useEffect(() => {
-    value.value = quiet ? fraction : withTiming(fraction, { duration: 280 });
+    value.set(quiet ? fraction : withTiming(fraction, slideTiming));
   }, [fraction, quiet, value]);
   const style = useAnimatedStyle(() => ({
-    height: value.value * plotHeight,
+    transform: [{ translateY: 56 - Math.max(4, value.get() * 56) }],
   }));
   return (
-    <Animated.View
-      style={[
-        styles.fill,
-        { backgroundColor: color },
-        style,
-      ]}
-    />
+    <View style={[styles.track, { backgroundColor: c.wash }]}>
+      {fraction > 0 ? (
+        <View style={{ height: 56, overflow: "hidden", borderRadius: 8 }}>
+          <Animated.View
+            style={[
+              styles.fill,
+              { backgroundColor: c.accent, height: 56 },
+              style,
+            ]}
+          />
+        </View>
+      ) : (
+        <View
+          style={[styles.fill, { backgroundColor: c.divider, height: 4 }]}
+        />
+      )}
+    </View>
   );
 }
 export function WeekChart({
@@ -43,61 +52,105 @@ export function WeekChart({
   const c = useColors(),
     max = Math.max(1, ...days.map((d) => d.count)),
     sum = days.reduce((n, d) => n + d.count, 0);
-  const plotHeight = sum ? 96 : 48;
-
   return (
-    <Panel>
+    <InsightCard>
       <View style={styles.heading}>
-        <Text accessibilityRole="header" style={[styles.title, { color: c.fg }]}>
-          Reminder completions
-        </Text>
-      </View>
-      <View style={styles.summary}>
-        <Text style={[styles.total, { color: c.fg }]}>{sum}</Text>
-        <Label small>in the last 7 days</Label>
+        <View style={{ flex: 1, gap: spacing.xs }}>
+          <Text
+            accessibilityRole="header"
+            style={[typography.subheading, { color: c.fg }]}
+          >
+            Reminder completions
+          </Text>
+          <View style={styles.summary}>
+            <Text style={[typography.metric, { color: c.fg }]}>{sum}</Text>
+            <Label small>in the last 7 days</Label>
+          </View>
+        </View>
+        <ReportIcon name="bars" color={c.accent} />
       </View>
       <View style={styles.chart}>
-        {days.map(({ date, count }) => {
+        {days.map(({ date, count }, index) => {
           const day = localDay(date);
+          const color = index === days.length - 1 ? c.accent : c.muted;
           return (
             <View
-              accessible
-              accessibilityLabel={`${formatDate(date)}, ${count} completed`}
               key={date}
+              accessible
+              accessibilityLabel={
+                formatDate(date) + ", " + count + " completed"
+              }
               style={styles.column}
             >
-              <Text style={[styles.tick, { color: c.fg }]} maxFontSizeMultiplier={1.5}>
+              <Text
+                style={[typography.numeric, { color }]}
+                maxFontSizeMultiplier={1.5}
+              >
                 {count}
               </Text>
-              <View style={[styles.track, { height: plotHeight, backgroundColor: c.wash }]}>
-                {count > 0 && <Bar fraction={count / max} color={c.accent} plotHeight={plotHeight} />}
-              </View>
-              <Text style={[styles.tick, { color: c.muted }]} maxFontSizeMultiplier={1.5}>
+              <Bar fraction={count / max} />
+              <Text
+                style={[typography.eyebrow, { color }]}
+                maxFontSizeMultiplier={1.5}
+              >
                 {day.toLocaleDateString(undefined, { weekday: "narrow" })}
               </Text>
-              <Text style={[styles.tick, { color: c.muted }]} maxFontSizeMultiplier={1.5}>
+              <Text
+                style={[typography.numeric, { color }]}
+                maxFontSizeMultiplier={1.5}
+              >
                 {day.getDate()}
               </Text>
             </View>
           );
         })}
       </View>
-      <View style={[styles.footer, { borderColor: c.border }]}>
+      <View style={[styles.footer, { borderColor: c.divider }]}>
         <Label small>{total} completed overall</Label>
+        <Touch
+          accessibilityRole="button"
+          accessibilityLabel="Open Reminders"
+          hitSlop={{ top: 12, bottom: 14, left: 6, right: 8 }}
+          onPress={() => router.push("/reminders")}
+        >
+          <Text style={[typography.label, { color: c.accent }]}>
+            Open Reminders
+          </Text>
+        </Touch>
       </View>
-    </Panel>
+    </InsightCard>
   );
 }
-
 const styles = StyleSheet.create({
-  heading: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  title: { ...typography.section, flex: 1 },
-  summary: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", columnGap: spacing.sm },
-  total: { ...typography.metric, fontVariant: ["tabular-nums"] },
-  chart: { flexDirection: "row", gap: spacing.sm },
-  column: { flex: 1, minWidth: 0, alignItems: "center", gap: spacing.xs },
-  tick: { ...typography.caption, fontVariant: ["tabular-nums"], textAlign: "center" },
-  track: { width: "68%", maxWidth: 34, borderRadius: 9, overflow: "hidden" },
-  fill: { position: "absolute", bottom: 0, width: "100%", borderRadius: 9 },
-  footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md },
+  heading: { flexDirection: "row", gap: spacing.md },
+  summary: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    flexWrap: "wrap",
+    columnGap: spacing.sm,
+  },
+  chart: {
+    flexDirection: "row",
+    paddingTop: spacing.sm,
+    gap: spacing.sm,
+    alignItems: "flex-end",
+  },
+  column: { flex: 1, minWidth: 0, alignItems: "center", gap: 6 },
+  track: {
+    height: 80,
+    width: 20,
+    padding: 4,
+    borderRadius: 10,
+    justifyContent: "flex-end",
+  },
+  fill: { width: "100%", borderRadius: 8, minHeight: 4 },
+  footer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+  },
 });

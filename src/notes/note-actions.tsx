@@ -1,26 +1,16 @@
-import React, { useEffect, useRef, useState } from "react";
-import {
-  Animated,
-  Easing,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { shadow, typography } from "../hub/design";
+import React, { useRef, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import type BottomSheet from "@gorhom/bottom-sheet";
+import { ActionSheet, SheetField } from "../hub/action-sheet";
+import { typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
 import { Icon, type IconName } from "../hub/icons";
-import { Touch, useQuietMotion } from "../hub/motion";
+import { Touch } from "../hub/motion";
 import { usePopup } from "../hub/popup";
-import { Btn, run, useColors } from "../hub/ui";
-import { moveNote, persistNote } from "./actions";
-import { titleOf, type NoteRow } from "./model";
-import { PaperAction, Rule } from "./paper";
+import { run, useColors } from "../hub/ui";
+import { duplicateNote, moveNote, persistNote } from "./actions";
+import { parseLabels, titleOf, type NoteRow } from "./model";
+import { PaperColors } from "./paper";
 
 function MenuAction({
   label,
@@ -43,7 +33,7 @@ function MenuAction({
       accessibilityLabel={label}
       disabled={disabled}
       onPress={() => run(onPress)}
-      style={styles.action}
+      style={[styles.action, { borderBottomColor: c.divider }]}
     >
       <Icon name={icon} color={ink} size={20} />
       <Text style={[typography.body, { color: ink, flexShrink: 1 }]}>
@@ -61,49 +51,26 @@ export function NoteActions({
   onClose: () => void;
 }) {
   const c = useColors();
-  const quiet = useQuietMotion();
   const { confirm } = usePopup();
-  const { width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const afterExit = useRef<(() => void) | null>(null);
-  const [progress] = useState(() => new Animated.Value(quiet ? 1 : 0));
+  const sheetRef = useRef<BottomSheet>(null);
   const note = item.value;
+  const [editing, setEditing] = useState(false);
+  const [labels, setLabels] = useState(note.labels.join(", "));
   const trash = note.state === "trash";
   const dangerLabel = trash ? "Erase permanently" : "Move to Trash";
 
-  useEffect(() => {
-    const animation = Animated.timing(progress, {
-      toValue: 1,
-      duration: quiet ? 0 : 200,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== "web",
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [progress, quiet]);
-
-  function exit() {
-    Animated.timing(progress, {
-      toValue: 0,
-      duration: quiet ? 0 : 150,
-      easing: Easing.in(Easing.quad),
-      useNativeDriver: Platform.OS !== "web",
-    }).start(({ finished }) => {
-      if (!finished) return;
-      const next = afterExit.current;
-      afterExit.current = null;
-      onClose();
-      // Let this Modal unmount before the shared popup is presented. Two
-      // modals in the same tick can leave the closing sheet painted on top.
-      if (next) setTimeout(next, 260);
-    });
+  function afterClose() {
+    const next = afterExit.current;
+    afterExit.current = null;
+    onClose();
+    // Allow the native modal to leave before presenting a confirmation.
+    if (next) setTimeout(next, 260);
   }
-  function dismiss() {
-    if (locked.current) return;
-    locked.current = true;
-    exit();
+  function exit() {
+    sheetRef.current?.close();
   }
   async function apply(change: () => Promise<unknown>) {
     if (locked.current) return;
@@ -152,163 +119,142 @@ export function NoteActions({
   }
 
   return (
-    <Modal
-      transparent
-      visible
-      animationType="none"
-      onRequestClose={dismiss}
-      statusBarTranslucent
+    <ActionSheet
+      sheetRef={sheetRef}
+      title={titleOf(note)}
+      subtitle={formatDate(new Date(item.updated))}
+      closeLabel="Close menu"
+      busy={busy}
+      onClose={afterClose}
     >
-      <View
-        style={[
-          styles.frame,
-          {
-            justifyContent: width < 600 ? "flex-end" : "center",
-            paddingTop: insets.top + 12,
-            paddingBottom: insets.bottom + 12,
-          },
-        ]}
-      >
-        <Animated.View
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              opacity: progress,
-              backgroundColor: c.dark
-                ? "rgba(0,0,0,0.65)"
-                : "rgba(0,0,0,0.32)",
-            },
-          ]}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Dismiss note actions"
-            style={StyleSheet.absoluteFill}
-            onPress={dismiss}
+      {!trash && (
+        <>
+          <Text style={[typography.eyebrow, { color: c.muted }]}>COLOR</Text>
+          <PaperColors
+            value={note.color}
+            disabled={busy}
+            onChange={(color) =>
+              run(() => apply(() => persistNote(item.id, note, { color })))
+            }
           />
-        </Animated.View>
-        <Animated.View
-          accessibilityViewIsModal
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: c.surface,
-              borderColor: c.border,
-              opacity: progress,
-              transform: [
-                {
-                  translateY: quiet
-                    ? 0
-                    : progress.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [18, 0],
-                      }),
-                },
-              ],
-            },
-          ]}
-        >
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.content}
-          >
-            <View style={styles.header}>
-              <Text
-                accessibilityRole="header"
-                numberOfLines={2}
-                style={[
-                  typography.section,
-                  { color: c.fg, flex: 1 },
-                ]}
-              >
-                {titleOf(note)}
-              </Text>
-              <PaperAction label="Close menu" icon="close" onPress={dismiss} />
-            </View>
-            <Rule />
-            {!trash && (
-              <>
-                <MenuAction
-                  label={note.pinned ? "Unpin note" : "Pin note"}
-                  icon="pin"
-                  disabled={busy}
-                  onPress={() =>
-                    apply(() =>
-                      persistNote(item.id, note, { pinned: !note.pinned }),
-                    )
-                  }
-                />
-                <MenuAction
-                  label={note.favorite ? "Remove favorite" : "Favorite note"}
-                  icon="star"
-                  disabled={busy}
-                  onPress={() =>
-                    apply(() =>
-                      persistNote(item.id, note, { favorite: !note.favorite }),
-                    )
-                  }
-                />
-              </>
-            )}
+        </>
+      )}
+      <View
+        style={{
+          borderRadius: 16,
+          borderWidth: 1,
+          overflow: "hidden",
+          marginVertical: 10,
+          borderColor: c.border,
+          backgroundColor: c.dark ? c.surface : c.bg,
+        }}
+      >
+        {!trash && (
+          <>
             <MenuAction
-              label={note.state === "active" ? "Archive note" : "Restore note"}
-              icon="archive"
+              label={note.pinned ? "Unpin note" : "Pin note"}
+              icon="pin"
               disabled={busy}
               onPress={() =>
                 apply(() =>
-                  moveNote(
-                    item.id,
-                    note.state === "active" ? "archive" : "restore",
-                  ),
+                  persistNote(item.id, note, { pinned: !note.pinned }),
                 )
               }
             />
-            <Rule />
             <MenuAction
-              label={dangerLabel}
-              icon="delete"
+              label={
+                editing
+                  ? "Save labels"
+                  : note.labels.length
+                    ? "Edit labels"
+                    : "Add label"
+              }
+              icon="tag"
               disabled={busy}
-              destructive
-              onPress={requestDestructive}
+              onPress={() =>
+                editing
+                  ? apply(() =>
+                      persistNote(item.id, note, {
+                        labels: parseLabels(labels),
+                      }),
+                    )
+                  : setEditing(true)
+              }
             />
-            <Btn
-              title="Close"
-              quiet
+            {editing && (
+              <View style={{ padding: 12 }}>
+                <SheetField
+                  label="Labels"
+                  placeholder="work, ideas"
+                  value={labels}
+                  onChangeText={setLabels}
+                  autoFocus
+                  onSubmitEditing={() =>
+                    run(() =>
+                      apply(() =>
+                        persistNote(item.id, note, {
+                          labels: parseLabels(labels),
+                        }),
+                      ),
+                    )
+                  }
+                />
+              </View>
+            )}
+            <MenuAction
+              label="Make a copy"
+              icon="copy"
               disabled={busy}
-              onPress={dismiss}
+              onPress={() => apply(() => duplicateNote(item.id))}
             />
-          </ScrollView>
-        </Animated.View>
+            <MenuAction
+              label={note.favorite ? "Remove favorite" : "Favorite note"}
+              icon="star"
+              disabled={busy}
+              onPress={() =>
+                apply(() =>
+                  persistNote(item.id, note, {
+                    favorite: !note.favorite,
+                  }),
+                )
+              }
+            />
+          </>
+        )}
+        <MenuAction
+          label={note.state === "active" ? "Archive note" : "Restore note"}
+          icon="archive"
+          disabled={busy}
+          onPress={() =>
+            apply(() =>
+              moveNote(
+                item.id,
+                note.state === "active" ? "archive" : "restore",
+              ),
+            )
+          }
+        />
+
+        <MenuAction
+          label={dangerLabel}
+          icon="delete"
+          disabled={busy}
+          destructive
+          onPress={requestDestructive}
+        />
       </View>
-    </Modal>
+    </ActionSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  frame: { flex: 1, alignItems: "center", paddingHorizontal: 12 },
-  sheet: {
-    width: "100%",
-    maxWidth: 400,
-    maxHeight: "100%",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 26,
-    overflow: "hidden",
-    boxShadow: shadow.sheet,
-  },
-  content: { paddingHorizontal: 20, paddingVertical: 10 },
-  header: {
-    flexDirection: "row",
-    gap: 8,
-    alignItems: "center",
-    minHeight: 52,
-  },
   action: {
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
-    minHeight: 50,
+    minHeight: 45,
     paddingVertical: 10,
-    paddingHorizontal: 4,
-    borderRadius: 14,
+    paddingHorizontal: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
 });

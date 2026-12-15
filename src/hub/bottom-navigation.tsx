@@ -1,10 +1,14 @@
 import { useState, type ComponentProps } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import type { Tabs } from "expo-router";
 import { fonts, layout, shadow, spacing, typography } from "./design";
-import { Icon } from "./icons";
+import { SymbolIcon } from "./symbols";
 import { SlidingHighlight, Touch } from "./motion";
 import { useColors } from "./theme";
+
+const dockMaxWidth = 358;
+const dockPadding = 6;
+const dockBorder = 1;
 
 export const routes = [
   ["index", "Home", "home"],
@@ -30,9 +34,13 @@ export function BottomNavigation({
   wide = false,
 }: BarProps & { wide?: boolean }) {
   const c = useColors();
-  const [width, setWidth] = useState(0);
-  const slot = width / state.routes.length;
-  const capsule = Math.max(52, Math.min(100, slot - 6));
+  // Derive the track on the first frame, including when the rail becomes a dock.
+  const { width } = useWindowDimensions();
+  const paddingLeft = Math.max(insets.left, spacing.lg);
+  const paddingRight = Math.max(insets.right, spacing.lg);
+  const dockWidth = Math.min(dockMaxWidth, width - paddingLeft - paddingRight);
+  const slot = (dockWidth - 2 * (dockPadding + dockBorder)) / state.routes.length;
+  const capsule = Math.max(0, slot - 4);
   const [railHeight, setRailHeight] = useState(0);
 
   function press(key: string, active: boolean) {
@@ -65,7 +73,6 @@ export function BottomNavigation({
         <View
           accessibilityRole="tablist"
           style={styles.railTrack}
-          onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
         >
           {railHeight > 0 && (
             <SlidingHighlight
@@ -109,11 +116,14 @@ export function BottomNavigation({
                 }
                 style={styles.railTab}
               >
-                <Icon name={entry[2]} size={20} color={color} />
+                <SymbolIcon name={entry[2]} size={20} color={color} />
                 <Text
                   style={[
                     styles.railLabel,
-                    { color, fontFamily: active ? fonts.semibold : fonts.medium },
+                    {
+                      color,
+                      fontFamily: active ? fonts.semibold : fonts.medium,
+                    },
                   ]}
                 >
                   {entry[1]}
@@ -123,9 +133,7 @@ export function BottomNavigation({
           })}
         </View>
         <View style={[styles.railFoot, { borderTopColor: c.border }]}>
-          <View
-            style={[styles.railFootDot, { backgroundColor: c.success }]}
-          />
+          <View style={[styles.railFootDot, { backgroundColor: c.success }]} />
           <Text style={[typography.caption, { color: c.muted, flex: 1 }]}>
             Offline by design
           </Text>
@@ -139,9 +147,9 @@ export function BottomNavigation({
         styles.dockArea,
         {
           backgroundColor: c.bg,
-          paddingLeft: Math.max(insets.left, spacing.lg),
-          paddingRight: Math.max(insets.right, spacing.lg),
-          paddingBottom: Math.max(insets.bottom, spacing.md),
+          paddingLeft,
+          paddingRight,
+          paddingBottom: Math.max(insets.bottom, spacing.lg),
         },
       ]}
     >
@@ -151,15 +159,11 @@ export function BottomNavigation({
           {
             backgroundColor: c.surface,
             borderColor: c.border,
-            boxShadow: shadow.floating,
+            boxShadow: c.dark ? shadow.floatingDark : shadow.floating,
           },
         ]}
       >
-        <View
-          accessibilityRole="tablist"
-          style={styles.track}
-          onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-        >
+        <View accessibilityRole="tablist" style={styles.track}>
           {slot > 0 && (
             <SlidingHighlight
               index={state.index}
@@ -171,7 +175,6 @@ export function BottomNavigation({
                   start: (slot - capsule) / 2,
                   width: capsule,
                   backgroundColor: c.wash,
-                  borderColor: c.border,
                 },
               ]}
             />
@@ -195,13 +198,21 @@ export function BottomNavigation({
                 feedback
                 style={styles.tab}
               >
-                <Icon
-                  name={entry[2]}
-                  size={active ? 22 : 21}
+                <SymbolIcon
+                  name={
+                    active && entry[2] === "home"
+                      ? "homeFilled"
+                      : active && entry[2] === "settings"
+                        ? "settingsFilled"
+                        : entry[2]
+                  }
+                  size={20}
                   color={color}
                 />
                 <Text
                   numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                  adjustsFontSizeToFit
                   style={[
                     styles.label,
                     {
@@ -273,31 +284,28 @@ const styles = StyleSheet.create({
   dockArea: { paddingTop: spacing.sm, alignItems: "center" },
   dock: {
     width: "100%",
-    maxWidth: 430,
-    padding: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 28,
+    maxWidth: dockMaxWidth,
+    padding: dockPadding,
+    borderWidth: dockBorder,
+    borderRadius: 999,
   },
   track: { flexDirection: "row", width: "100%" },
   highlight: {
     position: "absolute",
     top: 0,
     bottom: 0,
-    borderRadius: 22,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 999,
   },
   tab: {
     flex: 1,
-    minHeight: 54,
+    minHeight: 48,
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
-    borderRadius: 22,
+    gap: 2,
+    borderRadius: 999,
   },
   label: {
-    fontSize: 11,
-    lineHeight: 14,
-    letterSpacing: 0.1,
+    ...typography.eyebrow,
     textAlign: "center",
   },
 });

@@ -15,6 +15,7 @@ export function WaterInsights() {
   const history = useMemo(() => hydrationHistory(rows, today), [rows, today]);
   return (
     <WaterReport
+      insight
       today={today}
       days={history.days}
       unit={preferences(rows).unit}

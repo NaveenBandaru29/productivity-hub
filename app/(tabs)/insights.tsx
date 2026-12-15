@@ -1,3 +1,4 @@
+import { Reveal } from "../../src/hub/motion";
 import { View, useWindowDimensions } from "react-native";
 import { layout, spacing } from "../../src/hub/design";
 import { modules } from "../../src/hub/registry";
@@ -20,21 +21,21 @@ export default function Insights() {
             flexDirection: twoColumns ? "row" : "column",
             flexWrap: twoColumns ? "wrap" : "nowrap",
             alignItems: twoColumns ? "flex-start" : "stretch",
-            gap: spacing.xl,
+            gap: spacing.lg,
           }}
         >
           {reports.map(({ id, insights: Report }) =>
             Report ? (
-              <View
+              <Reveal
                 key={id}
                 style={
                   twoColumns
-                    ? { flexGrow: 1, flexBasis: 420, minWidth: 0 }
+                    ? { flexGrow: 1, flexBasis: "46%", minWidth: 0 }
                     : { width: "100%" }
                 }
               >
                 <Report />
-              </View>
+              </Reveal>
             ) : null,
           )}
         </View>

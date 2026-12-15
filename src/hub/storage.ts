@@ -1,3 +1,4 @@
+import { defaultAccent } from "./design";
 import { loadRecords, saveRecords } from "./database";
 import type { TimeFormat } from "./format-time";
 import { create } from "zustand";
@@ -71,7 +72,7 @@ export function settings(rows: Row[]) {
   let appearance: Extract<Setting, { key: "appearance" }> = {
     key: "appearance",
     mode: "system",
-    accent: "#31649B",
+    accent: defaultAccent,
   };
   let dashboard: Extract<Setting, { key: "dashboard" }> = {
     key: "dashboard",

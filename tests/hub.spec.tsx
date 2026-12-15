@@ -1,5 +1,6 @@
+import {convertLegacy} from "../src/notes/document";
 import React from "react";
-import {persistNote,setNoteReminder,moveNote,linkedReminders} from "../src/notes/actions";
+import {duplicateNote,persistNote,setNoteReminder,moveNote,linkedReminders} from "../src/notes/actions";
 import {blankNote,notesIn} from "../src/notes/model";
 import { formatDate } from "../src/hub/format-date";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -34,7 +35,9 @@ import { reconcileWaterAlerts } from "../src/water/alerts";
 import { WaterScreen } from "../src/water/screen";
 import { summarizeWater } from "../src/water/model";
 import Home from "../app/(tabs)/index";
+import Insights from "../app/(tabs)/insights";
 import Apps from "../app/(tabs)/apps";
+import { DashboardSettings } from "../src/hub/settings-dashboard";
 import { AppearancePanel } from "../src/hub/appearance";
 import { settings } from "../src/hub/storage";
 import { usePopupStore } from "../src/hub/popup-store";
@@ -141,7 +144,7 @@ test("notebook reminder and trash changes persist through restart and stale back
   await moveNote(noteId,"trash");await moveNote(noteId,"erase");
   await restore(backup);await restore(backup);await initialize();
   const tombstone=get().find(r=>r.kind==="notes.note" && r.id===noteId);
-  expect(tombstone).toMatchObject({deleted:true,value:{title:"",body:"",labels:[]}});
+  expect(tombstone).toMatchObject({deleted:true,value:{title:"",body:blankNote().body,labels:[]}});
   expect(linkedReminders(get()).has(noteId)).toBe(false);
 });
 test("editing and trashing a note reconcile its Android reminder without duplicate alerts", async () => {
@@ -221,6 +224,33 @@ test("Water launches from Apps, logs drinks, saves a goal and keeps deletions af
   expect(result.todayMl).toBe(250);
   expect(result.drinks).toHaveLength(1);
   expect(result.goal).toBe(500);
+});
+
+test("Water history starts collapsed and keeps the expanded day when switching reports", async () => {
+  const before = useHub.getState().rows;
+  useHub.setState({ rows: [{
+    kind: "water.drink", id: "history-entry", updated: 1, deleted: false,
+    value: { day: today, time: "10:15", loggedAt: Date.now(), ml: 350 },
+  }] });
+  try {
+    await render(<WaterScreen />);
+    const tab = (name: string) => fireEvent.press(screen.getByRole("tab", { name }));
+    const day = () => screen.getByRole("button", { name: formatDate(today) + ", 350 mL" });
+    await tab("History");
+    expect(day().props.accessibilityState.expanded).toBe(false);
+    await fireEvent.press(day());
+    expect(screen.getByLabelText(/^Remove 350 mL at /)).toBeTruthy();
+    await tab("Analytics");
+    await fireEvent.press(screen.getByRole("radio", { name: "Monthly" }));
+    expect(screen.getByText("This month")).toBeTruthy();
+    await tab("History");
+    expect(day().props.accessibilityState.expanded).toBe(true);
+    await fireEvent.press(day());
+    expect(screen.queryByLabelText(/^Remove 350 mL at /)).toBeNull();
+  } finally {
+    await screen.unmount();
+    useHub.setState({ rows: before });
+  }
 });
 test("wellbeing backup keeps portable rules, preserves ties, and invalidates only changed device bindings", async () => {
   const ruleId = "05a574cb-2bf3-4414-9c16-c3dd0c252734";
@@ -388,6 +418,29 @@ test("Home is today-only, Apps opens Reminders, calendar forwards the selected d
   expect(screen.getByText(formatDate(friday))).toBeTruthy();
   expect(screen.getByLabelText("Title")).toBeTruthy();
 });
+test("Insights keeps all weekly reports and their destinations available", async () => {
+  await render(<Insights />);
+  expect(screen.getByText("Reminder completions")).toBeTruthy();
+  expect(screen.getByText("Weekly screen time")).toBeTruthy();
+  expect(screen.getByText("Weekly hydration")).toBeTruthy();
+  expect(screen.getAllByLabelText(/, [0-9]+ completed$/)).toHaveLength(7);
+
+  await fireEvent.press(screen.getByLabelText("Open Reminders"));
+  expect(router.push).toHaveBeenLastCalledWith("/reminders");
+  await fireEvent.press(screen.getByLabelText("View usage"));
+  expect(router.push).toHaveBeenLastCalledWith({
+    pathname: "/wellbeing",
+    params: { section: "usage" },
+  });
+  await fireEvent.press(screen.getByText(/completed focus sessions? this week/));
+  expect(router.push).toHaveBeenLastCalledWith({
+    pathname: "/wellbeing",
+    params: { section: "goals" },
+  });
+  await fireEvent.press(screen.getByLabelText("Open water tracker"));
+  expect(router.push).toHaveBeenLastCalledWith("/water");
+});
+
 test("Apps switches layouts, remembers the grid after reload, and launches the same module", async () => {
   await render(<Apps />);
   const layoutGroup = screen.getByLabelText("App layout");
@@ -399,7 +452,10 @@ test("Apps switches layouts, remembers the grid after reload, and launches the s
   expect(screen.getByText("Planning")).toBeTruthy();
   await fireEvent.press(screen.getByRole("button", { name: "App grid view" }));
   await screen.findByRole("button", { name: "App grid view", selected: true });
-  expect(screen.queryByText("Planning")).toBeNull();
+  expect(screen.getByText("Planning")).toBeTruthy();
+  expect(screen.getByText("Water Tracker")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Water Intake Tracker" })).toBeTruthy();
+  expect(screen.queryByText("Log a drink and track your daily water intake.")).toBeNull();
   await fireEvent.press(screen.getByRole("button", { name: "Reminders" }));
   expect(router.push).toHaveBeenCalledWith("/reminders");
   await screen.unmount();
@@ -410,7 +466,7 @@ test("Apps switches layouts, remembers the grid after reload, and launches the s
     screen.getByRole("button", { name: "App grid view", selected: true }),
   ).toBeTruthy();
   await fireEvent.press(screen.getByRole("button", { name: "Card view" }));
-  await screen.findByText("Planning");
+  await screen.findByText("Log a drink and track your daily water intake.");
   expect(
     screen.getByRole("button", { name: "Card view", selected: true }),
   ).toBeTruthy();
@@ -459,8 +515,9 @@ test("selecting an accent repaints a mounted reminder form and persists after SQ
     );
   }
   await render(<AppearanceAndEditor />);
+  await fireEvent.press(screen.getByRole("button", { name: "Custom accent color" }));
   await fireEvent.press(screen.getByRole("radio", { name: "Indigo accent" }));
-  await screen.findByRole("radio", { name: "Indigo accent", checked: true });
+  await screen.findByText("Indigo");
   expect(screen.getByRole("button", { name: "Save reminder" })).toHaveStyle({
     backgroundColor: "#5856D6",
   });
@@ -540,4 +597,109 @@ test("hydration reminders retain matching times, remove obsolete times and open 
   } finally {
     useHub.setState({rows:original});
   }
+});
+
+test("dashboard menu and shortcut switches preserve widget order across reload", async () => {
+  const initial = settings(useHub.getState().rows).dashboard;
+  function Dashboard() {
+    const { dashboard } = settings(useHub((state) => state.rows));
+    return <DashboardSettings dashboard={dashboard} />;
+  }
+  try {
+    await setSetting(settings([]).dashboard);
+    await render(<Dashboard />, { wrapper: GestureHandlerRootView });
+    const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
+    await press("Today's reminders actions");
+    expect(screen.getByRole("button", { name: "Move up" })).toBeDisabled();
+    await press("Move down");
+    await press("Add Water today");
+    await screen.findByLabelText("Water today actions");
+    await press("Water today actions");
+    await press("Remove from Home");
+    await screen.findByLabelText("Add Water today");
+    await fireEvent.press(screen.getByRole("switch", { name: "Start focus" }));
+    await screen.findByRole("switch", { name: "Start focus", checked: false });
+    await screen.unmount();
+    await initialize();
+    expect(settings(useHub.getState().rows).dashboard).toEqual({
+      key: "dashboard",
+      widgets: ["reminders.shortcuts", "reminders.today"],
+      hidden: ["wellbeing.focus"],
+    });
+  } finally {
+    await setSetting(initial);
+  }
+});
+
+test("month view tracks the selected day and refreshes its single dot on edits", async () => {
+  const snapshot = useHub.getState().rows;
+  const entry = { ...series, details: { ...series.details, date: today } };
+  function update(entries: Series[]) {
+    return act(async () => {
+      useHub.setState({ rows: entries.map((s) => seriesRow(s)) });
+    });
+  }
+  try {
+    await update([entry, { ...entry, id: "e09d191e-78c8-4e14-a388-c184ceaeaf43" }]);
+    await render(<CalendarScreen />, { wrapper: GestureHandlerRootView });
+    await fireEvent.press(screen.getByLabelText("Show month view"));
+    expect(screen.getAllByTestId("reminder-dot-" + today)).toHaveLength(1);
+    const nearby = shiftDay(today, today.endsWith("-01") ? 1 : -1);
+    await update([{ ...entry, details: { ...entry.details, date: nearby } }]);
+    expect(screen.queryByTestId("reminder-dot-" + today)).toBeNull();
+    await fireEvent.press(screen.getByLabelText(formatDate(nearby)));
+    expect(screen.getByTestId("reminder-dot-" + nearby)).toBeTruthy();
+    expect(screen.getByLabelText("Edit " + title)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Show week view"));
+    await fireEvent.press(screen.getByLabelText("Add reminder"));
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: "/edit",
+      params: { date: nearby },
+    });
+    await update([]);
+    await fireEvent.press(screen.getByLabelText("Show month view"));
+    expect(screen.queryByTestId("reminder-dot-" + nearby)).toBeNull();
+    expect(screen.queryByLabelText("Edit " + title)).toBeNull();
+  } finally {
+    await screen.unmount();
+    useHub.setState({ rows: snapshot });
+  }
+});
+
+test("repeat controls keep the selected weekday and default monthly repeats to day one", async () => {
+  const params = require("expo-router").useLocalSearchParams as jest.Mock;
+  params.mockReturnValue({ date: "2026-12-18" });
+  await render(<Editor />);
+  const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
+  await press("Change repeat schedule");
+  await press("Weekly");
+  await press("Mon");
+  for (const name of ["Fri", "Mon"]) {
+    expect(screen.getByRole("button", { name, selected: true })).toBeTruthy();
+  }
+  await press("Monthly");
+  expect(screen.getByRole("button", { name: "1", selected: true })).toBeTruthy();
+  await press("31");
+  expect(screen.getByRole("button", { name: "31", selected: true })).toBeTruthy();
+});
+
+test("copying a note reads the latest edit and leaves its reminder with the original", async () => {
+  const id = "9e456534-dacf-4a56-9c7b-0c69239fb234";
+  const source = blankNote();
+  await persistNote(id, source, {title:"Trip", body:convertLegacy("Old"), color:"Rose", labels:["travel"]});
+  await setNoteReminder(id, {date:future, time:"12:00"});
+  const content = convertLegacy("# Items\n\n- [ ] Tickets\n- [x] **Shoes**");
+  await persistNote(id, source, {body:content});
+  const copy = await duplicateNote(id);
+  const rows = () => useHub.getState().rows;
+  const get = (key:string) => notesIn(rows()).find(n=>n.id===key)!.value;
+  expect(copy).not.toBe(id);
+  expect(get(copy)).toMatchObject({title:"Trip (copy)",body:content,color:"Rose",labels:["travel"]});
+  expect(linkedReminders(rows()).has(id)).toBe(true);
+  expect(linkedReminders(rows()).has(copy)).toBe(false);
+  await persistNote(copy, get(copy), {body:convertLegacy("Changed"),color:"Lemon"});
+  expect(get(id).body).toEqual(content);
+  await moveNote(id,"trash");
+  await expect(duplicateNote(id)).rejects.toThrow();
+  expect(get(copy).state).toBe("active");
 });

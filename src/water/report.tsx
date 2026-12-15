@@ -1,8 +1,11 @@
+import { router } from "expo-router";
+import { InsightCard, ReportLink } from "../hub/insight-card";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { formatDate } from "../hub/format-date";
+import { WaterCard, WaterSelector } from "./water-ui";
 import { fonts, typography } from "../hub/design";
-import { Btn, Label, Panel, Row, useColors } from "../hub/ui";
+import { Btn, Label, useColors } from "../hub/ui";
 import { localDay } from "../reminders/model";
 import { reportDays, volume, type Unit } from "./hydration";
 
@@ -10,12 +13,16 @@ export function WaterReport({
   today,
   days,
   unit,
+  goal,
   monthly = false,
+  insight = false,
 }: {
   today: string;
   days: Map<string, { ml: number }>;
   unit: Unit;
+  goal?: number | null;
   monthly?: boolean;
+  insight?: boolean;
 }) {
   const c = useColors();
   const [month, setMonth] = useState(false);
@@ -23,32 +30,48 @@ export function WaterReport({
   const count = monthly && month ? Number(today.slice(-2)) : 7;
   const buckets = reportDays(today, days, count);
   const total = buckets.reduce((sum, item) => sum + item.ml, 0);
-  const max = Math.max(1, ...buckets.map((item) => item.ml));
+  // Keep the scale comparable to the goal without clipping above-goal days.
+  const max = Math.max(goal ?? 1, ...buckets.map((item) => item.ml));
   const ink = c.accent;
+  const Container = insight ? InsightCard : WaterCard;
+  const period = monthly ? (
+    <WaterSelector
+      variant="period"
+      label="Reporting period"
+      options={[
+        { value: "week", label: "Weekly" },
+        { value: "month", label: "Monthly" },
+      ]}
+      value={month ? "month" : "week"}
+      onChange={(v) => setMonth(v === "month")}
+    />
+  ) : undefined;
   return (
-    <Panel title={month && monthly ? "This month" : "Last 7 days"}>
-      {monthly && (
-        <Row>
-          <Btn
-            title="Weekly"
-            selected={!month}
-            onPress={() => setMonth(false)}
-          />
-          <Btn
-            title="Monthly"
-            selected={month}
-            onPress={() => setMonth(true)}
-          />
-        </Row>
+    <Container
+      action={period}
+      title={month && monthly ? "This month" : "Last 7 days"}
+    >
+      {insight && (
+        <ReportLink
+          icon="water"
+          title="Weekly hydration"
+          label="Open water tracker"
+          onPress={() => router.push("/water")}
+        />
       )}
-      <View style={styles.summary}>
+      <View
+        style={[
+          styles.summary,
+          !insight && { borderBottomWidth: 1, borderBottomColor: c.border },
+        ]}
+      >
         <View>
           <Label small>Total intake</Label>
           <Text style={[styles.number, { color: c.fg }]}>
             {volume(total, unit)} {unit}
           </Text>
         </View>
-        <View>
+        <View style={{ alignItems: "flex-end" }}>
           <Label small>Days logged</Label>
           <Label bold>
             {buckets.filter((x) => x.ml > 0).length} of {count}
@@ -67,48 +90,35 @@ export function WaterReport({
             style={styles.day}
           >
             <View style={styles.dateLine}>
-              <Text
-                style={{
-                  color: i === 0 ? ink : c.fg,
-                  ...typography.numeric,
-                  fontFamily: fonts.bold,
-                }}
-              >
+              <Text style={[typography.caption, { color: c.fg }]}>
                 {i === 0
                   ? "Today"
                   : i === 1
                     ? "Yesterday"
                     : localDay(day).toLocaleDateString(undefined, {
                         weekday: "short",
-                      })}
+                      })}{" "}
+                {formatDate(day)}
               </Text>
-              <Label small>{formatDate(day)}</Label>
-            </View>
-            <View style={styles.valueLine}>
-              <View
-                style={[
-                  styles.track,
-                  { backgroundColor: c.wash },
-                ]}
-              >
-                <View
-                  style={{
-                    width: `${(100 * ml) / max}%`,
-                    height: 8,
-                    borderRadius: 4,
-                    backgroundColor: ink,
-                    opacity: i === 0 ? 1 : 0.78,
-                  }}
-                />
-              </View>
               <Text
-                style={{
-                  color: c.fg,
-                  ...typography.numeric,
-                }}
+                style={[
+                  typography.numeric,
+                  { color: c.fg, fontFamily: fonts.monoStrong },
+                ]}
               >
                 {volume(ml, unit)} {unit}
               </Text>
+            </View>
+            <View style={[styles.track, { backgroundColor: c.wash }]}>
+              <View
+                style={{
+                  width: `${(100 * ml) / max}%`,
+                  height: 8,
+                  borderRadius: 4,
+                  backgroundColor: ink,
+                  opacity: i === 0 ? 1 : 0.78,
+                }}
+              />
             </View>
           </View>
         ))}
@@ -120,7 +130,7 @@ export function WaterReport({
         />
       )}
       {!total && <Label small>Log a drink to start this chart.</Label>}
-    </Panel>
+    </Container>
   );
 }
 const styles = StyleSheet.create({
@@ -133,13 +143,13 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   number: typography.metric,
-  day: { gap: 5, paddingVertical: 3 },
+  day: { gap: 4 },
   dateLine: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: 8,
     flexWrap: "wrap",
   },
-  valueLine: { flexDirection: "row", alignItems: "center", gap: 12 },
-  track: { height: 8, borderRadius: 4, flex: 1, overflow: "hidden" },
+  track: { height: 8, borderRadius: 4, overflow: "hidden" },
 });

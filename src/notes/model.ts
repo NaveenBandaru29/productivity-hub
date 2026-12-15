@@ -1,7 +1,22 @@
+import {
+  convertLegacy,
+  documentSchema,
+  emptyDocument,
+  plainText,
+} from "./document";
+import { attachments, mediaNames } from "./media";
 import { z } from "zod";
 import type { Row } from "../hub/backup";
 
-export const colors = ["Paper", "Sage", "Apricot", "Lilac", "Sky"] as const;
+export const colors = [
+  "Paper",
+  "Lemon",
+  "Sage",
+  "Sky",
+  "Rose",
+  "Lilac",
+  "Apricot",
+] as const;
 export const sorts = ["Recently edited", "Newest first", "Title A–Z"] as const;
 export const collections = [
   "All notes",
@@ -16,8 +31,9 @@ export type Collection = (typeof collections)[number];
 export type Sort = (typeof sorts)[number];
 const stamp = z.number().int().nonnegative();
 const noteSchema = z.object({
+  attachments: attachments.optional(),
   title: z.string(),
-  body: z.string(),
+  body: z.union([documentSchema, z.string().transform(convertLegacy)]),
   labels: z.array(z.string()),
   color: z.enum(colors),
   pinned: z.boolean(),
@@ -42,7 +58,7 @@ export const noteMigration =
 export function blankNote(): Note {
   return {
     title: "",
-    body: "",
+    body: emptyDocument(),
     labels: [],
     color: "Paper",
     pinned: false,
@@ -66,12 +82,13 @@ export function parseLabels(text: string) {
 export function titleOf(note: Note) {
   return (
     note.title.trim() ||
-    note.body
+    plainText(note.body)
       .split("\n")
       .find((line) => line.trim())
-      ?.replace(/^(?:# |[-*] (?:\[[ x]\] )?)/, "")
-      .trim() ||
-    "Untitled note"
+      ?.trim() ||
+    (note.attachments?.length
+      ? mediaNames[note.attachments[0].kind]
+      : "Untitled note")
   );
 }
 export function notesIn(rows: Row[]) {
@@ -107,9 +124,12 @@ export function queryNotes(
         return false;
       return (
         !needle ||
-        [n.title, n.body, ...n.labels].some((s) =>
-          s.toLowerCase().includes(needle),
-        )
+        [
+          n.title,
+          plainText(n.body),
+          ...n.labels,
+          ...(n.attachments ?? []).map((a) => mediaNames[a.kind]),
+        ].some((s) => s.toLowerCase().includes(needle))
       );
     })
     .sort(
@@ -126,6 +146,8 @@ export function queryNotes(
 export function noteTint(color: Note["color"], dark: boolean, paper: string) {
   if (color === "Paper") return paper;
   const shades = {
+    Lemon: ["#FFF6B9", "#4C411C"],
+    Rose: ["#F6E2DE", "#482F2D"],
     Sage: ["#E5EFE4", "#26372D"],
     Apricot: ["#FAEBDD", "#3C3028"],
     Lilac: ["#ECE8F6", "#322E40"],

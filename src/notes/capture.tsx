@@ -1,3 +1,4 @@
+import { convertLegacy } from "./document";
 import { usePopup } from "../hub/popup";
 import React, { useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -9,7 +10,13 @@ import { paper, Rule } from "./paper";
 import { blankNote } from "./model";
 import { newId, persistNote } from "./actions";
 
-export function QuickCapture({ onSaved }: { onSaved?: () => void }) {
+export function QuickCapture({
+  onSaved,
+  autoFocus,
+}: {
+  onSaved?: () => void;
+  autoFocus?: boolean;
+}) {
   const c = useColors();
   const [text, setText] = useState("");
   const [saved, setSaved] = useState("");
@@ -36,7 +43,10 @@ export function QuickCapture({ onSaved }: { onSaved?: () => void }) {
     setBusy(true);
     try {
       const id = newId();
-      await persistNote(id, blankNote(), { body: text.trim(), quick: true });
+      await persistNote(id, blankNote(), {
+        body: convertLegacy(text.trim()),
+        quick: true,
+      });
       setText("");
       setSaved(id);
       onSaved?.();
@@ -88,6 +98,7 @@ export function QuickCapture({ onSaved }: { onSaved?: () => void }) {
       <View style={styles.row}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Field
+            autoFocus={autoFocus}
             hideLabel
             label="Capture a thought"
             placeholder="What’s on your mind?"

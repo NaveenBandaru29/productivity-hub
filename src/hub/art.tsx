@@ -1,7 +1,7 @@
 import React from "react";
 import Svg, { Circle, Line } from "react-native-svg";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { fonts, spacing, typography } from "./design";
+import { layout, spacing, typography } from "./design";
 import { clockTime, formatTime } from "./format-time";
 import { useTimeFormat } from "./storage";
 import { useColors } from "./theme";
@@ -105,7 +105,7 @@ export function ClockStamp({ now }: { now: Date }) {
   const hour = now.getHours();
   const minute = now.getMinutes();
   const time = formatTime(clockTime(hour, minute), timeFormat);
-  const roomy = width / fontScale >= 420;
+  const roomy = width / fontScale >= layout.tablet;
   return (
     <View
       style={[
@@ -135,16 +135,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.xs,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
-  time: {
-    ...typography.numeric,
-    fontFamily: fonts.bold,
-    fontSize: 16,
-    lineHeight: 20,
-    letterSpacing: -0.2,
-  },
+  time: typography.numeric,
   divider: { width: StyleSheet.hairlineWidth, height: 16 },
 });

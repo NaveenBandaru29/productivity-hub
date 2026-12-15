@@ -5,9 +5,14 @@ import { AppearancePanel } from "../../src/hub/appearance";
 import { formatTime, timeFormats } from "../../src/hub/format-time";
 import { Picker } from "../../src/hub/picker";
 import { DashboardSettings } from "../../src/hub/settings-dashboard";
-import { SettingsGroup, SettingsPage, SettingsRow } from "../../src/hub/settings-ui";
+import {
+  SettingsCard,
+  SettingsGroup,
+  SettingsPage,
+  SettingsRow,
+} from "../../src/hub/settings-ui";
 import { settings, setSetting, useHub } from "../../src/hub/storage";
-import { Label, Panel, run } from "../../src/hub/ui";
+import { Label, run } from "../../src/hub/ui";
 
 function backToSettings() {
   if (router.canGoBack()) router.back();
@@ -41,7 +46,8 @@ export default function SettingsDetail() {
               <SettingsRow
                 key={format}
                 title={format}
-                icon="time"
+                icon="clock"
+                numeric
                 value={formatTime("14:30", format)}
                 checked={timeFormat === format}
                 onPress={() => setSetting({ key: "timeFormat", format })}
@@ -53,14 +59,18 @@ export default function SettingsDetail() {
     case "reminder-time":
       return (
         <SettingsPage title="All-day reminder time" onBack={backToSettings}>
-          <Panel>
-            <Label small>Choose when reminders without a set time alert you.</Label>
+          <SettingsCard title="Daily alert">
+            <Label small>
+              Choose when reminders without a set time alert you.
+            </Label>
             <Picker
               mode="time"
               value={morning}
-              onChange={(time) => run(() => setSetting({ key: "morning", time }))}
+              onChange={(time) =>
+                run(() => setSetting({ key: "morning", time }))
+              }
             />
-          </Panel>
+          </SettingsCard>
           {Platform.OS === "web" && (
             <Label small>
               Browser alerts require notification permission and an open tab.

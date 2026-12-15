@@ -1,25 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { spacing, typography } from "../hub/design";
+import { layout, spacing, typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
 import { clockTime, formatTime } from "../hub/format-time";
 import { Icon } from "../hub/icons";
 import { Reveal, Touch } from "../hub/motion";
 import { usePopup } from "../hub/popup";
 import { useHub, useTimeFormat } from "../hub/storage";
-import {
-  Btn,
-  Label,
-  Page,
-  Panel,
-  Row,
-  run,
-  useColors,
-  useNow,
-} from "../hub/ui";
+import { Btn, Label, Page, Row, run, useColors, useNow } from "../hub/ui";
 import { dayKey } from "../reminders/model";
-import { Choices } from "../wellbeing/ui";
+import { WaterSelector, WaterAction, WaterCard } from "./water-ui";
+import { SymbolIcon } from "../hub/symbols";
+import { Timeline, DrinkHistory } from "./history";
 import {
   logWater,
   removeWaterRecord,
@@ -32,8 +25,6 @@ import {
   nextWaterReminder,
   preferences,
   volume,
-  type Drink,
-  type Unit,
 } from "./hydration";
 import { summarizeWater } from "./model";
 import { WaterReport } from "./report";
@@ -46,84 +37,6 @@ const tabs = [
   { value: "analytics", label: "Analytics" },
 ] as const;
 type Tab = (typeof tabs)[number]["value"];
-
-function Timeline({ drinks, unit }: { drinks: Drink[]; unit: Unit }) {
-  const c = useColors();
-  const format = useTimeFormat();
-  const { confirm } = usePopup();
-  if (!drinks.length)
-    return <Label small>Your first drink today will appear here.</Label>;
-  return (
-    <View>
-      {drinks.map(({ id, value }, i) => {
-        const time = formatTime(value.time, format);
-        return (
-          <View
-            key={id}
-            style={[
-              styles.entry,
-              {
-                borderTopColor: c.border,
-                borderTopWidth: i ? StyleSheet.hairlineWidth : 0,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.marker,
-                { backgroundColor: c.wash },
-              ]}
-            >
-              <Icon
-                name="water"
-                size={16}
-                color={c.accent}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Label bold>
-                {volume(value.ml, unit)} {unit}
-              </Label>
-              <Label small>{time}</Label>
-            </View>
-            <Btn
-              title={
-                "Remove " +
-                volume(value.ml, unit) +
-                " " +
-                unit +
-                " at " +
-                time
-              }
-              icon="delete"
-              iconOnly
-              quiet
-              onPress={() =>
-                void confirm({
-                  tone: "danger",
-                  icon: "delete",
-                  title: "Remove this drink?",
-                  description:
-                    "It will be removed from today’s total. You can log it again at any time.",
-                  details: [
-                    {
-                      label: "Amount",
-                      value: volume(value.ml, unit) + " " + unit,
-                    },
-                    { label: "Time", value: time },
-                  ],
-                  confirmLabel: "Remove drink",
-                  cancelLabel: "Keep drink",
-                  onConfirm: () => removeWaterRecord("water.drink", id),
-                })
-              }
-            />
-          </View>
-        );
-      })}
-    </View>
-  );
-}
 
 export function WaterScreen() {
   const now = useNow(),
@@ -142,9 +55,9 @@ export function WaterScreen() {
   const [tab, setTab] = useState<Tab>("today");
   const [settings, setSettings] = useState(false);
   const [form, setForm] = useState<"goal" | "drink" | null>(null);
-  const [notice, setNotice] = useState<{ ml: number } | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [limit, setLimit] = useState(14);
+  const [notice, setNotice] = useState<{ ml: number } | null>(null);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(null), 2800);
@@ -205,47 +118,59 @@ export function WaterScreen() {
           </Row>
         )}
       </>
-    ) : (
-      <Row>
-        <Btn
-          title={data.goal === null ? "Set daily goal" : "Edit daily goal"}
-          icon="settings"
-          onPress={() => setForm("goal")}
-        />
-      </Row>
-    );
+    ) : null;
+  function openSettings() {
+    setForm(null);
+    setSettings(true);
+  }
   const { accent: ink } = c;
   return (
     <Page
+      compact
+      narrow={settings}
       title={settings ? "Hydration settings" : "Water"}
-      eyebrow={settings ? "Hydration · Preferences" : "Hydration · Today"}
+      eyebrow={settings ? "Hydration · Preferences" : "Hydration · " + tab}
       onBack={back}
       headerAction={
         !settings && (
-          <Btn
-            title="Hydration settings"
-            icon="settings"
-            iconOnly
-            onPress={() => {
-              setForm(null);
-              setSettings(true);
-            }}
-          />
+          <Touch
+            accessibilityRole="button"
+            tooltip
+            accessibilityLabel="Hydration settings"
+            hitSlop={4}
+            feedback
+            onPress={openSettings}
+            style={[
+              styles.header,
+              { backgroundColor: c.surface, borderColor: c.border },
+            ]}
+          >
+            <Icon name="settings" size={17} color={c.fg} />
+          </Touch>
         )
       }
     >
       {settings ? (
         <Reveal style={styles.stack}>
-          <Panel title="Daily goal">
+          <WaterCard title="Daily goal">
             {data.goal !== null && (
-              <Label>
+              <Text style={[typography.numeric, { color: c.fg }]}>
                 {volume(data.goal, unit)} {unit}
-              </Label>
+              </Text>
             )}
-            {goalEditor}
-          </Panel>
-          <Panel title="Display units">
-            <Choices
+            {goalEditor ?? (
+              <WaterAction
+                icon="edit"
+                title={
+                  data.goal === null ? "Set daily goal" : "Edit daily goal"
+                }
+                onPress={() => setForm("goal")}
+              />
+            )}
+          </WaterCard>
+          <WaterCard title="Display units">
+            <WaterSelector
+              variant="units"
               label="Display units"
               value={unit}
               options={[
@@ -256,13 +181,12 @@ export function WaterScreen() {
                 run(() => updateWaterPreferences((p) => ({ ...p, unit: v })))
               }
             />
-          </Panel>
+          </WaterCard>
           <ReminderControls prefs={prefs} />
         </Reveal>
       ) : (
         <>
-          <Choices
-            sliding
+          <WaterSelector
             label="Hydration views"
             options={tabs}
             value={tab}
@@ -281,11 +205,28 @@ export function WaterScreen() {
                       goal={data.goal}
                       unit={unit}
                       date={formatDate(today)}
+                      onEdit={() => setForm("goal")}
                     />
-                    {goalEditor}
+                    {goalEditor && (
+                      <WaterCard title="Daily goal">{goalEditor}</WaterCard>
+                    )}
                   </View>
                   <View style={[styles.column, columns && styles.col]}>
-                    <Panel title="Log a drink">
+                    <WaterCard
+                      title="Log a drink"
+                      action={
+                        notice && (
+                          <Reveal>
+                            <Text
+                              accessibilityLiveRegion="polite"
+                              style={[typography.label, { color: c.success }]}
+                            >
+                              {volume(notice.ml, unit)} {unit} added!
+                            </Text>
+                          </Reveal>
+                        )
+                      }
+                    >
                       <View style={styles.presets}>
                         {[150, 250, 350, 500].map((ml) => (
                           <Touch
@@ -296,24 +237,33 @@ export function WaterScreen() {
                               "Log " + volume(ml, unit) + " " + unit
                             }
                             onPress={() => run(() => add(ml))}
-                            style={[styles.serving, { backgroundColor: c.surface, borderColor: c.border }]}
+                            style={[
+                              styles.serving,
+                              {
+                                backgroundColor:
+                                  notice?.ml === ml ? c.track : c.wash,
+                              },
+                            ]}
                           >
-                            <Text style={[styles.amount, { color: c.fg }]}>
-                              {volume(ml, unit)} {unit}
-                            </Text>
-                            <View
+                            <Text
                               style={[
-                                styles.plus,
-                                { backgroundColor: c.wash },
+                                typography.numeric,
+                                { color: c.fg, flexShrink: 1 },
                               ]}
                             >
-                              <Icon name="plus" size={14} color={c.accent} />
-                            </View>
+                              {volume(ml, unit)} {unit}
+                            </Text>
+                            <SymbolIcon
+                              name={notice?.ml === ml ? "check" : "add"}
+                              size={18}
+                              color={notice?.ml === ml ? c.success : c.accent}
+                            />
                           </Touch>
                         ))}
                       </View>
                       {form === "drink" ? (
                         <AmountForm
+                          sheet
                           label="Drink amount"
                           unit={unit}
                           submitLabel="Log drink"
@@ -321,36 +271,30 @@ export function WaterScreen() {
                           onClose={() => setForm(null)}
                         />
                       ) : (
-                        <Row>
-                          <Btn
-                            title="Custom amount"
-                            icon="plus"
-                            quiet
-                            onPress={() => setForm("drink")}
-                          />
-                        </Row>
-                      )}
-                      {notice && (
-                        <Reveal>
-                          <Text
-                            accessibilityLiveRegion="polite"
-                            style={[typography.label, { color: c.success }]}
-                          >
-                            {volume(notice.ml, unit)} {unit} added!
+                        <Touch
+                          accessibilityRole="button"
+                          feedback
+                          accessibilityLabel="Custom amount"
+                          onPress={() => setForm("drink")}
+                          style={[styles.custom, { backgroundColor: c.wash }]}
+                        >
+                          <SymbolIcon name="add" size={16} color={c.fg} />
+                          <Text style={[typography.label, { color: c.fg }]}>
+                            Custom amount
                           </Text>
-                        </Reveal>
+                        </Touch>
                       )}
-                    </Panel>
+                    </WaterCard>
                   </View>
                 </View>
                 <View style={[styles.stack, columns && styles.columns]}>
                   <View style={[styles.column, columns && styles.col]}>
-                    <Panel title="Today's drinks">
+                    <WaterCard title="Today's drinks">
                       <Timeline drinks={data.drinks} unit={unit} />
-                    </Panel>
+                    </WaterCard>
                   </View>
                   <View style={[styles.column, columns && styles.col]}>
-                    <Panel title="Hydration rhythm">
+                    <WaterCard title="Hydration rhythm">
                       <Row>
                         <Icon name="repeat" color={ink} />
                         <Label bold>
@@ -388,87 +332,38 @@ export function WaterScreen() {
                       <Btn
                         title="Manage reminders"
                         quiet
-                        onPress={() => {
-                          setSettings(true);
-                          setForm(null);
-                        }}
+                        onPress={openSettings}
                       />
-                    </Panel>
+                    </WaterCard>
                   </View>
                 </View>
-                <WaterReport today={today} days={history.days} unit={unit} />
+                <WaterReport
+                  goal={data.goal}
+                  today={today}
+                  days={history.days}
+                  unit={unit}
+                />
               </>
             )}
             {tab === "analytics" && (
               <WaterReport
                 monthly
+                goal={data.goal}
                 today={today}
                 days={history.days}
                 unit={unit}
               />
             )}
             {tab === "history" && (
-              <Panel title="Drink history">
-                {!history.dates.length && (
-                  <Label small>
-                    Log your first drink to see your daily history here.
-                  </Label>
-                )}
-                {history.dates.slice(0, limit).map((day) => {
-                  const record = history.days.get(day)!;
-                  return (
-                    <View key={day}>
-                      <Touch
-                        accessibilityRole="button"
-                        accessibilityState={{ expanded: expanded === day }}
-                        feedback
-                        onPress={() =>
-                          setExpanded(expanded === day ? null : day)
-                        }
-                        style={[
-                          styles.historyRow,
-                          { borderBottomColor: c.border },
-                        ]}
-                      >
-                        <View
-                          style={[styles.rowIcon, { backgroundColor: c.wash }]}
-                        >
-                          <Icon name="calendar" color={ink} size={18} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Label bold>
-                            {day === today ? "Today" : formatDate(day)}
-                          </Label>
-                          <Label small>
-                            {record.drinks.length}{" "}
-                            {record.drinks.length === 1 ? "drink" : "drinks"}
-                          </Label>
-                        </View>
-                        <Label bold>
-                          {volume(record.ml, unit)} {unit}
-                        </Label>
-                        <Icon
-                          name={expanded === day ? "up" : "down"}
-                          size={16}
-                          color={c.muted}
-                        />
-                      </Touch>
-                      {expanded === day && (
-                        <Reveal>
-                          <Timeline drinks={record.drinks} unit={unit} />
-                        </Reveal>
-                      )}
-                    </View>
-                  );
-                })}
-                {history.dates.length > limit && (
-                  <Btn
-                    title="Show earlier days"
-                    quiet
-                    onPress={() => setLimit(limit + 14)}
-                  />
-                )}
-              </Panel>
+              <DrinkHistory
+                expanded={expanded}
+                setExpanded={setExpanded}
+                limit={limit}
+                setLimit={setLimit}
+                history={history}
+                today={today}
+                unit={unit}
+              />
             )}
           </Reveal>
         </>
@@ -477,58 +372,36 @@ export function WaterScreen() {
   );
 }
 const styles = StyleSheet.create({
-  stack: { gap: spacing.xl },
+  stack: { gap: spacing.lg },
   columns: { flexDirection: "row", alignItems: "flex-start" },
-  column: { minWidth: 0, gap: 8 },
+  column: { minWidth: 0, gap: spacing.lg },
   col: { flex: 1 },
   presets: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   serving: {
     flexGrow: 1,
     flexBasis: "45%",
-    minHeight: 58,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 16,
+    minHeight: layout.touchTarget,
+    borderRadius: layout.controlRadius,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 6,
     paddingHorizontal: 14,
   },
-  plus: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  rowIcon: {
+  header: {
     width: 36,
     height: 36,
-    borderRadius: 12,
+    borderRadius: 18,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  amount: typography.subheading,
-  entry: {
+  custom: {
+    minHeight: layout.touchTarget,
+    borderRadius: 24,
     flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 10,
-    paddingVertical: 9,
-  },
-  marker: {
-    height: 34,
-    width: 34,
-    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-  },
-  historyRow: {
-    minHeight: 64,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 9,
+    gap: spacing.xs,
   },
 });

@@ -1,17 +1,29 @@
 import { useEffect } from "react";
-import { I18nManager, Platform, StyleSheet, type KeyDownEvent } from "react-native";
+import {
+  I18nManager,
+  Platform,
+  StyleSheet,
+  type KeyDownEvent,
+} from "react-native";
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { selectionFeedback, slideTiming, Touch, useQuietMotion } from "./motion";
+import {
+  selectionFeedback,
+  slideTiming,
+  Touch,
+  useQuietMotion,
+} from "./motion";
+import { contrast } from "./accent";
+import { motion } from "./design";
 import { useColors } from "./theme";
 
-const trackWidth = 50;
-const trackHeight = 30;
-const inset = 3;
+const trackWidth = 48;
+const trackHeight = 28;
+const inset = 4;
 const thumbSize = trackHeight - 2 * inset;
 const thumbTravel = (I18nManager.isRTL ? -1 : 1) * (trackWidth - trackHeight);
 
@@ -24,20 +36,34 @@ export function ToggleSwitch({
   value: boolean;
   onValueChange: (value: boolean) => void;
 }) {
-  const { accent, border } = useColors();
+  const { accent, border, dark, onPrimary } = useColors();
   const quiet = useQuietMotion();
   const target = value ? 1 : 0;
   const progress = useSharedValue(target);
 
   useEffect(() => {
-    progress.value = quiet ? target : withTiming(target, slideTiming);
+    progress.set(
+      quiet
+        ? target
+        : withTiming(target, { ...slideTiming, duration: motion.fast }),
+    );
   }, [progress, quiet, target]);
 
   const track = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(progress.value, [0, 1], [border, accent]),
+    backgroundColor: interpolateColor(progress.get(), [0, 1], [border, accent]),
   }));
+  const thumbInk = dark
+    ? contrast(onPrimary, accent) >= 3
+      ? onPrimary
+      : "#000000"
+    : "#FFFFFF";
   const thumb = useAnimatedStyle(() => ({
-    transform: [{ translateX: progress.value * thumbTravel }],
+    backgroundColor: interpolateColor(
+      progress.get(),
+      [0, 1],
+      ["#FFFFFF", thumbInk],
+    ),
+    transform: [{ translateX: progress.get() * thumbTravel }],
   }));
   function handleKeyDown(event: KeyDownEvent) {
     if (event.nativeEvent.key !== " ") return;
@@ -59,10 +85,21 @@ export function ToggleSwitch({
     >
       <Animated.View
         pointerEvents="none"
-        style={[styles.track, quiet ? { backgroundColor: value ? accent : border } : track]}
+        style={[
+          styles.track,
+          quiet ? { backgroundColor: value ? accent : border } : track,
+        ]}
       >
         <Animated.View
-          style={[styles.thumb, quiet ? { transform: [{ translateX: target * thumbTravel }] } : thumb]}
+          style={[
+            styles.thumb,
+            quiet
+              ? {
+                  backgroundColor: value ? thumbInk : "#FFFFFF",
+                  transform: [{ translateX: target * thumbTravel }],
+                }
+              : thumb,
+          ]}
         />
       </Animated.View>
     </Touch>

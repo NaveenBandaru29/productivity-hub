@@ -1,5 +1,8 @@
+import { convertLegacy, plainText } from "./document";
+import { loadMedia } from "../hub/database";
+import { withMedia } from "./media";
 import { randomUUID } from "expo-crypto";
-import { mutateRows } from "../hub/storage";
+import { mutateRows, useHub } from "../hub/storage";
 import type { Row } from "../hub/backup";
 import { blankNote, titleOf, type Note, type NoteRow } from "./model";
 import { selectReminders, seriesRow } from "../reminders/records";
@@ -18,10 +21,45 @@ export function persistNote(id: string, original: Note, patch: Partial<Note>) {
     if (old?.deleted || old?.value.state === "trash")
       throw Error("This note is in Trash or has been deleted.");
     const value = { ...(old?.value ?? original), ...patch };
-    if (!old && !value.title.trim() && !value.body.trim()) return [];
+    if (
+      !old &&
+      !value.title.trim() &&
+      !plainText(value.body).trim() &&
+      !value.attachments?.length
+    )
+      return [];
     return [noteRow(id, value)];
   });
 }
+export async function duplicateNote(id: string) {
+  const copyId = newId();
+  const original = existing(useHub.getState().rows, id);
+  if (!original || original.deleted)
+    throw Error("This note is no longer available.");
+  const full = await withMedia(original, loadMedia);
+  if (full.kind !== "notes.note") throw Error("Invalid note.");
+  const copies = full.value.attachments?.map((a) => ({ ...a, id: newId() }));
+  await mutateRows((rows) => {
+    const source = existing(rows, id);
+    if (!source || source.deleted || source.value.state === "trash")
+      throw Error("This note is no longer available.");
+    if (source.updated !== original.updated)
+      throw Error("This note changed. Please copy it again.");
+    return [
+      noteRow(copyId, {
+        ...source.value,
+        ...(copies && { attachments: copies }),
+        title: titleOf(source.value) + " (copy)",
+        labels: [...source.value.labels],
+        state: "active",
+        trashedFrom: "active",
+        created: Date.now(),
+      }),
+    ];
+  });
+  return copyId;
+}
+
 export function moveNote(
   id: string,
   action: "archive" | "trash" | "restore" | "erase",
@@ -92,10 +130,14 @@ export function setNoteReminder(
 }
 export function linkedReminders(rows: Row[]) {
   const { series, events } = selectReminders(rows);
-  return new Map(series.flatMap(s => {
-    const item = itemAt(s, s.details.date, events);
-    return item && !item.event?.completed ? [[s.id, item.details] as const] : [];
-  }));
+  return new Map(
+    series.flatMap((s) => {
+      const item = itemAt(s, s.details.date, events);
+      return item && !item.event?.completed
+        ? [[s.id, item.details] as const]
+        : [];
+    }),
+  );
 }
 export function addSamples() {
   return mutateRows((rows) => {
@@ -105,21 +147,27 @@ export function addSamples() {
     return [
       make({
         title: "Saturday market",
-        body: "- [ ] Pick up sourdough\n- [ ] Look for fresh basil",
+        body: convertLegacy(
+          "- [ ] Pick up sourdough\n- [ ] Look for fresh basil",
+        ),
         labels: ["weekend"],
         color: "Sage",
         pinned: true,
       }),
       make({
         title: "A thought for the walk home",
-        body: "Take the longer route by the lake while the evenings are still bright.",
+        body: convertLegacy(
+          "Take the longer route by the lake while the evenings are still bright.",
+        ),
         labels: ["outside"],
         color: "Sky",
         quick: true,
       }),
       make({
         title: "Reading notebook",
-        body: "# The next chapter\nWhat makes a place feel like home? Keep a line from each book that answers this.",
+        body: convertLegacy(
+          "# The next chapter\nWhat makes a place feel like home? Keep a line from each book that answers this.",
+        ),
         labels: ["reading"],
         color: "Apricot",
       }),

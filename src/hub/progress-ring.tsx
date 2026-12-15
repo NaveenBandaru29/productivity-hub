@@ -2,13 +2,12 @@ import React, { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import Animated, {
-  Easing,
   useAnimatedProps,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { fonts, motion } from "./design";
-import { useQuietMotion } from "./motion";
+import { fonts } from "./design";
+import { slideTiming, useQuietMotion } from "./motion";
 import { useColors } from "./theme";
 
 const Ring = Animated.createAnimatedComponent(Circle);
@@ -35,19 +34,15 @@ export function ProgressRing({
   const c = useColors();
   const quiet = useQuietMotion();
   const clamped = Math.max(0, Math.min(1, value));
-  const radius = (size - stroke) / 2;
+  const compact = size <= 60;
+  const radius = compact ? (size * 22) / 56 : (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
-  const progress = useSharedValue(0);
+  const progress = useSharedValue(clamped);
   useEffect(() => {
-    progress.value = quiet
-      ? clamped
-      : withTiming(clamped, {
-          duration: motion.slow,
-          easing: Easing.out(Easing.cubic),
-        });
+    progress.set(quiet ? clamped : withTiming(clamped, slideTiming));
   }, [clamped, quiet, progress]);
   const animated = useAnimatedProps(() => ({
-    strokeDashoffset: circumference * (1 - progress.value),
+    strokeDashoffset: circumference * (1 - progress.get()),
   }));
   return (
     <View
@@ -76,8 +71,7 @@ export function ProgressRing({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={c.muted}
-          strokeOpacity={0.3}
+          stroke={c.track}
           strokeWidth={stroke}
           fill="none"
         />
@@ -98,9 +92,9 @@ export function ProgressRing({
         <Text
           aria-hidden
           style={{
-            fontFamily: fonts.bold,
-            fontSize: Math.max(15, Math.round(size * 0.16)),
-            letterSpacing: -0.3,
+            fontFamily: compact ? fonts.medium : fonts.bold,
+            fontSize: compact ? 12 : Math.max(15, Math.round(size * 0.16)),
+            letterSpacing: compact ? 0.2 : -0.3,
             color: c.fg,
             fontVariant: ["tabular-nums"],
           }}

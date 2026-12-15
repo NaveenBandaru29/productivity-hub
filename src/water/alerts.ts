@@ -1,12 +1,13 @@
+import { supportsCustomChannels, notificationChannel } from "../hub/notification-channel";
 import { AndroidImportance } from "expo-notifications";
 import * as Notifications from "expo-notifications";
-import { Linking, Platform } from "react-native";
+import { Linking } from "react-native";
 import { useHub } from "../hub/storage";
 import { preferences } from "./hydration";
 
 const channel = "water";
 async function prepareChannel() {
-  if (Platform.OS === "android")
+  if (supportsCustomChannels())
     await Notifications.setNotificationChannelAsync(channel, {
       name: "Hydration reminders",
       importance: AndroidImportance.DEFAULT,
@@ -65,7 +66,7 @@ async function syncWaterAlerts(
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
         hour,
         minute,
-        channelId: channel,
+        ...notificationChannel(channel),
       },
     });
   }

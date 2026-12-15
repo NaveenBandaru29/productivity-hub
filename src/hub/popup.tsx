@@ -1,7 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
+import { TooltipHost } from "./tooltip";
+import React, { useEffect, useRef } from "react";
 import {
-  Animated,
-  Easing,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -17,7 +16,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { layout, shadow, spacing, typography } from "./design";
 import { mixColor } from "./accent";
 import { Icon } from "./icons";
-import { useQuietMotion, Touch } from "./motion";
+import Animated from "react-native-reanimated";
+import { useOverlayMotion } from "./overlay-motion";
+import { Touch } from "./motion";
 import { Btn, useColors } from "./ui";
 import {
   confirmPopup,
@@ -45,7 +46,6 @@ const defaultIcons: Record<PopupTone, IconName> = {
  */
 export function PopupHost({ animate = true }: { animate?: boolean }) {
   const c = useColors();
-  const quiet = useQuietMotion();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const sheet = width < 640;
@@ -57,9 +57,8 @@ export function PopupHost({ animate = true }: { animate?: boolean }) {
   const setError = usePopupStore((state) => state.setError);
   const mountHost = usePopupStore((state) => state.mountHost);
   const unmountHost = usePopupStore((state) => state.unmountHost);
-  const [progress] = useState(() => new Animated.Value(0));
+  const overlay = useOverlayMotion(current, sheet, animate);
   const running = useRef(false);
-  const reduce = quiet || !animate;
 
   useEffect(() => {
     mountHost();
@@ -71,15 +70,7 @@ export function PopupHost({ animate = true }: { animate?: boolean }) {
     // Android keeps the keyboard over the footer, so close it before the sheet
     // paints. The popup itself never needs the keyboard.
     Keyboard.dismiss();
-    progress.setValue(reduce ? 1 : 0);
-    if (!reduce)
-      Animated.timing(progress, {
-        toValue: 1,
-        duration: 220,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: Platform.OS !== "web",
-      }).start();
-  }, [current, progress, reduce]);
+  }, [current]);
 
   if (!current) return null;
 
@@ -99,29 +90,18 @@ export function PopupHost({ animate = true }: { animate?: boolean }) {
   const details = (current.details ?? []).filter((item) => item.value);
 
   function settle(confirmed: boolean) {
-    if (reduce) {
-      complete(confirmed);
-      return;
-    }
-    Animated.timing(progress, {
-      toValue: 0,
-      duration: 150,
-      easing: Easing.in(Easing.quad),
-      useNativeDriver: Platform.OS !== "web",
-    }).start(({ finished }) => {
-      if (finished) complete(confirmed);
-    });
+    overlay.close(() => complete(confirmed));
   }
 
   function cancel() {
-    if (busy) return;
+    if (busy || running.current || overlay.closing.current) return;
     if (!dismissible) return;
     void current?.onCancel?.();
     settle(false);
   }
 
   async function confirm() {
-    if (busy || running.current) return;
+    if (busy || running.current || overlay.closing.current) return;
     setError(null);
     if (current?.onConfirm) {
       running.current = true;
@@ -140,15 +120,6 @@ export function PopupHost({ animate = true }: { animate?: boolean }) {
     settle(true);
   }
 
-  const translateY = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [sheet ? 28 : 10, 0],
-  });
-  const scale = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [sheet ? 1 : 0.98, 1],
-  });
-
   return (
     <Modal
       transparent
@@ -158,205 +129,205 @@ export function PopupHost({ animate = true }: { animate?: boolean }) {
       navigationBarTranslucent
       onRequestClose={cancel}
     >
-      <KeyboardAvoidingView
-        enabled={Platform.OS === "ios"}
-        behavior="padding"
-        style={styles.frame}
-      >
-        <View
-          style={[
-            styles.frame,
-            {
-              justifyContent: sheet ? "flex-end" : "center",
-              paddingTop: insets.top + spacing.md,
-              paddingBottom: sheet ? 0 : insets.bottom + spacing.lg,
-              paddingHorizontal: sheet ? 0 : spacing.lg,
-            },
-          ]}
+      <TooltipHost>
+        <KeyboardAvoidingView
+          enabled={Platform.OS === "ios"}
+          behavior="padding"
+          style={styles.frame}
         >
-          <Animated.View
-            pointerEvents="none"
+          <View
             style={[
-              StyleSheet.absoluteFill,
+              styles.frame,
               {
-                opacity: progress,
-                backgroundColor: c.dark
-                  ? "rgba(3, 6, 4, 0.74)"
-                  : "rgba(14, 20, 16, 0.42)",
-              },
-            ]}
-          />
-          {dismissible && (
-            <Pressable
-              accessible={false}
-              importantForAccessibility="no"
-              style={StyleSheet.absoluteFill}
-              onPress={cancel}
-            />
-          )}
-          <Animated.View
-            accessibilityViewIsModal
-            role="alertdialog"
-            style={[
-              styles.sheet,
-              sheet ? styles.sheetPhone : styles.sheetWide,
-              {
-                backgroundColor: c.elevated,
-                borderColor: c.border,
-                opacity: progress,
-                transform: [{ translateY }, { scale }],
+                justifyContent: sheet ? "flex-end" : "center",
+                paddingTop: insets.top + spacing.md,
+                paddingBottom: sheet ? 0 : insets.bottom + spacing.lg,
+                paddingHorizontal: sheet ? 0 : spacing.lg,
               },
             ]}
           >
-            {sheet && (
-              <View style={styles.grabberWrap}>
-                <View style={[styles.grabber, { backgroundColor: c.border }]} />
-              </View>
-            )}
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                overlay.backdrop,
+                {
+                  backgroundColor: c.dark
+                    ? "rgba(3, 6, 4, 0.74)"
+                    : "rgba(14, 20, 16, 0.42)",
+                },
+              ]}
+            />
             {dismissible && (
-              <Touch
-                accessibilityRole="button"
-                accessibilityLabel="Close dialog"
-                disabled={busy}
+              <Pressable
+                accessible={false}
+                importantForAccessibility="no"
+                style={StyleSheet.absoluteFill}
                 onPress={cancel}
-                style={[
-                  styles.close,
-                  {
-                    top: sheet ? spacing.sm : spacing.sm + 2,
-                    backgroundColor: c.bg,
-                    borderColor: c.border,
-                  },
-                ]}
-              >
-                <Icon name="close" size={17} color={c.muted} />
-              </Touch>
+              />
             )}
-
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={[
-                styles.body,
-                !sheet && { paddingTop: spacing.xxl },
+            <Animated.View
+              accessibilityViewIsModal
+              role="alertdialog"
+              style={[
+                styles.sheet,
+                sheet ? styles.sheetPhone : styles.sheetWide,
+                {
+                  backgroundColor: c.elevated,
+                  borderColor: c.border,
+                },
+                overlay.panel,
               ]}
             >
-              <View style={[styles.badge, { backgroundColor: badge }]}>
-                <Icon name={icon} size={25} color={toneColor} />
-              </View>
-              <Text
-                accessibilityRole="header"
-                style={[styles.title, { color: c.fg }]}
-              >
-                {current.title}
-              </Text>
-              {!!current.description && (
-                <Text style={[typography.body, { color: c.muted }]}>
-                  {current.description}
-                </Text>
-              )}
-              {details.length > 0 && (
-                <View
-                  style={[
-                    styles.details,
-                    { backgroundColor: c.bg, borderColor: c.border },
-                  ]}
-                >
-                  {details.map((item, index) => (
-                    <View
-                      key={item.label + index}
-                      accessible
-                      accessibilityLabel={item.label + ": " + item.value}
-                      style={[
-                        styles.detailRow,
-                        index > 0 && {
-                          borderTopWidth: StyleSheet.hairlineWidth,
-                          borderTopColor: c.border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          typography.caption,
-                          { color: c.muted, flexShrink: 0 },
-                        ]}
-                      >
-                        {item.label}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.detailValue,
-                          { color: c.fg },
-                        ]}
-                      >
-                        {item.value}
-                      </Text>
-                    </View>
-                  ))}
+              {sheet && (
+                <View style={styles.grabberWrap}>
+                  <View style={[styles.grabber, { backgroundColor: c.border }]} />
                 </View>
               )}
-              {!!current.content && (
-                <View style={{ gap: spacing.md }}>{current.content}</View>
-              )}
-              {!!error && (
-                <View
-                  accessibilityRole="alert"
-                  accessibilityLiveRegion="assertive"
+              {dismissible && (
+                <Touch
+                  accessibilityRole="button"
+                  tooltip
+                  accessibilityLabel="Close dialog"
+                  disabled={busy}
+                  onPress={cancel}
                   style={[
-                    styles.error,
+                    styles.close,
                     {
-                      backgroundColor: mixColor(
-                        c.elevated,
-                        c.danger,
-                        c.dark ? 0.22 : 0.1,
-                      ),
-                      borderColor: mixColor(c.elevated, c.danger, 0.4),
+                      top: sheet ? spacing.sm : spacing.sm + 2,
+                      backgroundColor: c.bg,
+                      borderColor: c.border,
                     },
                   ]}
                 >
-                  <Icon name="alert" size={17} color={c.danger} />
-                  <Text style={[typography.caption, { color: c.danger, flex: 1 }]}>
-                    {error}
-                  </Text>
-                </View>
+                  <Icon name="close" size={17} color={c.muted} />
+                </Touch>
               )}
-            </ScrollView>
 
-            <View
-              style={[
-                styles.footer,
-                {
-                  borderTopColor: c.border,
-                  backgroundColor: c.elevated,
-                  paddingBottom:
-                    spacing.lg + (sheet ? Math.max(insets.bottom, spacing.sm) : 0),
-                  flexDirection: sheet ? "column" : "row",
-                },
-              ]}
-            >
-              {!current.hideCancel && (
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={[
+                  styles.body,
+                  !sheet && { paddingTop: spacing.xxl },
+                ]}
+              >
+                <View style={[styles.badge, { backgroundColor: badge }]}>
+                  <Icon name={icon} size={25} color={toneColor} />
+                </View>
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.title, { color: c.fg }]}
+                >
+                  {current.title}
+                </Text>
+                {!!current.description && (
+                  <Text style={[typography.body, { color: c.muted }]}>
+                    {current.description}
+                  </Text>
+                )}
+                {details.length > 0 && (
+                  <View
+                    style={[
+                      styles.details,
+                      { backgroundColor: c.bg, borderColor: c.border },
+                    ]}
+                  >
+                    {details.map((item, index) => (
+                      <View
+                        key={item.label + index}
+                        accessible
+                        accessibilityLabel={item.label + ": " + item.value}
+                        style={[
+                          styles.detailRow,
+                          index > 0 && {
+                            borderTopWidth: StyleSheet.hairlineWidth,
+                            borderTopColor: c.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            typography.caption,
+                            { color: c.muted, flexShrink: 0 },
+                          ]}
+                        >
+                          {item.label}
+                        </Text>
+                        <Text style={[styles.detailValue, { color: c.fg }]}>
+                          {item.value}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+                {!!current.content && (
+                  <View style={{ gap: spacing.md }}>{current.content}</View>
+                )}
+                {!!error && (
+                  <View
+                    accessibilityRole="alert"
+                    accessibilityLiveRegion="assertive"
+                    style={[
+                      styles.error,
+                      {
+                        backgroundColor: mixColor(
+                          c.elevated,
+                          c.danger,
+                          c.dark ? 0.22 : 0.1,
+                        ),
+                        borderColor: mixColor(c.elevated, c.danger, 0.4),
+                      },
+                    ]}
+                  >
+                    <Icon name="alert" size={17} color={c.danger} />
+                    <Text
+                      style={[typography.caption, { color: c.danger, flex: 1 }]}
+                    >
+                      {error}
+                    </Text>
+                  </View>
+                )}
+              </ScrollView>
+
+              <View
+                style={[
+                  styles.footer,
+                  {
+                    borderTopColor: c.border,
+                    backgroundColor: c.elevated,
+                    paddingBottom:
+                      spacing.lg +
+                      (sheet ? Math.max(insets.bottom, spacing.sm) : 0),
+                    flexDirection: sheet ? "column" : "row",
+                  },
+                ]}
+              >
+                {!current.hideCancel && (
+                  <View style={sheet ? styles.grow : undefined}>
+                    <Btn
+                      title={current.cancelLabel ?? "Cancel"}
+                      quiet
+                      disabled={busy}
+                      onPress={cancel}
+                    />
+                  </View>
+                )}
                 <View style={sheet ? styles.grow : undefined}>
                   <Btn
-                    title={current.cancelLabel ?? "Cancel"}
-                    quiet
+                    title={current.confirmLabel ?? "Confirm"}
+                    primary={!current.destructive}
+                    danger={current.destructive}
+                    loading={busy}
                     disabled={busy}
-                    onPress={cancel}
+                    onPress={confirm}
                   />
                 </View>
-              )}
-              <View style={sheet ? styles.grow : undefined}>
-                <Btn
-                  title={current.confirmLabel ?? "Confirm"}
-                  primary={!current.destructive}
-                  danger={current.destructive}
-                  loading={busy}
-                  disabled={busy}
-                  onPress={confirm}
-                />
               </View>
-            </View>
-          </Animated.View>
-        </View>
-      </KeyboardAvoidingView>
+            </Animated.View>
+          </View>
+        </KeyboardAvoidingView>
+      </TooltipHost>
     </Modal>
   );
 }

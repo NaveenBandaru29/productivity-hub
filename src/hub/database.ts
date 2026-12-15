@@ -1,3 +1,4 @@
+import { separateMedia } from "../notes/media";
 import { noteMigration, noteTables } from "../notes/model";
 import * as SQLite from "expo-sqlite";
 import { type Row, recordSchema } from "./backup";
@@ -11,7 +12,11 @@ async function openDatabase() {
   try {
     await db.execAsync(
       "PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS hub_settings (id TEXT PRIMARY KEY, updated INTEGER NOT NULL, body TEXT NOT NULL);" +
-        reminderMigration + wellbeingMigration + waterMigration + noteMigration,
+        reminderMigration +
+        wellbeingMigration +
+        waterMigration +
+        noteMigration +
+        "CREATE TABLE IF NOT EXISTS notes_media (note TEXT, asset TEXT, part INTEGER, data TEXT NOT NULL, PRIMARY KEY(note,asset,part));",
     );
     return db;
   } catch (error) {
@@ -21,10 +26,10 @@ async function openDatabase() {
 }
 
 function database() {
-  return ready ??= openDatabase().catch(error => {
+  return (ready ??= openDatabase().catch((error) => {
     ready = undefined;
     throw error;
-  });
+  }));
 }
 
 const tables = {
@@ -42,7 +47,35 @@ export async function loadRecords() {
       .map((t) => "SELECT body FROM " + t)
       .join(" UNION ALL "),
   );
-  return rows.map((r) => recordSchema.parse(JSON.parse(r.body)));
+  const migrated: Row[] = [];
+  const records = rows.map(({ body }) => {
+    const raw = JSON.parse(body);
+    const row = recordSchema.parse(raw);
+    if (row.kind === "notes.note" && typeof raw.value.body === "string")
+      migrated.push(row);
+    return row;
+  });
+  if (migrated.length)
+    await db.withExclusiveTransactionAsync(async (tx) => {
+      for (const row of migrated)
+        await tx.runAsync(
+          "UPDATE notes_entries SET body=? WHERE id=? AND updated=?",
+          JSON.stringify(row),
+          row.id,
+          row.updated,
+        );
+    });
+  return records;
+}
+export async function loadMedia(note: string, id: string) {
+  const db = await database();
+  const chunks = await db.getAllAsync<{ data: string }>(
+    "SELECT data FROM notes_media WHERE note=? AND asset=? ORDER BY part",
+    note,
+    id,
+  );
+  if (!chunks.length) throw Error("Attachment unavailable on this device.");
+  return chunks.map((c) => c.data).join("");
 }
 export async function saveRecords(valid: Row[], importing: boolean) {
   const db = await database();
@@ -50,14 +83,45 @@ export async function saveRecords(valid: Row[], importing: boolean) {
     for (const row of valid) {
       const table = tables[row.kind];
       if (row.kind === "wellbeing.focusSession" && row.deleted) {
-        await tx.runAsync("DELETE FROM wellbeing_focus_sessions WHERE id=?", row.id);
+        await tx.runAsync(
+          "DELETE FROM wellbeing_focus_sessions WHERE id=?",
+          row.id,
+        );
         continue;
       }
-      const previous = await tx.getFirstAsync<{ updated: number }>(
-        "SELECT updated FROM " + table + " WHERE id=?",
+      const previous = await tx.getFirstAsync<{
+        updated: number;
+        body?: string;
+      }>(
+        "SELECT updated" +
+          (row.kind === "notes.note" ? ",body" : "") +
+          " FROM " +
+          table +
+          " WHERE id=?",
         row.id,
       );
       if (importing && previous && previous.updated >= row.updated) continue;
+      const media = separateMedia(
+        row,
+        previous?.body ? JSON.parse(previous.body) : undefined,
+      );
+      for (const id of [...media.remove, ...media.writes.keys()])
+        await tx.runAsync(
+          "DELETE FROM notes_media WHERE note=? AND asset=?",
+          row.id,
+          id,
+        );
+      // Keep individual rows below Android cursor window limits.
+      const chunk = 512 * 1024;
+      for (const [id, data] of media.writes)
+        for (let i = 0; i < data.length; i += chunk)
+          await tx.runAsync(
+            "INSERT INTO notes_media VALUES(?,?,?,?)",
+            row.id,
+            id,
+            i,
+            data.slice(i, i + chunk),
+          );
       const updated = importing
         ? row.updated
         : Math.max(Date.now(), (previous?.updated ?? 0) + 1);
@@ -65,7 +129,7 @@ export async function saveRecords(valid: Row[], importing: boolean) {
         "INSERT OR REPLACE INTO " + table + " (id,updated,body) VALUES (?,?,?)",
         row.id,
         updated,
-        JSON.stringify({ ...row, updated }),
+        JSON.stringify({ ...media.row, updated }),
       );
     }
   });

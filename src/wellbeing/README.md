@@ -5,15 +5,15 @@ Digital Wellbeing is a mini-app in Minimal Productivity Hub. It helps people rev
 ## Using the mini-app
 
 - **Overview** shows today’s observed foreground time in the center of a donut chart. The legend shows the top three apps and an expandable group for the rest. Select the chart for the report, or an app for its detail.
-- **Usage** offers horizontally scrollable period and ranking filters. Selecting a date in a week or month shows its own device total, app durations, and share of observed app time. The period’s app and category rankings stay available below. Coverage labels distinguish zero activity, missing observations, partial periods, and unavailable access.
+- **Usage** offers six period filters for today, yesterday, this week, last week, this month and last month. The period and ranking controls wrap on narrow screens. Selecting a date in a week or month shows its own device total, app durations, and share of observed app time. The period’s app and category rankings stay available below. Coverage labels distinguish zero activity, missing observations, partial periods, and unavailable access.
 - **App Limits** manages time allowances and advisory warnings. On Android builds that include the blocking service, enable blocking individually for a daily app or category after granting Usage Access and Accessibility access. Each bound, active limit can receive one confirmed ten-minute extension per local day. Pausing a group suspends its members’ warnings, extensions, and blocking while usage continues to be measured. Resuming a group preserves each member’s own enabled setting.
-- **Focus** starts a voluntary countdown and supports recurring sessions, optional alerts, and session history. End early requires confirmation.
-- **Goals & progress** sets daily and weekly budgets. A goal streak uses complete measured days. Focus achievements use the saved session outcomes.
+- **Focus** starts a voluntary countdown and supports recurring sessions, optional alerts, and session history. Choose Start now or Schedule, then use a duration preset or enter minutes. A schedule needs at least one weekday and uses local time. Expand Schedules to edit or remove a recurrence. End early requires confirmation.
+- **Goals & progress** sets daily and weekly budgets. A goal streak uses complete measured days. Expand Milestones to see progress toward seven qualifying days and the first completed focus session.
 - **Settings & privacy** shows access, notification, and refresh status and offers a way to clear local wellbeing history.
 
 ## Design and accessibility
 
-The module shares the hub’s themed surfaces, spacing, typography, Lucide icons, accent colors, and date and time formats. The Overview and Focus screens use wider layouts where space permits. Section content and expanded details have subtle entrance animations, and usage and focus meters animate when their values change. The hub’s reduced-motion setting suppresses those effects. Report controls expose accessible labels and the reports include readable values alongside charts.
+The module shares the hub’s themed surfaces, spacing, typography, Lucide icons, accent colors, and date and time formats. Overview, Usage and Focus switch in place. The layout uses two columns where space permits and scales back to one for larger text. The shared controls in ui.tsx use sliding tabs, wrapping filters and expandable sections. Section content and expanded details have subtle entrance animations, and usage and focus meters animate when their values change. The hub’s reduced-motion setting suppresses those effects. Report controls expose accessible labels and the reports include readable values alongside charts.
 
 ## Architecture
 

@@ -1,11 +1,11 @@
-import { Icon } from "./icons";
+import { SymbolIcon } from "./symbols";
 import React from "react";
 import { Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useQuietMotion, selectionFeedback, rearrange } from "./motion";
@@ -26,22 +26,31 @@ export function CalendarSwipe({
     failOffsetY: [-12, 12],
     onUpdate: (e) => {
       "worklet";
-      offset.value = quiet
-        ? 0
-        : Math.max(-26, Math.min(26, e.translationX * 0.22));
+      const delta = e.translationX * 0.22;
+      offset.set(quiet ? 0 : delta / (1 + Math.abs(delta) / 32));
     },
     onDeactivate: (e) => {
       "worklet";
       const page = calendarPageOffset(e.translationX, e.velocityX, e.canceled);
       if (page) scheduleOnRN(onPage, page);
-    },
-    onFinalize: () => {
-      "worklet";
-      offset.value = withTiming(0, { duration: 140 });
+      // Release with the derivative of the same resistance used during drag.
+      offset.set(
+        quiet
+          ? 0
+          : withSpring(0, {
+              duration: 400,
+              dampingRatio: 0.8,
+              velocity: e.canceled
+                ? 0
+                : (e.velocityX * 0.22) /
+                  (1 + Math.abs(e.translationX * 0.22) / 32) ** 2,
+              overshootClamping: true,
+            }),
+      );
     },
   });
   const style = useAnimatedStyle(() => ({
-    transform: [{ translateX: offset.value }],
+    transform: [{ translateX: offset.get() }],
   }));
   return (
     <GestureDetector gesture={pan}>
@@ -55,6 +64,7 @@ export function DraggableWidget({
   label,
   color,
   background,
+  gripColor,
   onDrop,
   onMeasure,
 }: {
@@ -62,6 +72,7 @@ export function DraggableWidget({
   label: string;
   color: string;
   background: string;
+  gripColor: string;
   onDrop: (distance: number) => void;
   onMeasure: (y: number, height: number) => void;
 }) {
@@ -72,12 +83,12 @@ export function DraggableWidget({
     activeOffsetY: [-5, 5],
     onActivate: () => {
       "worklet";
-      held.value = true;
+      held.set(true);
       if (!quiet) scheduleOnRN(selectionFeedback);
     },
     onUpdate: (e) => {
       "worklet";
-      offset.value = e.translationY;
+      offset.set(e.translationY);
     },
     onDeactivate: (e) => {
       "worklet";
@@ -85,13 +96,14 @@ export function DraggableWidget({
     },
     onFinalize: () => {
       "worklet";
-      offset.value = 0;
-      held.value = false;
+      offset.set(0);
+      held.set(false);
     },
   });
   const animated = useAnimatedStyle(() => ({
-    zIndex: held.value ? 1 : 0,
-    transform: [{ translateY: offset.value }],
+    zIndex: held.get() ? 1 : 0,
+    opacity: held.get() ? 0.84 : 1,
+    transform: [{ translateY: offset.get() }],
   }));
   return (
     <Animated.View
@@ -100,7 +112,7 @@ export function DraggableWidget({
         onMeasure(e.nativeEvent.layout.y, e.nativeEvent.layout.height)
       }
       style={[
-        { backgroundColor: background, borderRadius: 10, paddingHorizontal: 10 },
+        { backgroundColor: background, paddingStart: 16, paddingEnd: 4 },
         animated,
       ]}
     >
@@ -111,23 +123,35 @@ export function DraggableWidget({
           justifyContent: "space-between",
         }}
       >
-        <Text style={{ flex: 1, color, fontSize: 16, fontFamily: fonts.medium }}>{label}</Text>
+        <Text
+          style={{
+            flex: 1,
+            color,
+            fontSize: 14,
+            lineHeight: 20,
+            paddingVertical: 8,
+            fontFamily: fonts.regular,
+          }}
+        >
+          {label}
+        </Text>
         <GestureDetector gesture={pan}>
           <Animated.View
             accessible={false}
             importantForAccessibility="no-hide-descendants"
             style={{
-              width: 48,
+              width: 44,
+              paddingStart: 12,
               height: 44,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <Icon name="grip" color={color} />
+            <SymbolIcon name="grip" color={gripColor} size={18} />
           </Animated.View>
         </GestureDetector>
+        {children}
       </View>
-      {children}
     </Animated.View>
   );
 }

@@ -12,3 +12,18 @@ export function fieldScrollDelta(area: VisibleArea, top: number, height: number,
   }
   return Math.min(0, top - area.top - gap);
 }
+
+// An editor toolbar sits outside the scroller. Only cover the remaining
+// overlap after Android/browser resizing or the iOS KeyboardAvoidingView.
+export function editorViewport(y: number, height: number, area: VisibleArea | null, keyboardAvoiding: boolean, safeTop = 0) {
+  // Android reports the keyboard in screen coordinates. Depending on the
+  // host, measureInWindow may start below the status bar or include it.
+  const screenTop = Math.max(y, safeTop);
+  const overlap = area ? Math.max(0, screenTop + height - area.bottom) : 0;
+  const visible = height - overlap;
+  return {
+    bottom: keyboardAvoiding ? 0 : overlap,
+    compact: !!area || visible < 540,
+    short: visible < 340,
+  };
+}

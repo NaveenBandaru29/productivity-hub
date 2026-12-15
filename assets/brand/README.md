@@ -17,6 +17,7 @@ The audience is someone opening their phone to organize an ordinary day. Reminde
 | Compact space | [Light mark](logos/mark-light.svg) · [Dark mark](logos/mark-dark.svg) | Use the mark alone from 24 px. Provide the accessible name in the surrounding interface when it identifies the app. |
 | Single ink | [Full signature](logos/primary-mono.svg) · [Compact mark](logos/mark-mono.svg) | Use one solid foreground with a contrasting ground. Keep all three shapes and the open fold. |
 | Store and launcher | [Square vector](icons/app.svg) · [Opaque 1024 px PNG](icons/app.png) | Shared iOS and legacy Android master. Let the platform apply the outer mask. |
+| Android notifications | [Small icon](icons/notification.png) · [Large icon](icons/app.png) | Export the three paths from the [monochrome mark](logos/mark-mono.svg) in white on a transparent 96 × 96 canvas. Keep the full-color launcher artwork for the large icon. |
 | Adaptive Android launcher | [Color foreground](icons/android-foreground.png) · [Monochrome mask](icons/android-monochrome.png) | 1080 px transparent layers on a Pine ground. Android can tint the monochrome layer for themed icons. |
 | Browser tab | [64 px favicon](icons/favicon.png) | The square icon with the symbol only. |
 | Native and in-app launch | [Light source](launch/light.svg) · [Dark source](launch/dark.svg) · [Light PNG](launch/light.png) · [Dark PNG](launch/dark.png) | Center the stacked signature in the viewport. PNGs have transparent 800 × 800 canvases. |

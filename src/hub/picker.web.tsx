@@ -1,5 +1,7 @@
 import React, { useRef, useState } from "react";
-import { Btn, useColors } from "./ui";
+import { PickerButton } from "./picker-button";
+import { useColors } from "./ui";
+import { fonts } from "./design";
 import { formatDate } from "./format-date";
 import { clockTime } from "./format-time";
 import { useTimeFormat } from "./storage";
@@ -24,7 +26,9 @@ function TimePicker({
     borderRadius: 12,
     minHeight: 44,
     padding: "0 8px",
-    font: "inherit",
+    fontFamily: fonts.mono,
+    fontSize: 15,
+    flex: 1,
   };
   return (
     <div
@@ -33,7 +37,10 @@ function TimePicker({
       style={{
         display: "flex",
         alignItems: "center",
-        gap: 4,
+        gap: 8,
+        fontFamily: fonts.mono,
+        color: c.fg,
+        maxWidth: 320,
         flexWrap: "wrap",
       }}
     >
@@ -87,10 +94,12 @@ function TimePicker({
   );
 }
 export function Picker({
+  compact,
   mode,
   value,
   onChange,
 }: {
+  compact?: boolean;
   mode: "date" | "time";
   value: string;
   onChange: (v: string) => void;
@@ -98,7 +107,14 @@ export function Picker({
   const c = useColors();
   const input = useRef<HTMLInputElement>(null);
   const [inline, setInline] = useState(false);
-  if (mode === "time") return <TimePicker value={value} onChange={onChange} />;
+  if (mode === "time" && !compact)
+    return <TimePicker value={value} onChange={onChange} />;
+  if (mode === "time")
+    return (
+      <div style={{ maxWidth: "100%", width: 210 }}>
+        <TimePicker value={value} onChange={onChange} />
+      </div>
+    );
   const useButton = !inline;
   const control = (
     <input
@@ -136,8 +152,9 @@ export function Picker({
     />
   );
   return (
-    <div style={{ position: "relative" }}>
-      <Btn
+    <div style={{ position: "relative", maxWidth: "100%" }}>
+      <PickerButton
+        compact={compact}
         title={formatDate(value)}
         hint={"Reminder date, " + formatDate(value)}
         onPress={() => {

@@ -13,7 +13,9 @@ export function useKeyboardField<T extends Measurable>(actionSpace = 0) {
   return { ref, reveal: () => focus(ref, actionSpace), blur: () => focus(ref, null) };
 }
 
-export function KeyboardScroll({ ref, children, ...props }: ScrollViewProps & { ref?: React.Ref<React.ComponentRef<typeof ScrollView>> }) {
+// A writing surface owns its keyboard inset and should keep the last
+// edited line in view on dismissal, including with a hardware keyboard.
+export function KeyboardScroll({ ref, children, writing = false, ...props }: ScrollViewProps & { writing?: boolean; ref?: React.Ref<React.ComponentRef<typeof ScrollView>> }) {
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const frame = useRef<React.ComponentRef<typeof View>>(null);
   const field = useRef<{ anchor: Anchor; actionSpace: number } | null>(null);
@@ -28,7 +30,7 @@ export function KeyboardScroll({ ref, children, ...props }: ScrollViewProps & { 
 
   const reveal = useCallback(() => {
     const request = ++revision.current;
-    const area = viewport.current;
+    const area = viewport.current ?? (writing ? {top: 0, bottom: Infinity} : null);
     const target = field.current;
     if (!area || (!target && origin.current === null) || !frame.current) return;
     frame.current?.measureInWindow((_x, y, _w, height) => {
@@ -36,7 +38,7 @@ export function KeyboardScroll({ ref, children, ...props }: ScrollViewProps & { 
       const visible = { top: Math.max(y, area.top), bottom: Math.min(y + height, area.bottom) };
       // iOS animates its native scroll insets. Android resize and web browsers
       // may already have shortened the page, so add only the remaining overlap.
-      if (Platform.OS !== "ios") setOverlap(Math.max(0, y + height - visible.bottom));
+      if (!writing && Platform.OS !== "ios") setOverlap(Math.max(0, y + height - visible.bottom));
       if (!target || manual.current) return;
       target.anchor.current?.measureInWindow((_fx, top, _fw, h) => {
         if (request !== revision.current || !h || visible.bottom <= visible.top) return;
@@ -46,7 +48,7 @@ export function KeyboardScroll({ ref, children, ...props }: ScrollViewProps & { 
         }
       });
     });
-  }, [quiet]);
+  }, [quiet, writing]);
 
   useEffect(() => {
     const invalidate = () => { ++revision.current; };
@@ -60,7 +62,7 @@ export function KeyboardScroll({ ref, children, ...props }: ScrollViewProps & { 
         ++revision.current;
         setOverlap(0);
         const y = origin.current;
-        if (!manual.current && y !== null && Math.abs(offset.current - y) >= 1) {
+        if (!writing && !manual.current && y !== null && Math.abs(offset.current - y) >= 1) {
           scroll.current?.scrollTo({ y, animated: !quiet });
         }
         origin.current = null;
@@ -68,7 +70,7 @@ export function KeyboardScroll({ ref, children, ...props }: ScrollViewProps & { 
       }
     });
     return () => { invalidate(); stop(); };
-  }, [quiet, reveal]);
+  }, [quiet, reveal, writing]);
 
   const focus = useCallback((anchor: Anchor, actionSpace: number | null) => {
     if (actionSpace === null) {
@@ -86,12 +88,12 @@ export function KeyboardScroll({ ref, children, ...props }: ScrollViewProps & { 
   }, [reveal]);
 
   const userScrolled = useCallback(() => {
-    if (viewport.current) {
+    if (viewport.current || writing) {
       manual.current = true;
       origin.current = null;
       ++revision.current;
     }
-  }, []);
+  }, [writing]);
 
   useEffect(() => {
     if (Platform.OS !== "web") return;
@@ -106,12 +108,13 @@ export function KeyboardScroll({ ref, children, ...props }: ScrollViewProps & { 
       <View ref={frame} collapsable={false} style={{ flex: 1 }} onLayout={reveal} onTouchMove={userScrolled}>
         <ScrollView {...props} ref={scroll}
           style={[props.style, overlap > 0 && { marginBottom: overlap }]}
-          automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+          automaticallyAdjustKeyboardInsets={!writing && Platform.OS === "ios"}
           keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
           onScroll={e => { offset.current = e.nativeEvent.contentOffset.y; }}
           onScrollBeginDrag={userScrolled}
+          onContentSizeChange={writing ? reveal : props.onContentSizeChange}
           onLayout={reveal}>
           {children}
         </ScrollView>

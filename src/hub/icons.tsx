@@ -50,7 +50,34 @@ import Info from "lucide-react-native/icons/info";
 import History from "lucide-react-native/icons/history";
 import LogOut from "lucide-react-native/icons/log-out";
 
+import Copy from "lucide-react-native/icons/copy";
+import Undo from "lucide-react-native/icons/undo-2";
+import Redo from "lucide-react-native/icons/redo-2";
+import Code from "lucide-react-native/icons/code";
+import Type from "lucide-react-native/icons/type";
+
+import Mic from "lucide-react-native/icons/mic";
+import Picture from "lucide-react-native/icons/image";
+import Pencil from "lucide-react-native/icons/pencil";
+import Paperclip from "lucide-react-native/icons/paperclip";
+import Eraser from "lucide-react-native/icons/eraser";
+import Play from "lucide-react-native/icons/play";
+import Pause from "lucide-react-native/icons/pause";
+import Square from "lucide-react-native/icons/square";
+
+import Underline from "lucide-react-native/icons/underline";
+import Strikethrough from "lucide-react-native/icons/strikethrough";
+import Heading1 from "lucide-react-native/icons/heading-1";
+import Heading2 from "lucide-react-native/icons/heading-2";
+import ListOrdered from "lucide-react-native/icons/list-ordered";
+import RemoveFormatting from "lucide-react-native/icons/remove-formatting";
+
 const icons = {
+  underline: Underline, strike: Strikethrough, h1: Heading1, h2: Heading2,
+  numbered: ListOrdered, clear: RemoveFormatting,
+  voice: Mic, image: Picture, drawing: Pencil, attach: Paperclip,
+  eraser: Eraser, play: Play, pause: Pause, stop: Square,
+  copy: Copy, undo: Undo, redo: Redo, source: Code, type: Type,
   warning: TriangleAlert,
   alert: CircleAlert,
   info: Info,

@@ -1,5 +1,6 @@
+import { colors, noteTint, type Note } from "./model";
 import { StyleSheet, Text, View } from "react-native";
-import { Touch } from "../hub/motion";
+import { StateIcon, Touch } from "../hub/motion";
 import { Icon, type IconName } from "../hub/icons";
 import { run, useColors } from "../hub/ui";
 import { layout, typography } from "../hub/design";
@@ -35,6 +36,7 @@ export function PaperAction({
   icon,
   onPress,
   selected,
+  tool = false,
   showLabel = false,
   expanded,
 }: {
@@ -42,14 +44,16 @@ export function PaperAction({
   icon: IconName;
   onPress: () => unknown;
   selected?: boolean;
+  tool?: boolean;
   showLabel?: boolean;
   expanded?: boolean;
 }) {
   const c = useColors();
-  const ink = selected ? c.accent : c.fg;
+  const ink = selected ? (tool ? c.onAccent : c.accent) : c.fg;
   return (
     <Touch
       accessibilityRole="button"
+      tooltip={!showLabel}
       accessibilityLabel={label}
       accessibilityState={{ selected, expanded }}
       onPress={() => run(onPress)}
@@ -59,13 +63,33 @@ export function PaperAction({
         paddingHorizontal: showLabel ? 12 : 4,
         gap: 6,
         borderRadius: 12,
-        backgroundColor: selected ? c.wash : "transparent",
+        backgroundColor: selected && !tool ? c.wash : "transparent",
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
       }}
     >
-      <Icon name={icon} size={17} color={ink} filled={icon === "star" && selected} />
+      <View
+        style={
+          tool
+            ? {
+                width: 36,
+                height: 36,
+                borderRadius: 12,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: selected ? c.accentFill : "transparent",
+              }
+            : undefined
+        }
+      >
+        <Icon
+          name={icon}
+          size={tool ? 19 : 17}
+          color={ink}
+          filled={icon === "star" && selected}
+        />
+      </View>
       {showLabel && (
         <Text style={[typography.bodyStrong, { color: ink, flexShrink: 1 }]}>
           {label}
@@ -88,3 +112,58 @@ export function Rule() {
 }
 
 export const paperRadius = layout.radius;
+
+export function PaperColors({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: Note["color"];
+  onChange: (color: Note["color"]) => void;
+  disabled?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <View style={[paper.toolbar, { justifyContent: "space-between" }]}>
+      {colors.map((color) => (
+        <Touch
+          key={color}
+          feedback
+          accessibilityRole="button"
+          tooltip
+          accessibilityLabel={color}
+          disabled={disabled}
+          accessibilityState={{ selected: value === color }}
+          onPress={() => onChange(color)}
+          style={{
+            width: 44,
+            height: 44,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <View
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: noteTint(color, c.dark, c.surface),
+              borderColor: value === color ? c.accent : c.border,
+              borderWidth: value === color ? 2 : 1,
+            }}
+          >
+            {color !== "Paper" || value === color ? (
+              <StateIcon active={value === color}>
+                <Icon name="check" size={16} color={c.fg} />
+              </StateIcon>
+            ) : (
+              <Icon name="close" size={14} color={c.muted} />
+            )}
+          </View>
+        </Touch>
+      ))}
+    </View>
+  );
+}

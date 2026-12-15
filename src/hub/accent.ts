@@ -1,4 +1,4 @@
-import { palette } from "./design";
+import { defaultAccent, palette } from "./design";
 
 function channels(hex: string) {
   return [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16));
@@ -34,6 +34,7 @@ export function contrast(first: string, second: string) {
 }
 
 export function surfaceColors(accent: string, dark: boolean) {
+  if (accent === defaultAccent) return dark ? palette.dark : palette.light;
   if (!dark)
     return {
       ...palette.light,
@@ -49,14 +50,31 @@ export function surfaceColors(accent: string, dark: boolean) {
   };
 }
 
+// Keep one portable hex value per preset. Only its display tone changes with the surface.
+const darkTones: Record<string, string> = {
+  [palette.light.success]: palette.dark.success,
+  [palette.light.tertiary]: palette.dark.tertiary,
+  [palette.light.danger]: palette.dark.danger,
+  "#2B313A": palette.dark.fg,
+};
+
+export function accentTone(hex: string, dark: boolean) {
+  if (hex === defaultAccent)
+    return dark ? palette.dark.primary : palette.light.primary;
+  return dark ? (darkTones[hex] ?? hex) : hex;
+}
+
 export function accentColors(accentFill: string, dark: boolean) {
   const surfaces = surfaceColors(accentFill, dark);
   const { bg, surface } = surfaces;
-  const wash = mixColor(surface, accentFill, dark ? 0.14 : 0.075);
+  const wash =
+    accentFill === defaultAccent
+      ? surfaces.elevated
+      : mixColor(surface, accentFill, dark ? 0.14 : 0.075);
   const onAccent =
     contrast(accentFill, "#FFFFFF") >= 4.5 ? "#FFFFFF" : "#000000";
   const ink = dark ? "#FFFFFF" : "#000000";
-  let accent = accentFill;
+  let accent = accentTone(accentFill, dark);
   for (
     let step = 1;
     step <= 20 &&
@@ -69,25 +87,14 @@ export function accentColors(accentFill: string, dark: boolean) {
   }
   return {
     ...surfaces,
+    divider: mixColor(surface, surfaces.border, 0.6),
+    selected: accentFill === defaultAccent ? surfaces.primary : accentFill,
+    onSelected: accentFill === defaultAccent ? surfaces.onPrimary : onAccent,
     accentFill,
     onAccent,
     accent,
     wash,
     // A second, stronger paper tint for selected rows and feature chrome.
     tint: mixColor(surface, accentFill, dark ? 0.22 : 0.13),
-  };
-}
-
-/**
- * Three soft stops for the signature gradient behind the day card. They stay
- * close to the surface so text keeps its contrast and the colour reads as
- * light, not as decoration.
- */
-export function veil(accent: string, dark: boolean) {
-  const { surface } = surfaceColors(accent, dark);
-  return {
-    near: mixColor(surface, accent, dark ? 0.2 : 0.12),
-    far: mixColor(surface, accent, dark ? 0.06 : 0.035),
-    edge: mixColor(surface, accent, dark ? 0.02 : 0.01),
   };
 }

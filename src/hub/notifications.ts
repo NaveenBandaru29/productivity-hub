@@ -1,7 +1,8 @@
+import { supportsCustomChannels, notificationChannel } from "./notification-channel";
 import { AndroidImportance } from "expo-notifications";
 import * as N from "expo-notifications";
 import deviceStorage from "expo-sqlite/kv-store";
-import { Linking, Platform } from "react-native";
+import { Linking } from "react-native";
 import { router } from "expo-router";
 import { settings, useHub, write } from "./storage";
 import { openPopup } from "./popup-store";
@@ -19,7 +20,7 @@ N.setNotificationHandler({
   }),
 });
 export async function configureAlerts() {
-  if (Platform.OS === "android")
+  if (supportsCustomChannels())
     await N.setNotificationChannelAsync(channel, {
       name: "Reminders",
       importance: AndroidImportance.HIGH,
@@ -116,7 +117,7 @@ export function reconcile() {
           trigger: {
             type: N.SchedulableTriggerInputTypes.DATE,
             date: new Date(p.date),
-            channelId: channel,
+            ...notificationChannel(channel),
           },
         });
   });

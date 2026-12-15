@@ -18,6 +18,7 @@ import {
 import { KeyboardScroll, useKeyboardField } from "./keyboard-scroll";
 import { fonts, layout, shadow, spacing, typography } from "./design";
 import { contrast } from "./accent";
+import { SymbolIcon } from "./symbols";
 import { Icon, type IconName } from "./icons";
 import { Touch } from "./motion";
 import {
@@ -157,24 +158,30 @@ export function Page({
   title,
   eyebrow,
   headerAction,
+  titleAction,
   description,
   onBack,
   backLabel = "Back",
   children,
   footer,
   narrow = false,
+  compact = false,
+  fillScroll = false,
   onRefresh,
   scrollRef,
 }: {
   title: string;
   eyebrow?: string;
   headerAction?: React.ReactNode;
+  titleAction?: React.ReactNode;
   description?: string;
   onBack?: () => void;
   backLabel?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
   narrow?: boolean;
+  compact?: boolean;
+  fillScroll?: boolean;
   onRefresh?: () => Promise<void>;
   scrollRef?: React.Ref<React.ComponentRef<typeof ScrollView>>;
 }) {
@@ -182,6 +189,7 @@ export function Page({
   const { width } = useWindowDimensions();
   const safeBottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   const wide = width >= layout.tablet;
+  const compactHeader = !!titleAction || (!!description && !onBack && !headerAction);
   const [refreshing, setRefreshing] = useState(false);
   async function refresh() {
     if (refreshing || !onRefresh) return;
@@ -214,41 +222,44 @@ export function Page({
         contentContainerStyle={{
           alignSelf: "center",
           width: "100%",
+          flexGrow: fillScroll ? 1 : undefined,
           maxWidth: narrow ? layout.formWidth : layout.maxWidth,
           paddingHorizontal: wide ? layout.wideGutter : layout.gutter,
           paddingTop: wide ? spacing.xxl : spacing.lg,
-          gap: spacing.xl + 4,
-          paddingBottom: (footer ? 104 : spacing.xxl) + safeBottom,
+          gap: compact || compactHeader ? spacing.lg : spacing.xl + 4,
+          paddingBottom: (footer ? 104 : fillScroll ? spacing.xxxl : spacing.xxl) + safeBottom,
         }}
       >
-        <View style={{ gap: spacing.md }}>
+        <View style={{ gap: compactHeader ? spacing.xs : spacing.md }}>
           {(onBack || eyebrow || headerAction) && (
             <View
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                gap: spacing.sm,
-                minHeight: 44,
+                gap: compact ? spacing.md : spacing.sm,
+                minHeight: compact ? 36 : onBack || headerAction ? 44 : undefined,
               }}
             >
               {onBack && (
                 <Touch
                   accessibilityRole="button"
+                  tooltip
                   accessibilityLabel={backLabel}
                   onPress={onBack}
+                  hitSlop={compact ? 4 : undefined}
                   style={{
-                    width: 44,
-                    height: 44,
+                    width: compact ? 36 : 44,
+                    height: compact ? 36 : 44,
                     borderRadius: 22,
                     alignItems: "center",
                     justifyContent: "center",
                     backgroundColor: c.surface,
-                    borderWidth: StyleSheet.hairlineWidth,
+                    borderWidth: compact ? 1 : StyleSheet.hairlineWidth,
                     borderColor: c.border,
                     flexShrink: 0,
                   }}
                 >
-                  <Icon name="previous" size={20} color={c.fg} />
+                  {compact ? <SymbolIcon name="previous" size={18} color={c.fg} /> : <Icon name="previous" size={20} color={c.fg} />}
                 </Touch>
               )}
               <View
@@ -257,7 +268,7 @@ export function Page({
                   minWidth: 0,
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: spacing.sm,
+                  gap: 6,
                 }}
               >
                 {eyebrow && (
@@ -272,7 +283,6 @@ export function Page({
                       }}
                     />
                     <Text
-                      numberOfLines={1}
                       style={{
                         ...typography.eyebrow,
                         textTransform: "uppercase",
@@ -290,23 +300,35 @@ export function Page({
               )}
             </View>
           )}
-          <View style={{ gap: 6 }}>
-            <Text
-              accessibilityRole="header"
+          <View style={{ gap: compactHeader ? spacing.xs : 6 }}>
+            <View
               style={{
-                color: c.fg,
-                ...(wide ? typography.displayWide : typography.display),
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: spacing.sm,
               }}
             >
-              {title}
-            </Text>
+              <Text
+                accessibilityRole="header"
+                style={{
+                  color: c.fg,
+                  flexShrink: 1,
+                  ...(wide ? typography.displayWide : typography.display),
+                }}
+              >
+                {title}
+              </Text>
+              {titleAction}
+            </View>
             {description && (
               <Text
                 style={{
-                  ...typography.body,
+                  ...(compactHeader ? typography.caption : typography.body),
                   color: c.muted,
                   maxWidth: 620,
-                  marginTop: 2,
+                  marginTop: compactHeader ? 0 : 2,
                 }}
               >
                 {description}
@@ -334,6 +356,7 @@ export function Btn({
   quiet = false,
   danger = false,
   loading = false,
+  pill = false,
 }: {
   title: string;
   onPress: () => unknown;
@@ -347,12 +370,14 @@ export function Btn({
   quiet?: boolean;
   danger?: boolean;
   loading?: boolean;
+  pill?: boolean;
 }) {
   const c = useColors();
+  const inactive = disabled || loading;
   const filledDanger = danger && !quiet;
-  const onDanger =
-    contrast(c.danger, "#FFFFFF") >= 4.5 ? "#FFFFFF" : "#000000";
-  const color = primary
+  const onDanger = contrast(c.danger, "#FFFFFF") >= 4.5 ? "#FFFFFF" : "#000000";
+  const filled = primary || (pill && selected);
+  const color = pill && filled ? c.onSelected : primary
     ? c.onAccent
     : filledDanger
       ? onDanger
@@ -361,7 +386,7 @@ export function Btn({
         : selected
           ? c.accent
           : c.fg;
-  const background = primary
+  const background = pill && filled ? c.selected : primary
     ? c.accentFill
     : filledDanger
       ? c.danger
@@ -369,7 +394,7 @@ export function Btn({
         ? "transparent"
         : selected
           ? c.wash
-          : c.surface;
+          : pill ? c.wash : c.surface;
   const border = primary
     ? c.accentFill
     : filledDanger
@@ -383,26 +408,26 @@ export function Btn({
     <Touch
       feedback={primary || selected || filledDanger}
       accessibilityRole="button"
+      tooltip={iconOnly}
       accessibilityLabel={hint ?? title}
-      accessibilityState={{ selected, expanded, disabled, busy: loading }}
-      disabled={disabled}
+      accessibilityState={{ selected, expanded, disabled: inactive, busy: loading }}
+      disabled={inactive}
       onPress={() => run(onPress)}
       style={{
-        minHeight: iconOnly ? layout.touchTarget : 49,
+        minHeight: iconOnly || pill ? layout.touchTarget : 49,
         justifyContent: "center",
         alignItems: "center",
         flexDirection: "row",
         gap: 8,
         minWidth: layout.touchTarget,
         maxWidth: "100%",
-        paddingHorizontal: iconOnly ? 0 : quiet ? 12 : 18,
+        paddingHorizontal: iconOnly ? 0 : pill ? (primary ? 16 : 11) : quiet ? 12 : 18,
         paddingVertical: quiet ? 6 : 10,
-        borderRadius: iconOnly ? layout.touchTarget / 2 : layout.controlRadius,
-        borderWidth: primary || filledDanger ? 0 : selected ? 1.5 : 1,
-        borderColor: border,
+        borderRadius: pill ? 24 : iconOnly ? layout.touchTarget / 2 : layout.controlRadius,
+        borderWidth: pill ? 1 : filled || filledDanger ? 0 : 1,
+        borderColor: pill && filled ? background : border,
         backgroundColor: background,
-        boxShadow:
-          primary && !disabled ? shadow.control : shadow.none,
+        boxShadow: primary && !pill && !disabled ? shadow.control : shadow.none,
       }}
     >
       {loading ? (
@@ -423,7 +448,7 @@ export function Btn({
             color,
             flexShrink: 1,
             textAlign: "center",
-            ...typography.button,
+            ...(pill && !primary && !quiet ? typography.label : typography.button),
           }}
         >
           {title}
@@ -458,8 +483,11 @@ export function Field({
   hideLabel?: boolean;
   actionSpace?: number;
 }) {
-  const { ref: fieldRef, reveal, blur } =
-    useKeyboardField<React.ComponentRef<typeof View>>(actionSpace);
+  const {
+    ref: fieldRef,
+    reveal,
+    blur,
+  } = useKeyboardField<React.ComponentRef<typeof View>>(actionSpace);
   const c = useColors();
   const [focused, setFocus] = useState(false);
   return (
@@ -486,7 +514,7 @@ export function Field({
             color: c.fg,
             backgroundColor: c.bg,
             borderColor: focused ? c.accent : c.border,
-            borderWidth: focused ? 1.5 : 1,
+            borderWidth: 1,
             borderRadius: layout.controlRadius,
             minHeight: props.multiline ? 112 : 50,
             paddingHorizontal: 14,
@@ -522,19 +550,21 @@ export function Add({ onPress }: { onPress: () => void }) {
           layout.gutter,
           (width - layout.maxWidth) / 2 + layout.wideGutter,
         ),
-        paddingHorizontal: spacing.xl,
-        minHeight: 54,
+        paddingHorizontal: spacing.lg,
+        maxWidth: "90%",
+        minHeight: layout.touchTarget,
+        paddingVertical: spacing.sm,
         flexDirection: "row",
         gap: spacing.sm,
         borderRadius: 27,
-        backgroundColor: c.accentFill,
+        backgroundColor: c.selected,
         alignItems: "center",
         justifyContent: "center",
         boxShadow: shadow.floating,
       }}
     >
-      <Icon name="plus" size={20} color={c.onAccent} />
-      <Text style={{ ...typography.button, color: c.onAccent }}>
+      <SymbolIcon name="add" size={18} color={c.onSelected} />
+      <Text style={{ ...typography.button, flexShrink: 1, color: c.onSelected }}>
         Add reminder
       </Text>
     </Touch>

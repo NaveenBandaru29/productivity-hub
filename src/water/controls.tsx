@@ -1,10 +1,13 @@
+import { ActionSheet, SheetField } from "../hub/action-sheet";
 import { useEffect, useState } from "react";
-import { AppState, Platform, View } from "react-native";
+import { AppState, Platform, Text, View } from "react-native";
 import { formatTime } from "../hub/format-time";
+import { WaterAction, WaterCard } from "./water-ui";
+import { typography } from "../hub/design";
 import { Picker } from "../hub/picker";
 import { useTimeFormat } from "../hub/storage";
 import { ToggleSwitch } from "../hub/toggle-switch";
-import { Btn, Label, Panel, Row, run, Field } from "../hub/ui";
+import { Btn, Label, Row, run, Field, useColors } from "../hub/ui";
 import { updateWaterPreferences } from "./actions";
 import {
   enableWaterPermission,
@@ -15,6 +18,7 @@ import { readVolume, type Preferences, type Unit } from "./hydration";
 
 export function AmountForm({
   label,
+  sheet = false,
   initial = "",
   submitLabel,
   unit,
@@ -22,6 +26,7 @@ export function AmountForm({
   onClose,
 }: {
   label: string;
+  sheet?: boolean;
   initial?: string;
   submitLabel: string;
   unit: Unit;
@@ -31,16 +36,35 @@ export function AmountForm({
   const [text, setText] = useState(initial);
   const [saving, setSaving] = useState(false);
   const ml = readVolume(text, unit);
-  return (
+  async function submit() {
+    if (ml === null || saving) return;
+    setSaving(true);
+    try {
+      await onSave(ml);
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  }
+  const input = {
+    label: label + " (" + unit + ")",
+    value: text,
+    onChangeText: setText,
+    keyboardType:
+      unit === "mL" ? ("number-pad" as const) : ("decimal-pad" as const),
+  };
+  const form = (
     <View style={{ gap: 10 }}>
-      <Field
-        label={label + " (" + unit + ")"}
-        value={text}
-        onChangeText={setText}
-        actionSpace={56}
-        keyboardType={unit === "mL" ? "number-pad" : "decimal-pad"}
-        autoFocus
-      />
+      {sheet ? (
+        <SheetField
+          {...input}
+          onSubmitEditing={() => {
+            if (ml !== null && !saving) run(submit);
+          }}
+        />
+      ) : (
+        <Field {...input} actionSpace={56} autoFocus />
+      )}
       {!!text && ml === null && (
         <Label small>
           {unit === "mL" ? "Enter 1–99999 whole mL." : "Enter 0.001–99.999 L."}
@@ -51,24 +75,28 @@ export function AmountForm({
           title={submitLabel}
           primary
           disabled={ml === null || saving}
-          onPress={async () => {
-            if (ml === null || saving) return;
-            setSaving(true);
-            try {
-              await onSave(ml);
-              onClose();
-            } finally {
-              setSaving(false);
-            }
-          }}
+          onPress={submit}
         />
         <Btn title="Cancel" quiet disabled={saving} onPress={onClose} />
       </Row>
     </View>
   );
+  return sheet ? (
+    <ActionSheet
+      title="Custom amount"
+      closeLabel="Close custom amount"
+      busy={saving}
+      onClose={onClose}
+    >
+      {form}
+    </ActionSheet>
+  ) : (
+    form
+  );
 }
 
 export function ReminderControls({ prefs }: { prefs: Preferences }) {
+  const c = useColors();
   const [time, setTime] = useState("09:00");
   const [permission, setPermission] = useState("checking");
   const format = useTimeFormat();
@@ -97,7 +125,7 @@ export function ReminderControls({ prefs }: { prefs: Preferences }) {
     await updateWaterPreferences((p) => ({ ...p, alerts }));
   }
   return (
-    <Panel title="Hydration reminders">
+    <WaterCard title="Hydration reminders">
       <View
         style={{
           flexDirection: "row",
@@ -106,7 +134,14 @@ export function ReminderControls({ prefs }: { prefs: Preferences }) {
           gap: 12,
         }}
       >
-        <Label bold>Daily notifications</Label>
+        <Text
+          style={[
+            typography.body,
+            { fontSize: 14, flexShrink: 1, color: c.fg },
+          ]}
+        >
+          Daily notifications
+        </Text>
         <ToggleSwitch
           label="Daily hydration notifications"
           value={prefs.alerts}
@@ -139,11 +174,14 @@ export function ReminderControls({ prefs }: { prefs: Preferences }) {
             )}
           </>
         )}
-      {Platform.OS === "web" && (
-        <Label small>Browser reminders run while the hub is open.</Label>
-      )}
-      {!prefs.times.length && (
-        <Label small>Choose a time for your first daily reminder.</Label>
+      {(Platform.OS === "web" || !prefs.times.length) && (
+        <Text style={[typography.caption, { color: c.muted }]}>
+          {Platform.OS === "web"
+            ? "Browser reminders run while the hub is open. "
+            : ""}
+          {!prefs.times.length &&
+            "Choose a time for your first daily reminder."}
+        </Text>
       )}
       {prefs.times.map((t) => (
         <View
@@ -154,7 +192,9 @@ export function ReminderControls({ prefs }: { prefs: Preferences }) {
             alignItems: "center",
           }}
         >
-          <Label bold>{formatTime(t, format)}</Label>
+          <Text style={[typography.numeric, { color: c.fg }]}>
+            {formatTime(t, format)}
+          </Text>
           <Btn
             title={"Remove reminder at " + formatTime(t, format)}
             icon="delete"
@@ -170,21 +210,31 @@ export function ReminderControls({ prefs }: { prefs: Preferences }) {
         </View>
       ))}
       {prefs.times.length < 6 && (
-        <Row>
-          <Picker mode="time" value={time} onChange={setTime} />
-          <Btn
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 4,
+            justifyContent: "space-between",
+          }}
+        >
+          <Picker compact mode="time" value={time} onChange={setTime} />
+          <WaterAction
             title="Add time"
-            icon="plus"
+            icon="add"
             disabled={prefs.times.includes(time)}
             onPress={() =>
-              updateWaterPreferences((p) => ({
-                ...p,
-                times: [...new Set([...p.times, time])].sort().slice(0, 6),
-              }))
+              run(() =>
+                updateWaterPreferences((p) => ({
+                  ...p,
+                  times: [...new Set([...p.times, time])].sort().slice(0, 6),
+                })),
+              )
             }
           />
-        </Row>
+        </View>
       )}
-    </Panel>
+    </WaterCard>
   );
 }

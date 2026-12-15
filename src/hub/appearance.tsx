@@ -1,267 +1,366 @@
 import React, { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, Rect, Svg as Viewport } from "react-native-svg";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import type { Setting } from "./backup";
-import { contrast, surfaceColors } from "./accent";
-import { fonts, spacing, typography } from "./design";
-import { Icon } from "./icons";
-import { Reveal, Touch } from "./motion";
+import { accentColors, accentTone, contrast } from "./accent";
+import { defaultAccent, layout, palette, spacing, typography } from "./design";
+import { Reveal, StateIcon, Touch } from "./motion";
+import { SettingsCard } from "./settings-ui";
+import { SymbolIcon } from "./symbols";
 import { setSetting } from "./storage";
-import { Btn, Field, Panel, Row, run, useColors } from "./ui";
+import { Btn, Field, run, useColors } from "./ui";
 
 type Appearance = Extract<Setting, { key: "appearance" }>;
-const themes = { light: "Light", dark: "Dark", system: "System" } as const;
-const swatches = [
+const modes = [
+  ["light", "Light", "sun"],
+  ["dark", "Dark", "moon"],
+  ["system", "System", "system"],
+] as const;
+const presets = [
+  ["Blue", defaultAccent],
+  ["Sage", palette.light.success],
+  ["Earth", palette.light.tertiary],
+  ["Crimson", palette.light.danger],
+  ["Cobalt", "#205593"],
+  ["Slate", "#2B313A"],
+] as const;
+const classics = [
   ["Forest", "#316C56"],
-  ["Blue", "#31649B"],
   ["Indigo", "#5856D6"],
   ["Plum", "#85496A"],
   ["Terracotta", "#B75234"],
   ["Gold", "#E9B942"],
   ["Graphite", "#6E6E73"],
 ] as const;
+const swatches = [...presets, ...classics];
 
-function MiniScreen({ dark, accent }: { dark: boolean; accent: string }) {
-  const c = surfaceColors(accent, dark);
-  return (
-    <>
-      <Rect
-        width="78"
-        height="86"
-        rx="9"
-        fill={c.surface}
-        stroke={c.border}
-        strokeWidth="2"
-      />
-      <Rect x="31" y="5" width="16" height="2.5" rx="1.25" fill={c.border} />
-      <Rect x="9" y="16" width="27" height="4" rx="2" fill={c.fg} />
-      <Rect
-        x="9"
-        y="25"
-        width="60"
-        height="21"
-        rx="5"
-        fill={accent}
-        opacity=".22"
-      />
-      <Circle cx="20" cy="35" r="5" fill={accent} />
-      <Rect x="30" y="33" width="26" height="3" rx="1.5" fill={c.fg} />
-      {[55, 66, 77].map((y) => (
-        <React.Fragment key={y}>
-          <Circle cx="12" cy={y} r="2.5" fill={accent} />
-          <Rect
-            x="20"
-            y={y - 1.5}
-            width={y === 66 ? 34 : 46}
-            height="3"
-            rx="1.5"
-            fill={c.border}
-          />
-        </React.Fragment>
-      ))}
-    </>
-  );
-}
-
-function ThemePreview({
+function Preview({
   mode,
   accent,
 }: {
   mode: Appearance["mode"];
   accent: string;
 }) {
+  const split = mode === "system";
   return (
-    <Svg aria-hidden width="100%" height={85} viewBox="-2 -2 82 90">
-      <MiniScreen dark={mode === "dark"} accent={accent} />
-      {mode === "system" && (
-        <Viewport x={39} width={40} height={87} viewBox="39 0 40 87">
-          <MiniScreen dark accent={accent} />
-        </Viewport>
-      )}
-    </Svg>
+    <View
+      style={[
+        styles.preview,
+        { borderColor: palette[mode === "dark" ? "dark" : "light"].border },
+      ]}
+    >
+      {(split ? [false, true] : [mode === "dark"]).map((dark) => {
+        const ink = accentColors(accent, dark);
+        return (
+          <View
+            key={String(dark)}
+            style={[
+              styles.mini,
+              { backgroundColor: ink.bg, padding: split ? 4 : 6 },
+            ]}
+          >
+            <View
+              style={{
+                height: 6,
+                borderRadius: 3,
+                width: split ? "100%" : "50%",
+                backgroundColor: ink.accent,
+              }}
+            />
+            <View
+              style={{
+                height: 16,
+                borderRadius: 8,
+                backgroundColor: ink.surface,
+                borderWidth: split ? 0 : 1,
+                borderColor: ink.border,
+              }}
+            />
+            {!split && (
+              <View
+                style={{
+                  height: 12,
+                  width: "75%",
+                  borderRadius: 6,
+                  backgroundColor: dark ? ink.wash : ink.track,
+                }}
+              />
+            )}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function SwatchRow({
+  items,
+  current,
+  choose,
+}: {
+  items: readonly (readonly [string, string])[];
+  current: string;
+  choose: (hex: string) => void;
+}) {
+  const c = useColors();
+  return (
+    <View style={styles.swatches}>
+      {items.map(([name, hex]) => {
+        const active = current === hex;
+        const fill = accentTone(hex, c.dark);
+        return (
+          <Touch
+            key={hex}
+            accessibilityRole="radio"
+            tooltip
+            accessibilityLabel={name + " accent"}
+            accessibilityState={{ checked: active }}
+            feedback
+            onPress={() => choose(hex)}
+            style={[
+              styles.swatch,
+              { borderColor: active ? c.accent : "transparent" },
+            ]}
+          >
+            <View
+              style={[
+                styles.disc,
+                {
+                  backgroundColor: fill,
+                  borderColor:
+                    contrast(fill, c.surface) < 1.5 ? c.outline : "transparent",
+                },
+              ]}
+            >
+              <StateIcon active={active}>
+                <SymbolIcon
+                  name="check"
+                  size={16}
+                  color={
+                    contrast(fill, "#FFFFFF") >= 4.5 ? "#FFFFFF" : "#000000"
+                  }
+                />
+              </StateIcon>
+            </View>
+          </Touch>
+        );
+      })}
+    </View>
   );
 }
 
 export function AppearancePanel({ appearance }: { appearance: Appearance }) {
   const c = useColors();
-  const [editing, setEditing] = useState(false);
-  const [custom, setCustom] = useState(appearance.accent);
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width / fontScale < 310;
   const current = appearance.accent.toUpperCase();
   const preset = swatches.find(([, hex]) => hex === current);
+  const [editing, setEditing] = useState(false);
+  const [custom, setCustom] = useState(current);
+  const valid = /^#[a-f\d]{6}$/i.test(custom);
   function choose(accent: string) {
-    return run(async () => {
+    run(async () => {
       await setSetting({ ...appearance, accent });
       setEditing(false);
     });
   }
   return (
-    <Panel title="App theme">
-      <View
-        accessibilityRole="radiogroup"
-        accessibilityLabel="App theme"
-        style={{ flexDirection: "row", gap: 8 }}
-      >
-        {(Object.keys(themes) as Appearance["mode"][]).map((mode) => {
-          const active = appearance.mode === mode;
-          return (
-            <Touch
-              key={mode}
-              accessibilityRole="radio"
-              accessibilityLabel={themes[mode] + " theme"}
-              accessibilityState={{ checked: active }}
-              feedback
-              onPress={() => run(() => setSetting({ ...appearance, mode }))}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                alignItems: "center",
-                paddingVertical: spacing.sm + 2,
-                gap: 8,
-                borderWidth: active ? 2 : 1,
-                borderRadius: 18,
-                backgroundColor: active ? c.wash : c.bg,
-                borderColor: active ? c.accent : c.border,
-              }}
-            >
-              <ThemePreview mode={mode} accent={current} />
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexWrap: "wrap",
-                  gap: 4,
-                }}
-              >
-                <Icon
-                  name={mode}
-                  color={active ? c.accent : c.muted}
-                  size={14}
-                />
-                <Text
-                  style={{
-                    fontFamily: fonts.semibold,
-                    fontSize: 13,
-                    color: active ? c.accent : c.fg,
-                  }}
-                >
-                  {themes[mode]}
-                </Text>
-              </View>
-            </Touch>
-          );
-        })}
-      </View>
-
-      <View
-        style={{
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderColor: c.border,
-          paddingTop: spacing.md + 2,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 6,
-        }}
-      >
-        <View style={{ gap: 2 }}>
-          <Text style={[typography.subheading, { color: c.fg }]}>
-            Accent colour
-          </Text>
-          <Text style={[typography.caption, { color: c.muted }]}>
-            {preset?.[0] ?? current}
-          </Text>
-        </View>
-        <Touch
-          accessibilityRole="button"
-          accessibilityLabel="Custom accent color"
-          accessibilityState={{ expanded: editing }}
-          onPress={() => {
-            setCustom(current);
-            setEditing(!editing);
-          }}
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 22,
-            borderWidth: preset ? 1 : 2,
-            borderColor: preset ? c.border : c.accent,
-            backgroundColor: preset ? c.surface : current,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
+    <>
+      <SettingsCard title="App theme">
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel="App theme"
+          style={{ flexDirection: stacked ? "column" : "row", gap: spacing.sm }}
         >
-          <Icon name="custom" size={18} color={preset ? c.muted : c.onAccent} />
-        </Touch>
-      </View>
-
-      <View accessibilityRole="radiogroup" accessibilityLabel="Accent color">
-        <Row>
-          {swatches.map(([name, hex]) => {
-            const active = current === hex;
+          {modes.map(([mode, label, icon]) => {
+            const active = appearance.mode === mode;
             return (
               <Touch
-                key={hex}
-                accessibilityRole="radio"
-                accessibilityLabel={name + " accent"}
-                accessibilityState={{ checked: active }}
+                key={mode}
                 feedback
-                onPress={() => choose(hex)}
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 22,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderWidth: 2,
-                  borderColor: active ? c.accent : "transparent",
-                }}
+                accessibilityRole="radio"
+                accessibilityLabel={label + " theme"}
+                accessibilityState={{ checked: active }}
+                onPress={() => run(() => setSetting({ ...appearance, mode }))}
+                style={[
+                  styles.mode,
+                  stacked ? styles.stacked : { flex: 1 },
+                  {
+                    backgroundColor: c.wash,
+                    borderColor: active ? c.accent : c.border,
+                    borderWidth: active ? 2 : 1,
+                    paddingHorizontal: active ? 7 : 8,
+                    paddingVertical: active ? 8 : 9,
+                  },
+                ]}
               >
-                <View
-                  style={{
-                    width: 32,
-                    height: 32,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    borderRadius: 16,
-                    backgroundColor: hex,
-                  }}
-                >
-                  {active && (
-                    <Icon
-                      name="check"
-                      size={17}
-                      color={
-                        contrast(hex, "#FFFFFF") >= 4.5 ? "#FFFFFF" : "#000000"
-                      }
-                    />
-                  )}
+                <View style={stacked ? { width: 80 } : { width: "100%" }}>
+                  <Preview mode={mode} accent={current} />
+                </View>
+                <View style={styles.modeLabel}>
+                  <SymbolIcon
+                    name={icon}
+                    size={14}
+                    color={active ? c.accent : c.fg}
+                  />
+                  <Text
+                    style={[
+                      typography.label,
+                      { color: active ? c.accent : c.fg },
+                    ]}
+                  >
+                    {label}
+                  </Text>
                 </View>
               </Touch>
             );
           })}
-        </Row>
-      </View>
-
-      {editing && (
-        <Reveal style={{ gap: 10 }}>
-          <Field
-            label="Custom accent (#RRGGBB)"
-            value={custom}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={7}
-            onChangeText={setCustom}
-          />
-          <Btn
-            title="Apply color"
-            icon="check"
-            disabled={!/^#[a-f\d]{6}$/i.test(custom)}
-            onPress={() => choose(custom.toUpperCase())}
-          />
-        </Reveal>
-      )}
-    </Panel>
+        </View>
+      </SettingsCard>
+      <SettingsCard>
+        <View style={styles.heading}>
+          <View style={{ flex: 1 }}>
+            <Text
+              accessibilityRole="header"
+              style={[typography.subheading, { color: c.fg }]}
+            >
+              Accent colour
+            </Text>
+            <View style={styles.name}>
+              {!presets.some(([, hex]) => hex === current) && (
+                <View
+                  style={{
+                    width: 12,
+                    height: 12,
+                    borderRadius: 6,
+                    borderWidth: 1,
+                    borderColor: c.outline,
+                    backgroundColor: current,
+                  }}
+                />
+              )}
+              <Text style={[typography.caption, { color: c.muted }]}>
+                {preset?.[0] ?? current}
+              </Text>
+            </View>
+          </View>
+          <Touch
+            accessibilityRole="button"
+            tooltip
+            accessibilityLabel="Custom accent color"
+            accessibilityState={{ expanded: editing }}
+            feedback
+            onPress={() => {
+              setCustom(current);
+              setEditing(!editing);
+            }}
+            style={[styles.edit, editing && { backgroundColor: c.wash }]}
+          >
+            <SymbolIcon
+              name="edit"
+              size={18}
+              color={editing ? c.accent : c.muted}
+            />
+          </Touch>
+        </View>
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Accent color"
+          style={{ gap: spacing.md }}
+        >
+          <SwatchRow items={presets} current={current} choose={choose} />
+          {editing && (
+            <Reveal style={{ gap: spacing.md }}>
+              <Text style={[typography.button, { color: c.fg }]}>
+                More colours
+              </Text>
+              <SwatchRow items={classics} current={current} choose={choose} />
+            </Reveal>
+          )}
+        </View>
+        {editing && (
+          <Reveal style={{ gap: spacing.md }}>
+            <Field
+              label="Custom accent (#RRGGBB)"
+              value={custom}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={7}
+              onChangeText={setCustom}
+              onSubmitEditing={() => {
+                if (valid) choose(custom.toUpperCase());
+              }}
+            />
+            {!valid && (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={[typography.caption, { color: c.danger }]}
+              >
+                Use # followed by six hex digits, for example #316C56.
+              </Text>
+            )}
+            <Btn
+              title="Apply color"
+              primary
+              icon="check"
+              disabled={!valid}
+              onPress={() => choose(custom.toUpperCase())}
+            />
+          </Reveal>
+        )}
+      </SettingsCard>
+    </>
   );
 }
+const styles = StyleSheet.create({
+  mode: {
+    minWidth: 0,
+    alignItems: "center",
+    gap: spacing.sm,
+    borderRadius: layout.radius,
+  },
+  stacked: { flexDirection: "row", gap: spacing.lg },
+  preview: {
+    height: 80,
+    borderRadius: layout.controlRadius,
+    borderWidth: 1,
+    overflow: "hidden",
+    flexDirection: "row",
+  },
+  mini: { flex: 1, gap: spacing.xs },
+  modeLabel: {
+    flexDirection: "row",
+    gap: spacing.xs,
+    alignItems: "center",
+    justifyContent: "center",
+    flexWrap: "wrap",
+    flexShrink: 1,
+  },
+  heading: { flexDirection: "row", alignItems: "center" },
+  name: { flexDirection: "row", alignItems: "center", gap: 6 },
+  edit: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    marginEnd: -13,
+    marginVertical: -3,
+  },
+  swatches: { flexDirection: "row", flexWrap: "wrap", gap: 4, margin: -4 },
+  swatch: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  disc: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

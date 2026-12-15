@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.provider.Settings
 import org.json.JSONArray
@@ -64,8 +66,14 @@ internal object UsageAdvisories {
       val open = Intent(Intent.ACTION_VIEW, uri).setPackage(context.packageName)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
       val intent = PendingIntent.getActivity(context, token.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+      // Use the host app's Expo notification resources, also in background workers.
+      val meta = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA).metaData
+      val smallIcon = meta?.getInt("expo.modules.notifications.default_notification_icon") ?: 0
+      val largeIcon = meta?.getInt("expo.modules.notifications.large_notification_icon") ?: 0
       val notice = Notification.Builder(context, CHANNEL).setContentTitle(title).setContentText(body)
-        .setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setVisibility(Notification.VISIBILITY_PRIVATE)
+        .setSmallIcon(if (smallIcon != 0) smallIcon else android.R.drawable.ic_lock_idle_alarm)
+        .apply { if (largeIcon != 0) setLargeIcon(Icon.createWithResource(context, largeIcon)) }
+        .setVisibility(Notification.VISIBILITY_PRIVATE)
         .setStyle(Notification.BigTextStyle().bigText(body))
         .setContentIntent(intent).setOnlyAlertOnce(true).setAutoCancel(true).build()
       try {

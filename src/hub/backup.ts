@@ -1,3 +1,4 @@
+import { completeMedia } from "../notes/media";
 import { noteRecord, sorts } from "../notes/model";
 import { z } from "zod";
 import { timeFormats } from "./format-time";
@@ -20,7 +21,11 @@ export const settingsSchema = z.discriminatedUnion("key", [
     accent: z.string().regex(/^#[0-9a-f]{6}$/i),
   }),
   z.object({ key: z.literal("dashboard"), ...layout.shape }),
-  z.object({ key: z.literal("notesLayout"), view: z.enum(["grid","list"]), sort: z.enum(sorts) }),
+  z.object({
+    key: z.literal("notesLayout"),
+    view: z.enum(["grid", "list"]),
+    sort: z.enum(sorts),
+  }),
   z.object({ key: z.literal("appsLayout"), view: z.enum(["cards", "grid"]) }),
   z.object({ key: z.literal("morning"), time: timeSchema }),
   z.object({ key: z.literal("timeFormat"), format: z.enum(timeFormats) }),
@@ -87,22 +92,48 @@ export type Row = z.infer<typeof recordSchema>;
 export type Setting = z.infer<typeof settingsSchema>;
 export type AppsLayout = Extract<Setting, { key: "appsLayout" }>["view"];
 function portable(row: Row) {
-  return !row.kind.startsWith("wellbeing.") || row.kind === "wellbeing.goal" ||
-    row.kind === "wellbeing.limit" || row.kind === "wellbeing.focusSchedule" ||
-    row.kind === "wellbeing.limitGroup";
+  return (
+    !row.kind.startsWith("wellbeing.") ||
+    row.kind === "wellbeing.goal" ||
+    row.kind === "wellbeing.limit" ||
+    row.kind === "wellbeing.focusSchedule" ||
+    row.kind === "wellbeing.limitGroup"
+  );
 }
 export const backupSchema = z
   .object({
     app: z.literal("minimal-productivity-hub"),
-    version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
+    version: z.union([
+      z.literal(1),
+      z.literal(2),
+      z.literal(3),
+      z.literal(4),
+      z.literal(5),
+      z.literal(6),
+      z.literal(7),
+      z.literal(8),
+    ]),
     records: z.array(recordSchema),
   })
-  .refine(b => b.records.every(r => portable(r) &&
-    (b.version >= 6 || (r.kind !== "notes.note" && !(r.kind === "hub.setting" && r.value.key === "notesLayout"))) &&
-    (b.version >= 5 || r.kind !== "water.preferences") &&
-    (b.version >= 4 || !r.kind.startsWith("water.")) &&
-    (b.version >= 2 || !r.kind.startsWith("wellbeing.")) &&
-    (b.version >= 3 || r.kind !== "wellbeing.limitGroup")), "Unexpected module or device-only record")
+  .refine(
+    (b) =>
+      b.records.every(
+        (r) =>
+          portable(r) &&
+          completeMedia(r) &&
+          (b.version >= 7 ||
+            r.kind !== "notes.note" ||
+            !r.value.attachments?.length) &&
+          (b.version >= 6 ||
+            (r.kind !== "notes.note" &&
+              !(r.kind === "hub.setting" && r.value.key === "notesLayout"))) &&
+          (b.version >= 5 || r.kind !== "water.preferences") &&
+          (b.version >= 4 || !r.kind.startsWith("water.")) &&
+          (b.version >= 2 || !r.kind.startsWith("wellbeing.")) &&
+          (b.version >= 3 || r.kind !== "wellbeing.limitGroup"),
+      ),
+    "Unexpected module or device-only record",
+  )
   .refine(
     (b) =>
       new Set(b.records.map((r) => r.kind + ":" + r.id)).size ===
@@ -110,8 +141,25 @@ export const backupSchema = z
     "Duplicate record in backup",
   );
 export function encodeBackup(records: Row[]) {
+  if (!records.every(completeMedia))
+    throw Error("Load note attachments before exporting.");
+  const hasNotes = records.some((row) => row.kind === "notes.note");
   return JSON.stringify(
-    { app: "minimal-productivity-hub", version: records.some(r => r.kind === "notes.note" || (r.kind === "hub.setting" && r.value.key === "notesLayout")) ? 6 : records.some(r => r.kind === "water.preferences") ? 5 : records.some(r => r.kind.startsWith("water.")) ? 4 : 3, records: records.filter(portable) },
+    {
+      app: "minimal-productivity-hub",
+      version: hasNotes
+        ? 8
+        : records.some(
+              (r) => r.kind === "hub.setting" && r.value.key === "notesLayout",
+            )
+          ? 6
+          : records.some((r) => r.kind === "water.preferences")
+            ? 5
+            : records.some((r) => r.kind.startsWith("water."))
+              ? 4
+              : 3,
+      records: records.filter(portable),
+    },
     null,
     2,
   );

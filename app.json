@@ -29,9 +29,21 @@
     "plugins": [
       "./plugins/with-private-backup",
       "./plugins/with-wellbeing-blocking",
+      ["expo-audio", {
+        "microphonePermission": "Allow Minimal Productivity Hub to record voice notes when you start recording.",
+        "enableBackgroundRecording": false,
+        "enableBackgroundPlayback": false
+      }],
       "expo-router",
       "expo-sqlite",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/brand/icons/notification.png",
+          "largeIcon": "./assets/brand/icons/app.png",
+          "color": "#153B32"
+        }
+      ],
       "@react-native-community/datetimepicker",
       [
         "expo-splash-screen",

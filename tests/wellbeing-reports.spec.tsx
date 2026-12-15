@@ -93,6 +93,50 @@ test("Start focus uses the same in-place navigation as the Focus tab", async () 
   expect(router.push).not.toHaveBeenCalled();
 });
 
+test("overview opens app details and daily budgets in place", async () => {
+  await render(<WellbeingScreen />);
+  await fireEvent.press(screen.getByRole("button", { name: "Maps · 20 min" }));
+  expect(router.setParams).toHaveBeenCalledWith(
+    expect.objectContaining({ section: "usage", period: "today", app: "demo.Maps" }),
+  );
+  await fireEvent.press(screen.getByRole("button", { name: "Set a daily budget" }));
+  expect(router.setParams).toHaveBeenLastCalledWith(
+    expect.objectContaining({ section: "goals", app: "" }),
+  );
+  expect(router.push).not.toHaveBeenCalled();
+});
+
+test("limit drafts stay with their tab and period", async () => {
+  await render(<LimitsPanel />);
+  await fireEvent.press(screen.getByRole("button", { name: "Add Daily limit" }));
+  await fireEvent.changeText(screen.getByLabelText("Daily limit in minutes"), "17");
+  await fireEvent.press(screen.getByRole("tab", { name: "Groups" }));
+  expect(screen.queryByLabelText("Daily limit in minutes")).toBeNull();
+  await fireEvent.press(screen.getByRole("button", { name: "New group" }));
+  await fireEvent.press(screen.getByRole("tab", { name: "Limits" }));
+  expect(screen.queryByLabelText("Group name")).toBeNull();
+  await fireEvent.press(screen.getByRole("radio", { name: "Weekly" }));
+  expect(screen.queryByLabelText("Daily limit in minutes")).toBeNull();
+  await fireEvent.press(screen.getByRole("radio", { name: "Daily" }));
+  expect(screen.getByDisplayValue("17")).toBeTruthy();
+});
+
+test("missing measurements distinguish loading, denied access and refresh failure", async () => {
+  const usage = jest.mocked(useWellbeingUsage);
+  const empty = { ...usage(), days: [] };
+  usage.mockReturnValue({ ...empty, loading: true });
+  const view = await render(<OverviewUsage />);
+  expect(screen.getByText("Loading usage history")).toBeTruthy();
+  usage.mockReturnValue({ ...empty, status: { ...empty.status!, granted: false } });
+  await view.rerender(<OverviewUsage />);
+  expect(screen.getByText("Usage Access is off")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Tracking settings" })).toBeTruthy();
+  usage.mockReturnValue({ ...empty, error: "Refresh failed" });
+  await view.rerender(<OverviewUsage />);
+  await fireEvent.press(screen.getByRole("button", { name: "Retry" }));
+  expect(empty.refresh).toHaveBeenCalledTimes(1);
+});
+
 test("overview links remaining allowance and the top three observed apps", async () => {
   useHub.setState({
     rows: [

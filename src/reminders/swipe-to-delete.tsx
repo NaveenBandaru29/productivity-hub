@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Text } from "react-native";
+import React, { useRef, useState } from "react";
+import { Platform, Text } from "react-native";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { Icon } from "../hub/icons";
 import { Touch } from "../hub/motion";
@@ -19,7 +19,8 @@ export function SwipeToDelete({
   const [open, setOpen] = useState(false);
   const label =
     item.series.rule.kind === "once" ? "Delete reminder" : "Delete occurrence";
-  return (
+  const startX = useRef<number | null>(null);
+  const row = (
     <Swipeable
       rightThreshold={38}
       overshootRight={false}
@@ -27,7 +28,7 @@ export function SwipeToDelete({
       onSwipeableWillOpen={() => setOpen(true)}
       onSwipeableWillClose={() => setOpen(false)}
       childrenContainerStyle={{ backgroundColor: c.surface }}
-      renderRightActions={(_progress, _offset, swipe) => (
+      renderRightActions={() => (
         <Touch
           feedback
           accessibilityRole="button"
@@ -37,7 +38,7 @@ export function SwipeToDelete({
           aria-hidden={!open}
           importantForAccessibility={open ? "yes" : "no-hide-descendants"}
           onPress={() => {
-            swipe.close();
+            // Deleting unmounts this row. A closing animation can outlive its gesture handler.
             run(() => remove(item, "one"));
           }}
           style={{
@@ -51,11 +52,36 @@ export function SwipeToDelete({
           }}
         >
           <Icon name="delete" size={20} color={c.surface} />
-          <Text style={{ fontFamily: fonts.semibold, color: c.surface }}>Delete</Text>
+          <Text style={{ fontFamily: fonts.semibold, color: c.surface }}>
+            Delete
+          </Text>
         </Touch>
       )}
     >
       {children}
     </Swipeable>
+  );
+  if (Platform.OS !== "web") return row;
+  // Browsers can dispatch a click to the translated row on mouse release.
+  // Leave keyboard activation and the next tap on the delete action alone.
+  return (
+    <div
+      onPointerDownCapture={(event) => {
+        startX.current = event.clientX;
+      }}
+      onClickCapture={(event) => {
+        const x = startX.current;
+        startX.current = null;
+        if (
+          event.detail !== 0 &&
+          x !== null &&
+          Math.abs(event.clientX - x) > 10
+        ) {
+          event.stopPropagation();
+        }
+      }}
+    >
+      {row}
+    </div>
   );
 }

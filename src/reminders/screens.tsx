@@ -1,28 +1,21 @@
-import { Icon } from "../hub/icons";
+import { useTodayAgenda } from "./today-agenda";
+import { SymbolIcon } from "../hub/symbols";
+import { HeaderControl } from "./reminder-controls";
+import { mixColor } from "../hub/accent";
 import { formatDate } from "../hub/format-date";
-import { fonts, layout, shadow, spacing, typography } from "../hub/design";
+import { fonts, layout, spacing, typography } from "../hub/design";
 import { formatTime } from "../hub/format-time";
 import { SwipeToDelete } from "./swipe-to-delete";
 import { TaskCheck } from "./check";
 import { WeekChart } from "./week-chart";
 import { Touch, Reveal } from "../hub/motion";
-import { CalendarSwipe } from "../hub/gestures";
+import { CalendarDates } from "./calendar-dates";
 import React, { useMemo, useState } from "react";
-import { StyleSheet, View, Text } from "react-native";
+import { StyleSheet, View, Text, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { settings, useHub, useTimeFormat } from "../hub/storage";
 import { selectReminders } from "./records";
-import {
-  Add,
-  Btn,
-  EmptyState,
-  Label,
-  Page,
-  Panel,
-  Row,
-  useColors,
-  useNow,
-} from "../hub/ui";
+import { Add, Btn, EmptyState, Page, Row, useColors, useNow } from "../hub/ui";
 import {
   Item,
   dayKey,
@@ -40,10 +33,12 @@ export function List({
   items,
   today,
   swipeToDelete = false,
+  compact = false,
 }: {
   items: Item[];
   today: string;
   swipeToDelete?: boolean;
+  compact?: boolean;
 }) {
   const c = useColors();
   const timeFormat = useTimeFormat();
@@ -58,7 +53,7 @@ export function List({
     );
   return (
     <View>
-      {items.map((i) => {
+      {items.map((i, index) => {
         const complete = !!i.event?.completed;
         const status = i.missed
           ? "Missed"
@@ -69,16 +64,21 @@ export function List({
           <Reveal
             key={i.key}
             style={{
-              backgroundColor: "transparent",
-              borderBottomWidth: StyleSheet.hairlineWidth,
-              borderColor: c.border,
-              minHeight: 64,
+              backgroundColor:
+                complete && !compact
+                  ? mixColor(c.surface, c.wash, 0.5)
+                  : "transparent",
+              borderTopWidth: index > 0 ? 1 : 0,
+              paddingStart: 4,
+              paddingEnd: spacing.lg,
+              borderColor: c.divider,
+              minHeight: 61,
               flexDirection: "row",
               alignItems: "center",
-              gap: spacing.sm,
             }}
           >
             <TaskCheck
+              compact
               checked={complete}
               label={i.details.title}
               onPress={() => toggle(i)}
@@ -96,19 +96,20 @@ export function List({
                 flex: 1,
                 minWidth: 0,
                 paddingVertical: spacing.md,
-                gap: spacing.xs,
+                gap: 0,
               }}
             >
               <View
-                style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
               >
                 {i.details.star && (
-                  <Icon name="star" size={15} color={c.accent} filled />
+                  <SymbolIcon name="star" size={15} color={c.accent} />
                 )}
                 <Text
                   style={{
                     flexShrink: 1,
-                    ...typography.bodyStrong,
+                    ...typography.button,
+                    fontFamily: complete ? fonts.regular : fonts.semibold,
                     color: complete ? c.muted : c.fg,
                     textDecorationLine: complete ? "line-through" : "none",
                   }}
@@ -128,15 +129,16 @@ export function List({
                 <View
                   style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
                 >
-                  <Icon
-                    name={i.details.time ? "time" : "light"}
-                    size={13}
-                    color={c.muted}
-                  />
+                  {i.details.time ? (
+                    <SymbolIcon name="clock" size={13} color={c.muted} />
+                  ) : (
+                    <SymbolIcon name="sun" size={13} color={c.muted} />
+                  )}
                   <Text
                     style={{
                       color: c.muted,
-                      fontSize: 13,
+                      ...typography.caption,
+                      fontSize: 12,
                       fontVariant: ["tabular-nums"],
                     }}
                   >
@@ -153,11 +155,11 @@ export function List({
                       gap: 4,
                     }}
                   >
-                    <Icon name="repeat" size={13} color={c.muted} />
+                    <SymbolIcon name="repeat" size={13} color={c.muted} />
                     <Text
                       style={{
                         color: c.muted,
-                        fontSize: 13,
+                        ...typography.caption,
                         textTransform: "capitalize",
                       }}
                     >
@@ -167,7 +169,11 @@ export function List({
                 )}
                 {!!status && (
                   <Text
-                    style={{ color: c.danger, ...typography.label, fontSize: 13 }}
+                    style={{
+                      color: c.danger,
+                      ...typography.label,
+                      fontSize: 13,
+                    }}
                   >
                     {status}
                   </Text>
@@ -176,14 +182,14 @@ export function List({
               {!!i.details.note && (
                 <Text
                   numberOfLines={1}
-                  style={{ color: c.muted, fontSize: 14 }}
+                  style={{ color: c.muted, ...typography.caption }}
                 >
                   {i.details.note}
                 </Text>
               )}
             </Touch>
-            <View pointerEvents="none" style={{ marginEnd: 2 }}>
-              <Icon name="next" size={15} color={c.muted} />
+            <View pointerEvents="none">
+              <SymbolIcon name="next" size={18} color={c.muted} />
             </View>
           </Reveal>
         );
@@ -199,39 +205,81 @@ export function List({
   );
 }
 export function TodayWidget() {
-  const rows = useHub((s) => s.rows),
-    now = useNow(),
-    today = dayKey(now);
-  const items = itemsOn(
-    selectReminders(rows),
-    today,
-    today,
-    now,
-    settings(rows).morning,
-  );
+  const c = useColors();
+  const { items, today, open } = useTodayAgenda();
   return (
-    <Panel title="Today's reminders">
-      <List items={items} today={today} swipeToDelete />
-    </Panel>
-  );
-}
-export function ReminderShortcuts() {
-  return (
-    <Panel title="Shortcuts">
-      <Row>
-        <Btn
-          icon="calendar"
-          title="Open Reminders"
+    <View style={{ gap: spacing.sm }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          paddingHorizontal: spacing.xs,
+        }}
+      >
+        <Text style={[typography.eyebrow, { color: c.muted }]}>YOUR DAY</Text>
+        <Touch
+          accessibilityRole="button"
+          accessibilityLabel="See all reminders"
           onPress={() => router.push("/reminders")}
-        />
-        <Btn
-          primary
-          icon="plus"
-          title="Add reminder"
-          onPress={() => add(dayKey(new Date()))}
-        />
-      </Row>
-    </Panel>
+          hitSlop={{ top: 12, bottom: 8, left: 8, right: 4 }}
+        >
+          <Text style={[typography.label, { color: c.accent }]}>See all</Text>
+        </Touch>
+      </View>
+      <View
+        style={{
+          borderWidth: 1,
+          borderRadius: layout.radius,
+          borderColor: c.border,
+          backgroundColor: c.surface,
+          overflow: "hidden",
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: spacing.sm,
+            flexWrap: "wrap",
+            paddingHorizontal: spacing.lg,
+            paddingVertical: spacing.md,
+            borderBottomWidth: 1,
+            borderColor: c.divider,
+          }}
+        >
+          <Text
+            accessibilityRole="header"
+            style={[typography.subheading, { color: c.fg }]}
+          >
+            {"Today's reminders"}
+          </Text>
+          <View
+            style={{
+              paddingHorizontal: spacing.sm,
+              paddingVertical: 2,
+              borderRadius: 999,
+              backgroundColor: c.wash,
+            }}
+          >
+            <Text style={[typography.label, { color: c.muted }]}>
+              {open} open
+            </Text>
+          </View>
+        </View>
+        {items.length ? (
+          <List items={items} today={today} compact swipeToDelete />
+        ) : (
+          <View style={{ padding: spacing.lg, gap: spacing.sm }}>
+            <Text style={[typography.body, { color: c.muted }]}>
+              No reminders for this day.
+            </Text>
+            <Btn title="Add reminder" icon="plus" onPress={() => add(today)} />
+          </View>
+        )}
+      </View>
+    </View>
   );
 }
 export function CompletionInsights() {
@@ -269,6 +317,8 @@ export function CalendarScreen() {
     today = dayKey(now),
     rows = useHub((s) => s.rows),
     c = useColors();
+  const { width, fontScale } = useWindowDimensions();
+  const wide = width / fontScale >= layout.tablet;
   const [selected, select] = useState(today),
     [month, expand] = useState(false),
     [filter, setFilter] = useState<string | null>(null);
@@ -279,10 +329,10 @@ export function CalendarScreen() {
   const start = shiftDay(first, -((localDay(first).getDay() + 6) % 7));
   const days = month
     ? Math.ceil(
-        (((localDay(first).getDay() + 6) % 7) +
-          new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()) /
-          7,
-      ) * 7
+      (((localDay(first).getDay() + 6) % 7) +
+        new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()) /
+      7,
+    ) * 7
     : 7;
   function move(n: number) {
     select(
@@ -305,274 +355,219 @@ export function CalendarScreen() {
     settings(rows).morning,
   ).filter((i) => !filter || i.details.list === filter);
   const open = dayItems.filter((i) => !i.event?.completed).length;
+
+  const monthLabel = d.toLocaleDateString(undefined, {
+    month: "long",
+    year: "numeric",
+  });
+  function toggleView() {
+    expand(!month);
+  }
   return (
     <Page
+      compact
       title="Reminders"
-      eyebrow={
-        month
-          ? "Month view"
-          : now.toLocaleDateString(undefined, { month: "long", year: "numeric" })
+      eyebrow={month ? "Month view" : monthLabel}
+      onBack={() =>
+        router.canGoBack() ? router.back() : router.replace("/apps")
       }
-      onBack={() => {
-        if (router.canGoBack()) router.back();
-        else router.replace("/apps");
-      }}
+      headerAction={
+        <HeaderControl
+          icon={month ? "listView" : "gridView"}
+          label={month ? "Show week view" : "Show month view"}
+          expanded={month}
+          onPress={toggleView}
+        />
+      }
       footer={<Add onPress={() => add(selected)} />}
     >
-      <View
-        style={[
-          styles.calendar,
-          {
-            backgroundColor: c.surface,
-            borderColor: c.border,
-            boxShadow: shadow.card,
-          },
-        ]}
-      >
-        <View style={styles.calendarTools}>
-          <View style={styles.calendarPaging}>
-            <Btn
-              quiet
-              hint={month ? "Previous month" : "Previous week"}
-              title="Previous"
-              icon="previous"
-              iconOnly
-              onPress={() => move(-1)}
-            />
+      <View style={[styles.content, wide && styles.wide]}>
+        <View style={[styles.calendar, wide && styles.pane]}>
+          <View style={styles.toolbar}>
+            <View style={styles.paging}>
+              <Touch
+                accessibilityRole="button"
+                tooltip
+                accessibilityLabel={month ? "Previous month" : "Previous week"}
+                onPress={() => move(-1)}
+                style={styles.arrow}
+              >
+                <SymbolIcon name="previous" size={18} color={c.muted} />
+              </Touch>
+              <Touch
+                accessibilityRole="button"
+                accessibilityLabel={monthLabel}
+                accessibilityHint={month ? "Show week view" : "Show month view"}
+                accessibilityState={{ expanded: month }}
+                onPress={toggleView}
+                style={styles.monthButton}
+              >
+                <Text style={[typography.subheading, { color: c.fg }]}>
+                  {monthLabel}
+                </Text>
+              </Touch>
+              <Touch
+                accessibilityRole="button"
+                tooltip
+                accessibilityLabel={month ? "Next month" : "Next week"}
+                onPress={() => move(1)}
+                style={styles.arrow}
+              >
+                <SymbolIcon name="next" size={18} color={c.muted} />
+              </Touch>
+            </View>
             <Touch
               accessibilityRole="button"
-              accessibilityLabel={
-                month ? "Show week view" : "Show month view"
-              }
-              accessibilityState={{ expanded: month }}
-              onPress={() => expand(!month)}
+              accessibilityLabel="Today"
+              feedback
+              onPress={() => {
+                select(today);
+                expand(false);
+              }}
               style={styles.monthButton}
             >
-              <Text style={[typography.subheading, { color: c.fg }]}>
-                {d.toLocaleDateString(undefined, {
-                  month: "long",
-                  year: "numeric",
-                })}
-              </Text>
-              <Icon name={month ? "up" : "down"} size={15} color={c.muted} />
+              <View
+                style={[
+                  styles.today,
+                  { borderColor: c.border, backgroundColor: c.surface },
+                ]}
+              >
+                <SymbolIcon name="today" size={15} color={c.fg} />
+                <Text style={[typography.label, { color: c.fg }]}>Today</Text>
+              </View>
             </Touch>
-            <Btn
-              quiet
-              hint={month ? "Next month" : "Next week"}
-              title="Next"
-              icon="next"
-              iconOnly
-              onPress={() => move(1)}
-            />
           </View>
-          <Btn
-            quiet
-            title="Today"
-            icon="calendar"
-            onPress={() => {
-              select(today);
-              expand(false);
-            }}
+          <CalendarDates
+            start={start}
+            days={days}
+            month={month}
+            selected={selected}
+            today={today}
+            marked={marked}
+            onSelect={select}
+            onPage={move}
           />
         </View>
-        <CalendarSwipe onPage={move}>
-          <Reveal
-            key={start + String(month)}
-            style={{ flexDirection: "row", flexWrap: "wrap" }}
-          >
-            {month &&
-              Array.from({ length: 7 }, (_, i) => (
-                <Text
-                  key={"weekday-" + i}
-                  style={{
-                    width: "14.28%",
-                    textAlign: "center",
-                    color: c.muted,
-                    fontSize: 11,
-                    letterSpacing: 0.4,
-                    textTransform: "uppercase",
-                    paddingVertical: 6,
-                  }}
-                >
-                  {localDay(shiftDay(start, i)).toLocaleDateString(undefined, {
-                    weekday: "short",
-                  })}
-                </Text>
-              ))}
-            {Array.from({ length: days }, (_, i) => {
-              const k = shiftDay(start, i),
-                dt = localDay(k),
-                on = k === selected;
-              const inMonth = !month || dt.getMonth() === d.getMonth();
-              return (
-                <Touch
-                  key={k}
-                  accessibilityRole="button"
-                  feedback
-                  accessibilityLabel={formatDate(k)}
-                  accessibilityHint={
-                    [k === today && "Today", marked?.has(k) && "Has reminders"]
-                      .filter(Boolean)
-                      .join(". ") || undefined
-                  }
-                  accessibilityState={{ selected: on }}
-                  onPress={() => select(k)}
-                  style={{
-                    width: "14.28%",
-                    paddingVertical: spacing.sm,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    minHeight: month ? 46 : 58,
-                    borderWidth: k === today && !on ? 1.5 : 0,
-                    borderColor: c.accent,
-                    borderRadius: 14,
-                    backgroundColor: on
-                      ? c.accentFill
-                      : k === today
-                        ? c.wash
-                        : "transparent",
-                  }}
-                >
-                  {!month && (
-                    <Text
-                      style={{
-                        color: on ? c.onAccent : c.muted,
-                        fontSize: 10,
-                        letterSpacing: 0.5,
-                        textTransform: "uppercase",
-                      }}
-                    >
-                      {dt.toLocaleDateString(undefined, { weekday: "narrow" })}
-                    </Text>
-                  )}
-                  <Text
-                    style={{
-                      color: on
-                        ? c.onAccent
-                        : inMonth
-                          ? c.fg
-                          : c.muted,
-                      fontSize: 16,
-                      fontFamily: on || k === today ? fonts.bold : fonts.medium,
-                      fontVariant: ["tabular-nums"],
-                    }}
-                  >
-                    {dt.getDate()}
-                  </Text>
-                  {marked?.has(k) && (
-                    <View
-                      testID={"reminder-dot-" + k}
-                      style={{
-                        position: "absolute",
-                        bottom: 5,
-                        width: 4,
-                        height: 4,
-                        borderRadius: 2,
-                        backgroundColor: on ? c.onAccent : c.accent,
-                      }}
+        <View style={[styles.agenda, wide && styles.pane]}>
+          <View style={styles.summary}>
+            <Text
+              accessibilityRole="header"
+              style={[styles.dateTitle, { color: c.fg }]}
+            >
+              {formatDate(selected)}
+            </Text>
+            {selected !== today && month && (
+              <Touch
+                accessibilityRole="button"
+                tooltip
+                accessibilityLabel="Go to today"
+                accessibilityHint="Stay in month view"
+                onPress={() => select(today)}
+                style={{
+                  width: 44,
+                  height: 44,
+                  marginVertical: -10,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <SymbolIcon name="today" size={18} color={c.accent} />
+              </Touch>
+            )}
+            <Text style={[typography.caption, { color: c.muted }]}>
+              {dayItems.length
+                ? open + " open · " + (dayItems.length - open) + " done"
+                : "Nothing scheduled"}
+            </Text>
+          </View>
+          {lists.length > 0 && (
+            <Row>
+              <Btn
+                title="All lists"
+                selected={!filter}
+                onPress={() => setFilter(null)}
+              />
+              {lists.map(
+                (r) =>
+                  r.kind === "reminders.list" && (
+                    <Btn
+                      key={r.id}
+                      title={r.value.name}
+                      selected={filter === r.id}
+                      onPress={() => setFilter(r.id)}
                     />
-                  )}
-                </Touch>
-              );
-            })}
-          </Reveal>
-        </CalendarSwipe>
-      </View>
-
-      <View style={styles.dayHeader}>
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text accessibilityRole="header" style={[typography.section, { color: c.fg }]}>
-            {formatDate(selected)}
-          </Text>
-          <Text style={[typography.caption, { color: c.muted }]}>
-            {dayItems.length
-              ? open + " open · " + (dayItems.length - open) + " done"
-              : "Nothing scheduled"}
-          </Text>
-        </View>
-        {selected !== today && (
-          <Btn title="Go to today" quiet onPress={() => select(today)} />
-        )}
-      </View>
-
-      {lists.length > 0 && (
-        <Row>
-          <Btn
-            title="All lists"
-            selected={!filter}
-            onPress={() => setFilter(null)}
-          />
-          {lists.map(
-            (r) =>
-              r.kind === "reminders.list" && (
-                <Btn
-                  key={r.id}
-                  title={r.value.name}
-                  selected={filter === r.id}
-                  onPress={() => setFilter(r.id)}
-                />
-              ),
+                  ),
+              )}
+            </Row>
           )}
-        </Row>
-      )}
-
-      <View
-        style={[
-          styles.dayList,
-          { backgroundColor: c.surface, borderColor: c.border },
-        ]}
-      >
-        <List items={dayItems} today={today} swipeToDelete />
+          <View
+            style={[
+              styles.surface,
+              { borderColor: c.border, backgroundColor: c.surface },
+            ]}
+          >
+            <List items={dayItems} today={today} swipeToDelete />
+          </View>
+          {dayItems.length > 0 && (
+            <Text
+              style={[
+                typography.caption,
+                { color: c.muted, paddingHorizontal: spacing.xs },
+              ]}
+            >
+              Swipe left to reveal Delete.
+            </Text>
+          )}
+        </View>
       </View>
-
-      <Panel plain>
-        <Label small>
-          Swipe a reminder to delete it. Hold nothing back: every change stays
-          on this device.
-        </Label>
-      </Panel>
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  calendar: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: layout.radius,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  calendarTools: {
+  content: { gap: spacing.lg },
+  wide: { flexDirection: "row", alignItems: "flex-start", gap: spacing.xl },
+  pane: { flex: 1, minWidth: 0 },
+  calendar: { gap: spacing.xs },
+  toolbar: {
+    marginTop: -12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    flexWrap: "wrap",
+    columnGap: spacing.xs,
+  },
+  paging: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginStart: -6,
+    maxWidth: "100%",
+  },
+  arrow: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  monthButton: { minHeight: 44, justifyContent: "center", flexShrink: 1 },
+  today: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  surface: { borderWidth: 1, borderRadius: layout.radius, overflow: "hidden" },
+  agenda: { gap: spacing.md },
+  summary: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xs,
     flexWrap: "wrap",
   },
-  calendarPaging: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    flex: 1,
-    minWidth: 0,
-  },
-  monthButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    minHeight: 44,
-    paddingHorizontal: spacing.sm,
-    borderRadius: 12,
-  },
-  dayHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  dayList: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: layout.radius,
-    paddingHorizontal: spacing.lg,
-  },
+  dateTitle: { fontFamily: fonts.display, fontSize: 18, lineHeight: 24 },
 });

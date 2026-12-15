@@ -1,3 +1,5 @@
+import { loadMedia } from "./database";
+import { withMedia } from "../notes/media";
 import { Platform } from "react-native";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
@@ -9,9 +11,12 @@ import { confirmPopup, notifyPopup } from "./popup-store";
 const filename = "productivity-hub-backup.json";
 
 export async function exportBackup(rows: Row[]) {
+  const contents = encodeBackup(
+    await Promise.all(rows.map((row) => withMedia(row, loadMedia))),
+  );
   if (Platform.OS === "web") {
     const url = URL.createObjectURL(
-      new Blob([encodeBackup(rows)], { type: "application/json" }),
+      new Blob([contents], { type: "application/json" }),
     );
     const link = document.createElement("a");
     link.href = url;
@@ -30,7 +35,7 @@ export async function exportBackup(rows: Row[]) {
   if (!(await Sharing.isAvailableAsync()))
     throw new Error("File sharing is unavailable on this device.");
   const file = new File(Paths.cache, filename);
-  await file.write(encodeBackup(rows));
+  await file.write(contents);
   await Sharing.shareAsync(file.uri, {
     mimeType: "application/json",
     UTI: "public.json",
@@ -59,10 +64,13 @@ export async function importBackup() {
     icon: "warning",
     title: "Restore this backup?",
     description:
-      "Backup records are merged with what is already on this device. Nothing is replaced.",
+      "New records are added. For matching records, the latest edit wins. This device keeps its copy if the timestamps match.",
     details: [
       { label: "File", value: doc.assets[0].name ?? filename },
-      { label: "Effect", value: "Adds reminders, settings and portable rules" },
+      {
+        label: "Effect",
+        value: "Includes notes, media, reminders, settings and portable rules",
+      },
     ],
     confirmLabel: "Restore backup",
     cancelLabel: "Cancel",
@@ -75,7 +83,7 @@ export async function importBackup() {
     tone: "success",
     title: "Backup restored",
     description:
-      "Your reminders, settings and portable wellbeing rules were combined with this device.",
+      "Your notes, attachments, reminders, settings and portable wellbeing rules were combined with this device.",
     confirmLabel: "Done",
     hideCancel: true,
   });

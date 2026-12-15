@@ -1,11 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { Btn, Field, Label, Panel, Row, useColors } from "../hub/ui";
+import { Label, Row, useColors } from "../hub/ui";
 import { layout, spacing, typography } from "../hub/design";
 import { Picker } from "../hub/picker";
 import { formatDate } from "../hub/format-date";
 import { Reveal } from "../hub/motion";
-import { CardHeading, Choices, StatusRow } from "./ui";
+import {
+  Btn,
+  Field,
+  Panel,
+  ActionRow,
+  Disclosure,
+  CardHeading,
+  Choices,
+  StatusRow,
+} from "./ui";
 import { ProgressRing } from "../hub/progress-ring";
 import { useHub, useTimeFormat } from "../hub/storage";
 import { clockTime, formatTime, type TimeFormat } from "../hub/format-time";
@@ -29,7 +38,11 @@ import {
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function dateTime(stamp: number, format: TimeFormat) {
   const date = new Date(stamp);
-  return formatDate(date) + " · " + formatTime(clockTime(date.getHours(), date.getMinutes()), format);
+  return (
+    formatDate(date) +
+    " · " +
+    formatTime(clockTime(date.getHours(), date.getMinutes()), format)
+  );
 }
 
 function ActiveSession({ session }: { session: FocusSession }) {
@@ -42,10 +55,13 @@ function ActiveSession({ session }: { session: FocusSession }) {
   }, []);
   const left = Math.max(0, Math.ceil((session.endAt - now) / 1000));
   const progress = (now - session.startAt) / (session.endAt - session.startAt);
-  const detail = (session.source === "instant" ? "Instant session" : "Scheduled session") +
-    " · " + Math.round((session.endAt - session.startAt) / 60000) + " min";
+  const detail =
+    (session.source === "instant" ? "Instant session" : "Scheduled session") +
+    " · " +
+    Math.round((session.endAt - session.startAt) / 60000) +
+    " min";
   return (
-    <Panel tinted>
+    <Panel>
       <CardHeading title={session.name} icon="time" detail={detail} />
       <View style={[styles.timer, { backgroundColor: c.surface }]}>
         <ProgressRing
@@ -74,7 +90,11 @@ function ActiveSession({ session }: { session: FocusSession }) {
           </Label>
           <Row>
             <Btn title="Keep focusing" onPress={() => setConfirm(false)} />
-            <Btn title="End session" danger onPress={() => stopFocus(session.id)} />
+            <Btn
+              title="End session"
+              danger
+              onPress={() => stopFocus(session.id)}
+            />
           </Row>
         </>
       ) : (
@@ -253,8 +273,11 @@ function FocusEditor({
   }
   return (
     <Panel>
-      <CardHeading title={existing ? "Edit schedule" : "New session"} icon="time"
-        detail="Choose how long you want to focus." />
+      <CardHeading
+        title={existing ? "Edit schedule" : "New session"}
+        icon="time"
+        detail="Choose how long you want to focus."
+      />
       {!existing && (
         <Choices
           options={focusModes}
@@ -283,8 +306,12 @@ function FocusEditor({
       {!existing && (
         <Row>
           {[15, 25, 45, 60].map((preset) => (
-            <Btn key={preset} title={preset + " min"} selected={minutes === preset}
-              onPress={() => setDuration(String(preset))} />
+            <Btn
+              key={preset}
+              title={preset + " min"}
+              selected={minutes === preset}
+              onPress={() => setDuration(String(preset))}
+            />
           ))}
         </Row>
       )}
@@ -310,8 +337,11 @@ function FocusEditor({
               />
             ))}
           </Row>
-          <Label small>Local start time</Label>
-          <Picker mode="time" value={time} onChange={setTime} />
+          {days.length === 0 && <Label small>Choose at least one day.</Label>}
+          <View style={styles.localTime}>
+            <Label small>Local start time</Label>
+            <Picker compact mode="time" value={time} onChange={setTime} />
+          </View>
         </Reveal>
       )}
       <TargetPicker targets={targets} onChange={setTargets} />
@@ -320,21 +350,25 @@ function FocusEditor({
           Choose device targets to activate this restored schedule.
         </Label>
       )}
-      <Row>
+      <View style={styles.scheduleFields}>
         <Btn
           primary
+          icon={repeat ? undefined : "time"}
           title={repeat ? "Save schedule" : "Start focus"}
           disabled={saving || !valid}
           onPress={submit}
         />
         {existing && <Btn title="Cancel editing" onPress={onDone} />}
-      </Row>
+      </View>
       {notice ? <Label small>{notice}</Label> : null}
     </Panel>
   );
 }
 
-export function FocusPanel({ wide = false, onStarted }: { wide?: boolean; onStarted?: () => void } = {}) {
+export function FocusPanel({
+  wide = false,
+  onStarted,
+}: { wide?: boolean; onStarted?: () => void } = {}) {
   const rows = useHub((s) => s.rows);
   const { sessions, schedules, bindings } = useMemo(
     () => selectFocus(rows),
@@ -368,8 +402,11 @@ export function FocusPanel({ wide = false, onStarted }: { wide?: boolean; onStar
         />
       </View>
       <View style={[styles.stack, wide && styles.side]}>
-        <Panel>
-          <CardHeading title="Schedules" icon="calendar" />
+        <Disclosure
+          title="Schedules"
+          icon="calendar"
+          summary={schedules.length ? String(schedules.length) : undefined}
+        >
           {schedules.length === 0 && (
             <Label small>No recurring sessions yet.</Label>
           )}
@@ -382,10 +419,20 @@ export function FocusPanel({ wide = false, onStarted }: { wide?: boolean; onStar
               !hasTargets(bindings.get(s.id)?.targets ?? timerOnly());
             return (
               <View key={s.id} style={styles.scheduleFields}>
-                <StatusRow icon="repeat" title={s.name}
+                <StatusRow
+                  icon="repeat"
+                  title={s.name}
                   detail={
-                    s.days.slice().sort().map((d) => weekdays[d]).join(", ") +
-                    " · " + formatTime(s.time, format) + " · " + s.durationMinutes + " min"
+                    s.days
+                      .slice()
+                      .sort()
+                      .map((d) => weekdays[d])
+                      .join(", ") +
+                    " · " +
+                    formatTime(s.time, format) +
+                    " · " +
+                    s.durationMinutes +
+                    " min"
                   }
                 />
                 {needsTargets ? (
@@ -415,8 +462,13 @@ export function FocusPanel({ wide = false, onStarted }: { wide?: boolean; onStar
                 ) : (
                   <Row>
                     <Btn
-                      title={needsTargets ? "Reselect targets" : "Edit schedule"}
-                      onPress={() => setEdit(s.id)}
+                      title={
+                        needsTargets ? "Reselect targets" : "Edit schedule"
+                      }
+                      onPress={() => {
+                        setEdit(s.id);
+                        onStarted?.();
+                      }}
                     />
                     <Btn
                       title="Remove schedule"
@@ -427,9 +479,9 @@ export function FocusPanel({ wide = false, onStarted }: { wide?: boolean; onStar
               </View>
             );
           })}
-        </Panel>
+        </Disclosure>
         <Panel>
-          <CardHeading title="Session history" icon="list" />
+          <CardHeading title="Session history" icon="history" />
           {history.length === 0 && (
             <Label small>Your finished sessions will appear here.</Label>
           )}
@@ -438,8 +490,13 @@ export function FocusPanel({ wide = false, onStarted }: { wide?: boolean; onStar
               key={s.id}
               icon={s.status === "completed" ? "check" : "time"}
               title={s.name}
-              detail={(s.status === "completed" ? "Completed" : "Interrupted") + " · " +
-                Math.floor((s.endedAt! - s.startAt) / 60000) + " min · " + dateTime(s.startAt, format)}
+              detail={
+                (s.status === "completed" ? "Completed" : "Interrupted") +
+                " · " +
+                Math.floor((s.endedAt! - s.startAt) / 60000) +
+                " min · " +
+                dateTime(s.startAt, format)
+              }
             />
           ))}
           {history.length > limit && (
@@ -464,34 +521,23 @@ export function FocusSummary({ onOpenFocus }: { onOpenFocus: () => void }) {
   const next = sessions
     .filter((s) => s.status === "scheduled")
     .sort((a, b) => a.startAt - b.startAt)[0];
+  const detail = active.length
+    ? active[0].name +
+      " · " +
+      (active.length > 1 ? active.length + " active · " : "") +
+      "Ends " +
+      dateTime(active[0].endAt, format)
+    : next
+      ? next.name + " · Next " + dateTime(next.startAt, format)
+      : "Start a 25-minute session or choose your own duration.";
   return (
-    <Panel tinted>
-      <CardHeading title="Focus" icon="time" />
-      {active.length ? (
-        <>
-          <Label bold>{active[0].name}</Label>
-          <Label small>
-            {active.length > 1 ? active.length + " active · " : ""}Ends{" "}
-            {dateTime(active[0].endAt, format)}
-          </Label>
-        </>
-      ) : next ? (
-        <>
-          <Label bold>{next.name}</Label>
-          <Label small>Next · {dateTime(next.startAt, format)}</Label>
-        </>
-      ) : (
-        <Label small>Start a 25-minute session or choose your own duration.</Label>
-      )}
-      <Row>
-        <Btn
-          title={active.length ? "Open focus" : "Start focus"}
-          icon="time"
-          primary
-          onPress={onOpenFocus}
-        />
-      </Row>
-    </Panel>
+    <ActionRow
+      title="Focus"
+      detail={detail}
+      icon="time"
+      label={active.length ? "Open focus" : "Start focus"}
+      onPress={onOpenFocus}
+    />
   );
 }
 
@@ -505,6 +551,13 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.xs,
     alignItems: "center",
+  },
+  localTime: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
   },
   scheduleFields: { gap: 10 },
 });

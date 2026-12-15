@@ -9,3 +9,8 @@ dist/
 coverage/
 .turbo/
 *.local.ts
+
+# SCREENS
+stitch-designs/
+
+graphify-out/

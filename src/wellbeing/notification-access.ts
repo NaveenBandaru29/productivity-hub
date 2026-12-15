@@ -1,6 +1,7 @@
+import { supportsCustomChannels } from "../hub/notification-channel";
 import { AndroidImportance } from "expo-notifications";
 import * as Notifications from "expo-notifications";
-import { Linking, Platform } from "react-native";
+import { Linking } from "react-native";
 import { openUsageNotificationSettings } from "./usage";
 
 export async function notificationAccess() {
@@ -11,7 +12,7 @@ export async function openWellbeingNotificationSettings() {
 }
 
 export async function requestWellbeingAlerts() {
-  if (Platform.OS === "android") {
+  if (supportsCustomChannels()) {
     await Notifications.setNotificationChannelAsync("wellbeing", {
       name: "Digital Wellbeing", importance: AndroidImportance.DEFAULT,
     });

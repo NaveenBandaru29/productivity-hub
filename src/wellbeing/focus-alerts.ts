@@ -1,3 +1,4 @@
+import { notificationChannel } from "../hub/notification-channel";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { focusAlertPrefix, type FocusAlert } from "./focus-alert-plan";
@@ -36,7 +37,7 @@ export async function updateFocusAlerts(pending: FocusAlert[]) {
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: new Date(alert.at),
-        channelId: "wellbeing",
+        ...notificationChannel("wellbeing"),
       },
     });
   }

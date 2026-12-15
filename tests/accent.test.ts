@@ -6,6 +6,11 @@ import { accentColors, contrast } from "../src/hub/accent";
 test("accent fills keep the exact choice, with readable labels and surface text in both themes", () => {
   for (const dark of [false, true]) {
     for (const hex of [
+      "#456554",
+      "#4A321C",
+      "#AA3436",
+      "#205593",
+      "#2B313A",
       "#316C56",
       "#5856D6",
       "#F6C744",

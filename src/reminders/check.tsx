@@ -1,41 +1,26 @@
-import React, { useEffect } from "react";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from "react-native-reanimated";
-import { motion } from "../hub/design";
-import { Icon } from "../hub/icons";
-import { Touch, useQuietMotion } from "../hub/motion";
+import { View } from "react-native";
+import { SymbolIcon } from "../hub/symbols";
+import { StateIcon, Touch } from "../hub/motion";
 import { run, useColors } from "../hub/ui";
 
 /** The completion control: an empty ring that fills and settles on completion. */
 export function TaskCheck({
   checked,
+  compact = false,
   label,
   onPress,
 }: {
   checked: boolean;
+  compact?: boolean;
   label: string;
   onPress: () => unknown;
 }) {
   const c = useColors();
-  const quiet = useQuietMotion();
-  const scale = useSharedValue(checked ? 1 : 0.86);
-  useEffect(() => {
-    scale.value = quiet
-      ? checked
-        ? 1
-        : 0.86
-      : withSpring(checked ? 1 : 0.86, motion.spring);
-  }, [checked, quiet, scale]);
-  const animated = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
   return (
     <Touch
       feedback
       accessibilityRole="checkbox"
+      tooltip={checked ? "Mark incomplete" : "Mark complete"}
       accessibilityLabel={label}
       accessibilityState={{ checked }}
       onPress={() => run(onPress)}
@@ -46,23 +31,28 @@ export function TaskCheck({
         alignItems: "center",
       }}
     >
-      <Animated.View
+      <View
         style={[
           {
-            width: 23,
-            height: 23,
+            width: compact ? 20 : 23,
+            height: compact ? 20 : 23,
             borderRadius: 12,
-            borderWidth: 1.5,
-            borderColor: checked ? c.accent : c.muted,
-            backgroundColor: checked ? c.accentFill : c.surface,
+            borderWidth: compact ? 2 : 1.5,
+            borderColor: checked ? c.selected : c.outline,
+            backgroundColor: checked ? c.selected : c.surface,
             alignItems: "center",
             justifyContent: "center",
           },
-          animated,
         ]}
       >
-        {checked && <Icon name="check" size={17} color={c.onAccent} />}
-      </Animated.View>
+        <StateIcon active={checked}>
+          <SymbolIcon
+            name="check"
+            size={compact ? 14 : 17}
+            color={c.onSelected}
+          />
+        </StateIcon>
+      </View>
     </Touch>
   );
 }

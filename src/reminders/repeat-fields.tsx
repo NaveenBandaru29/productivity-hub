@@ -1,4 +1,7 @@
-import { Btn, Label, Row } from "../hub/ui";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { layout, spacing, typography } from "../hub/design";
+import { Touch } from "../hub/motion";
+import { Label, useColors } from "../hub/ui";
 import { localDay, type Rule } from "./model";
 
 export const repeatLabels = {
@@ -12,6 +15,47 @@ function initialRule(kind: Rule["kind"], date: string): Rule {
   if (kind === "monthly") return { kind, day: 1 };
   return { kind };
 }
+function Choice({
+  title,
+  active,
+  onPress,
+  day = false,
+}: {
+  title: string;
+  active: boolean;
+  onPress: () => void;
+  day?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <Touch
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ selected: active }}
+      aria-pressed={active}
+      feedback
+      onPress={onPress}
+      style={[
+        styles.choice,
+        day && { marginHorizontal: 1 },
+        {
+          backgroundColor: active ? c.wash : c.surface,
+          borderColor: active ? c.accent : day ? "transparent" : c.border,
+        },
+      ]}
+    >
+      <Text
+        style={[
+          day ? typography.numeric : typography.label,
+          { color: active ? c.accent : c.fg, textAlign: "center" },
+        ]}
+      >
+        {title}
+      </Text>
+    </Touch>
+  );
+}
+
 export function RepeatFields({
   rule,
   date,
@@ -21,50 +65,74 @@ export function RepeatFields({
   date: string;
   onChange: (rule: Rule) => void;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const small = width / fontScale < 370;
+  const columns = width / fontScale < 320 ? 4 : 7;
+  const days =
+    rule.kind === "weekly"
+      ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+      : Array.from({ length: 31 }, (_, i) => String(i + 1));
   return (
     <>
-      <Row>
+      <View style={styles.options}>
         {(["once", "daily", "weekly", "monthly"] as const).map((kind) => (
-          <Btn
+          <View
             key={kind}
-            title={repeatLabels[kind]}
-            selected={rule.kind === kind}
-            onPress={() => onChange(initialRule(kind, date))}
-          />
-        ))}
-      </Row>
-      {rule.kind === "weekly" && (
-        <Row>
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((name, i) => (
-            <Btn
-              key={name}
-              title={name}
-              selected={rule.days.includes(i)}
-              onPress={() => {
-                const days = rule.days.includes(i)
-                  ? rule.days.filter((v) => v !== i)
-                  : [...rule.days, i];
-                if (days.length) onChange({ ...rule, days });
-              }}
+            style={{ flexGrow: 1, flexBasis: small ? "45%" : "21%" }}
+          >
+            <Choice
+              title={repeatLabels[kind]}
+              active={rule.kind === kind}
+              onPress={() => onChange(initialRule(kind, date))}
             />
-          ))}
-        </Row>
-      )}
-      {rule.kind === "monthly" && (
+          </View>
+        ))}
+      </View>
+      {(rule.kind === "weekly" || rule.kind === "monthly") && (
         <>
-          <Label small>Day of each month</Label>
-          <Row>
-            {Array.from({ length: 31 }, (_, i) => (
-              <Btn
-                key={i}
-                title={String(i + 1)}
-                selected={rule.day === i + 1}
-                onPress={() => onChange({ ...rule, day: i + 1 })}
-              />
+          <Label small>
+            {rule.kind === "weekly" ? "Repeat on" : "Day of each month"}
+          </Label>
+          <View style={styles.days}>
+            {days.map((title, i) => (
+              <View
+                key={title}
+                style={{ width: columns === 7 ? "14.28%" : "25%" }}
+              >
+                <Choice
+                  title={title}
+                  day
+                  active={
+                    rule.kind === "monthly"
+                      ? rule.day === i + 1
+                      : rule.days.includes(i)
+                  }
+                  onPress={() => {
+                    if (rule.kind === "monthly")
+                      return onChange({ ...rule, day: i + 1 });
+                    const selected = rule.days.includes(i)
+                      ? rule.days.filter((v) => v !== i)
+                      : [...rule.days, i];
+                    if (selected.length) onChange({ ...rule, days: selected });
+                  }}
+                />
+              </View>
             ))}
-          </Row>
+          </View>
         </>
       )}
     </>
   );
 }
+const styles = StyleSheet.create({
+  options: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
+  days: { flexDirection: "row", flexWrap: "wrap" },
+  choice: {
+    minHeight: layout.touchTarget,
+    paddingVertical: spacing.xs,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderRadius: layout.controlRadius,
+  },
+});

@@ -1,9 +1,8 @@
 import React, { useEffect } from "react";
-import { Image, useColorScheme, useWindowDimensions, View } from "react-native";
+import { View, useWindowDimensions } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import Animated, {
   cancelAnimation,
-  Easing,
-  ReduceMotion,
   useSharedValue,
   useAnimatedStyle,
   withRepeat,
@@ -11,25 +10,27 @@ import Animated, {
 } from "react-native-reanimated";
 import { layout, spacing } from "./design";
 import { useQuietMotion } from "./motion";
-import { useColors } from "./ui";
+import { useColors } from "./theme";
 
-export function Skeleton({ heights, label }: { heights: readonly number[]; label: string }) {
+export function Skeleton({
+  heights,
+  label,
+}: {
+  heights: readonly number[];
+  label: string;
+}) {
   const c = useColors(),
     quiet = useQuietMotion(),
     opacity = useSharedValue(0.6);
   useEffect(() => {
-    opacity.value = quiet
-      ? 0.6
-      : withRepeat(withTiming(0.95, { duration: 950 }), -1, true);
+    opacity.set(
+      quiet ? 0.6 : withRepeat(withTiming(0.95, { duration: 950 }), -1, true),
+    );
     return () => cancelAnimation(opacity);
   }, [opacity, quiet]);
-  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
   return (
-    <View
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel={label}
-    >
+    <View accessible accessibilityRole="progressbar" accessibilityLabel={label}>
       <Animated.View style={[{ gap: spacing.md }, style]}>
         {heights.map((height, index) => (
           <View
@@ -47,49 +48,43 @@ export function Skeleton({ heights, label }: { heights: readonly number[]; label
   );
 }
 
-// Match the native launch screen while the hub reads its saved preferences.
-const launchArtwork = {
-  light: { background: "#F6F5EB", image: require("../../assets/brand/launch/light.png") },
-  dark: { background: "#153B32", image: require("../../assets/brand/launch/dark.png") },
+// Match the incoming route while fonts, local data or a route chunk are
+// unavailable. Cached screens render immediately, with no artificial delay.
+const shapes: Record<string, [string, number[]]> = {
+  index: ["Today", [36, 100, 166, 96]],
+  apps: ["Apps", [36, 78, 78, 78, 78]],
+  insights: ["Insights", [36, 218, 138, 180]],
+  settings: ["Settings", [36, 64, 144, 112]],
+  reminders: ["Reminders", [36, 108, 68, 68, 68]],
+  edit: ["Reminder", [36, 126, 166, 48]],
+  water: ["Water", [36, 48, 196, 192]],
+  wellbeing: ["Digital Wellbeing", [36, 48, 164, 148]],
+  notes: ["Notes", [50, 36, 128, 110, 100]],
+  note: ["Note", [40, 28, 14, 14, 14, 14]],
 };
-
-export function LoadingHome() {
-  const artwork = launchArtwork[useColorScheme() === "dark" ? "dark" : "light"];
-  const { width, height } = useWindowDimensions();
-  const size = Math.max(0, Math.min(176, width - 32, height - 32));
-  const quiet = useQuietMotion();
-  const progress = useSharedValue(quiet ? 1 : 0);
-
-  useEffect(() => {
-    progress.value = quiet ? 1 : withTiming(1, {
-      duration: 180,
-      easing: Easing.out(Easing.cubic),
-      reduceMotion: ReduceMotion.System,
-    });
-    return () => cancelAnimation(progress);
-  }, [progress, quiet]);
-
-  const reveal = useAnimatedStyle(() => ({
-    opacity: 0.94 + 0.06 * progress.value,
-    transform: [{ scale: 0.985 + 0.015 * progress.value }],
-  }));
-
+export function ScreenSkeleton({ route = "index" }: { route?: string }) {
+  const c = useColors();
+  const { width } = useWindowDimensions();
+  const page = route.includes("/settings/")
+    ? "settings"
+    : (route.split("/").pop()?.split(".")[0] ?? "");
+  const [name, heights] = shapes[page] ?? shapes.index;
   return (
-    <View
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel="Opening Minimal Productivity Hub"
-      style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: artwork.background }}
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: c.bg, overflow: "hidden" }}
     >
-      <Animated.View style={quiet ? undefined : reveal}>
-        <Image
-          accessible={false}
-          source={artwork.image}
-          resizeMode="contain"
-          fadeDuration={0}
-          style={{ width: size, height: size }}
-        />
-      </Animated.View>
-    </View>
+      <View
+        style={{
+          width: "100%",
+          alignSelf: "center",
+          maxWidth:
+            page === "note" || page === "edit" ? layout.formWidth : 1000,
+          padding: width < 600 ? spacing.lg : spacing.xxl,
+          gap: spacing.xl,
+        }}
+      >
+        <Skeleton label={"Loading " + name} heights={heights} />
+      </View>
+    </SafeAreaView>
   );
 }

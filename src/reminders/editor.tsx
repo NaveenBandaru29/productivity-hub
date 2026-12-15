@@ -1,5 +1,5 @@
 import { useKeyboardField } from "../hub/keyboard-scroll";
-import { Reveal } from "../hub/motion";
+import { Reveal, Touch } from "../hub/motion";
 import { RepeatFields, repeatLabels } from "./repeat-fields";
 import { quickAdd } from "./quick-add";
 import React, { useRef, useState } from "react";
@@ -10,12 +10,14 @@ import { useHub, useTimeFormat, write } from "../hub/storage";
 import { selectReminders, eventRow } from "./records";
 import type { Row as StoredRow } from "../hub/backup";
 import { requestAlerts } from "../hub/notifications";
-import { Page, Panel, Field, Btn, IconTile, Row, Label, useColors } from "../hub/ui";
+import { Page, Panel, Field, Btn, Row, Label, run, useColors } from "../hub/ui";
 import { usePopup } from "../hub/popup";
 import { formatDate } from "../hub/format-date";
 import { formatTime } from "../hub/format-time";
-import type { IconName } from "../hub/icons";
-import { spacing, typography } from "../hub/design";
+import { SymbolIcon } from "../hub/symbols";
+import { HeaderControl, OptionButton, ScheduleRow } from "./reminder-controls";
+import { PickerButton } from "../hub/picker-button";
+import { layout, spacing, typography } from "../hub/design";
 import { Picker } from "../hub/picker";
 import { ToggleSwitch } from "../hub/toggle-switch";
 import { saveReminder, remove } from "./actions";
@@ -30,46 +32,24 @@ import {
   dateSchema,
 } from "./model";
 function ReminderTitleInput(props: React.ComponentProps<typeof TextInput>) {
-  const { ref: fieldRef, reveal, blur } = useKeyboardField<React.ComponentRef<typeof TextInput>>();
+  const {
+    ref: fieldRef,
+    reveal,
+    blur,
+  } = useKeyboardField<React.ComponentRef<typeof TextInput>>();
   return (
     <TextInput
       {...props}
       ref={fieldRef}
-      onFocus={event => { reveal(); props.onFocus?.(event); }}
-      onBlur={event => { blur(); props.onBlur?.(event); }}
-    />
-  );
-}
-
-function ScheduleRow({
-  icon,
-  label,
-  children,
-}: {
-  icon: IconName;
-  label: string;
-  children: React.ReactNode;
-}) {
-  const c = useColors();
-  return (
-    <View
-              style={{
-        flexDirection: "row",
-        flexWrap: "wrap",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 8,
-        minHeight: 54,
+      onFocus={(event) => {
+        reveal();
+        props.onFocus?.(event);
       }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
-        <IconTile icon={icon} size={32} />
-        <Text style={{ color: c.fg, ...typography.bodyStrong }}>
-          {label}
-        </Text>
-      </View>
-      {children}
-    </View>
+      onBlur={(event) => {
+        blur();
+        props.onBlur?.(event);
+      }}
+    />
   );
 }
 
@@ -132,6 +112,8 @@ export function Editor() {
   }
   function isDirty() {
     return (
+      (newList && !!listName.trim()) ||
+      (quick && !!text.trim()) ||
       JSON.stringify(details) !== initial.current.details ||
       JSON.stringify(rule) !== initial.current.rule
     );
@@ -222,187 +204,219 @@ export function Editor() {
         }
       >
         <Panel title={item.details.title}>
-        <Row>
-        {[5, 10, 15].map((minutes) => (
-          <Btn
-            key={minutes}
-            title={minutes + " minutes"}
-            disabled={busy}
-            onPress={() =>
-              guarded(async () => {
-                await write([
-                  eventRow({
-                    ...(item.event ??
-                      emptyEvent(item.series.id, item.original)),
-                    snooze: Date.now() + minutes * 60000,
-                  }),
-                ]);
-                close();
-              })
-            }
-          />
-        ))}
-        </Row>
+          <Row>
+            {[5, 10, 15].map((minutes) => (
+              <Btn
+                key={minutes}
+                title={minutes + " minutes"}
+                disabled={busy}
+                onPress={() =>
+                  guarded(async () => {
+                    await write([
+                      eventRow({
+                        ...(item.event ??
+                          emptyEvent(item.series.id, item.original)),
+                        snooze: Date.now() + minutes * 60000,
+                      }),
+                    ]);
+                    close();
+                  })
+                }
+              />
+            ))}
+          </Row>
         </Panel>
       </Page>
     );
   return (
     <Page
+      compact
       narrow
+      fillScroll
       eyebrow={item ? "Reminders · Edit" : "Reminders · New"}
       title={item ? "Edit reminder" : "New reminder"}
       headerAction={
-        <Btn title="Close reminder" icon="close" iconOnly onPress={close} />
+        <HeaderControl
+          label="Close reminder"
+          icon="close"
+          onPress={() => close()}
+        />
       }
     >
-      <Panel plain>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: spacing.sm }}>
-          <Label small>Details</Label>
-          <Row>
+      <View style={{ gap: spacing.sm }}>
+        <View style={styles.detailsBar}>
+          <Text style={[typography.label, { color: c.muted }]}>Details</Text>
+          <View style={styles.tools}>
             {!item && (
-              <Btn
-                icon="quick"
-                quiet
-                title="Quick Add"
-                selected={quick}
+              <Touch
+                accessibilityRole="button"
+                accessibilityLabel="Quick Add"
+                accessibilityState={{ expanded: quick }}
                 onPress={() => setQuick(!quick)}
-              />
+                style={styles.quick}
+              >
+                <SymbolIcon name="bolt" size={16} color={c.accent} />
+                <Text style={[typography.label, { color: c.accent }]}>
+                  Quick Add
+                </Text>
+              </Touch>
             )}
-            <Btn
-              icon="star"
-              quiet
-              iconOnly
-              title={details.star ? "Unstar reminder" : "Star reminder"}
-              selected={details.star}
+            <Touch
+              accessibilityRole="button"
+              tooltip
+              accessibilityLabel={
+                details.star ? "Unstar reminder" : "Star reminder"
+              }
+              feedback
+              accessibilityState={{ selected: details.star }}
               onPress={() => field("star", !details.star)}
-            />
-          </Row>
+              style={styles.star}
+            >
+              <SymbolIcon
+                name={details.star ? "star" : "starOutline"}
+                size={20}
+                color={details.star ? c.accent : c.muted}
+              />
+            </Touch>
+          </View>
         </View>
-        {quick && (
-          <Reveal style={{ gap: 8 }}>
-            <Field
-              autoFocus
-              label="Quick Add"
-              placeholder="Pay rent tomorrow at 9 AM"
-              value={text}
-              onChangeText={setText}
-            />
-            <Btn
-              title="Preview in form"
-              icon="arrow"
-              disabled={!text.trim()}
-              onPress={() => {
-                set((v) => ({ ...v, ...quickAdd(text, selected, today) }));
-                setQuick(false);
-                setTitleError(false);
-              }}
-            />
-          </Reveal>
-        )}
-        <ReminderTitleInput
-          accessibilityLabel="Title"
-          autoCapitalize="sentences"
-          onFocus={() => { setTitleFocused(true); }}
-          onBlur={() => { setTitleFocused(false); }}
-          autoFocus={!item}
-          placeholder="Reminder title"
-          placeholderTextColor={c.muted}
-          value={details.title}
-          onChangeText={(value) => {
-            field("title", value);
-            setTitleError(false);
-          }}
-          style={{
-            color: c.fg,
-            ...typography.section,
-            minHeight: 50,
-            paddingVertical: 8,
-            paddingHorizontal: 2,
-            borderBottomWidth: 1,
-            outlineWidth: titleFocused ? 2 : 0,
-            outlineOffset: 2,
-            outlineStyle: "solid",
-            outlineColor: titleError ? c.danger : c.accent,
-            borderColor: titleError
-              ? c.danger
-              : titleFocused
-                ? c.accent
-                : c.border,
-          }}
-        />
-        {titleError && (
-          <Text accessibilityRole="alert" style={{ color: c.danger }}>
-            Give this reminder a title before saving.
-          </Text>
-        )}
-        <Row>
-          <Btn
-            icon="note"
-            title="Note"
-            selected={note}
-            onPress={() => showNote(!note)}
-          />
-          <Btn
-            icon="list"
-            title={listLabel}
-            hint="Choose list"
-            selected={showLists || !!details.list || newList}
-            onPress={() => setShowLists(!showLists)}
-          />
-        </Row>
-        {note && (
-          <Reveal>
-            <Field
-              label="Note"
-              multiline
-              placeholder="Add a detail…"
-              value={details.note}
-              onChangeText={(v) => field("note", v)}
-            />
-          </Reveal>
-        )}
-        {showLists && (
-          <Reveal style={{ gap: 8 }}>
-            <Row>
+        <View
+          style={[
+            styles.card,
+            styles.details,
+            { backgroundColor: c.surface, borderColor: c.border },
+          ]}
+        >
+          {quick && (
+            <Reveal style={{ gap: 8 }}>
+              <Field
+                autoFocus
+                label="Quick Add"
+                placeholder="Pay rent tomorrow at 9 AM"
+                value={text}
+                onChangeText={setText}
+              />
               <Btn
-                title="No list"
-                selected={!details.list && !newList}
+                title="Preview in form"
+                icon="arrow"
+                disabled={!text.trim()}
                 onPress={() => {
-                  field("list", null);
-                  setNewList(false);
+                  set((v) => ({ ...v, ...quickAdd(text, selected, today) }));
+                  setQuick(false);
+                  setTitleError(false);
                 }}
               />
-              {rows.map(
-                (r) =>
-                  r.kind === "reminders.list" &&
-                  !r.deleted && (
-                    <Btn
-                      key={r.id}
-                      title={r.value.name}
-                      selected={!newList && details.list === r.id}
-                      onPress={() => {
-                        field("list", r.id);
-                        setNewList(false);
-                      }}
-                    />
-                  ),
-              )}
-              <Btn
-                title="New list"
-                selected={newList}
-                onPress={() => setNewList(!newList)}
-              />
-            </Row>
-            {newList && (
+            </Reveal>
+          )}
+          <ReminderTitleInput
+            accessibilityLabel="Title"
+            autoCapitalize="sentences"
+            onFocus={() => {
+              setTitleFocused(true);
+            }}
+            onBlur={() => {
+              setTitleFocused(false);
+            }}
+            autoFocus={!item}
+            placeholder="Reminder title"
+            placeholderTextColor={c.muted}
+            value={details.title}
+            onChangeText={(value) => {
+              field("title", value);
+              setTitleError(false);
+            }}
+            style={{
+              color: c.fg,
+              ...typography.body,
+              fontSize: 14,
+              backgroundColor: c.wash,
+              minHeight: 46,
+              paddingVertical: spacing.sm,
+              paddingHorizontal: spacing.md,
+              borderWidth: 1,
+              borderRadius: layout.controlRadius,
+              outlineWidth: 0,
+              borderColor: titleError
+                ? c.danger
+                : titleFocused
+                  ? c.accent
+                  : c.border,
+            }}
+          />
+          {titleError && (
+            <Text accessibilityRole="alert" style={{ color: c.danger }}>
+              Give this reminder a title before saving.
+            </Text>
+          )}
+          <View style={styles.tools}>
+            <OptionButton
+              icon="description"
+              title="Note"
+              active={note || !!details.note}
+              onPress={() => showNote(!note)}
+            />
+            <OptionButton
+              icon="checklist"
+              title={listLabel}
+              label="Choose list"
+              active={showLists || !!details.list || newList}
+              onPress={() => setShowLists(!showLists)}
+            />
+          </View>
+          {note && (
+            <Reveal>
               <Field
-                label="New list name"
-                value={listName}
-                onChangeText={setName}
+                label="Note"
+                multiline
+                placeholder="Add a detail…"
+                value={details.note}
+                onChangeText={(v) => field("note", v)}
               />
-            )}
-          </Reveal>
-        )}
-      </Panel>
+            </Reveal>
+          )}
+          {showLists && (
+            <Reveal style={{ gap: 8 }}>
+              <Row>
+                <Btn
+                  title="No list"
+                  selected={!details.list && !newList}
+                  onPress={() => {
+                    field("list", null);
+                    setNewList(false);
+                  }}
+                />
+                {rows.map(
+                  (r) =>
+                    r.kind === "reminders.list" &&
+                    !r.deleted && (
+                      <Btn
+                        key={r.id}
+                        title={r.value.name}
+                        selected={!newList && details.list === r.id}
+                        onPress={() => {
+                          field("list", r.id);
+                          setNewList(false);
+                        }}
+                      />
+                    ),
+                )}
+                <Btn
+                  title="New list"
+                  selected={newList}
+                  onPress={() => setNewList(!newList)}
+                />
+              </Row>
+              {newList && (
+                <Field
+                  label="New list name"
+                  value={listName}
+                  onChangeText={setName}
+                />
+              )}
+            </Reveal>
+          )}
+        </View>
+      </View>
       {item && item.series.rule.kind !== "once" && (
         <>
           <Label small>Apply changes to</Label>
@@ -420,122 +434,185 @@ export function Editor() {
           </Row>
         </>
       )}
-      <Panel title="Schedule">
-        <ScheduleRow icon="calendar" label="Date">
-          <Picker
-            mode="date"
-            value={details.date}
-            onChange={(v) => field("date", v)}
-          />
-        </ScheduleRow>
+      <View style={{ gap: spacing.sm }}>
+        <Text
+          accessibilityRole="header"
+          style={[
+            typography.subheading,
+            { color: c.fg, paddingHorizontal: spacing.xs },
+          ]}
+        >
+          Schedule
+        </Text>
         <View
-          style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border }}
-        />
-        <ScheduleRow icon="light" label="All day">
-          <ToggleSwitch
-            label="All day"
-            value={!details.time}
-            onValueChange={(allDay) => field("time", allDay ? null : "09:00")}
-          />
-        </ScheduleRow>
-        {details.time && (
-          <Reveal>
-            <ScheduleRow icon="time" label="Time">
-              <Picker
-                mode="time"
-                value={details.time}
-                onChange={(v) => field("time", v)}
-              />
-            </ScheduleRow>
-          </Reveal>
-        )}
-        {repeatEditable && (
-          <>
-            <View
-          style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border }}
-        />
-            <ScheduleRow icon="repeat" label="Repeat">
-              <Btn
-                title={repeatLabels[rule.kind]}
-                hint="Change repeat schedule"
-                icon={showRepeat ? "up" : "down"}
-                onPress={() => setShowRepeat(!showRepeat)}
-              />
-            </ScheduleRow>
-            {showRepeat && (
-              <Reveal style={{ gap: 8 }}>
-                <RepeatFields
-                  rule={rule}
-                  date={details.date}
-                  onChange={setRule}
+          style={[
+            styles.card,
+            { backgroundColor: c.surface, borderColor: c.border },
+          ]}
+        >
+          <ScheduleRow first icon="calendar" label="Date">
+            <Picker
+              compact
+              mode="date"
+              value={details.date}
+              onChange={(v) => field("date", v)}
+            />
+          </ScheduleRow>
+          <ScheduleRow icon="sun" label="All day">
+            <ToggleSwitch
+              label="All day"
+              value={!details.time}
+              onValueChange={(allDay) => field("time", allDay ? null : "09:00")}
+            />
+          </ScheduleRow>
+          {details.time && (
+            <Reveal>
+              <ScheduleRow icon="clock" label="Time">
+                <Picker
+                  compact
+                  mode="time"
+                  value={details.time}
+                  onChange={(v) => field("time", v)}
                 />
-              </Reveal>
-            )}
-          </>
-        )}
-      </Panel>
-      <Btn
-        primary
-        icon="check"
-        title={busy ? "Saving…" : "Save reminder"}
-        disabled={busy}
-        onPress={() => guarded(save)}
-      />
-      {item && (
-        <Btn
-          icon="delete"
-          danger
-          quiet
-          title="Delete reminder"
+              </ScheduleRow>
+            </Reveal>
+          )}
+          {repeatEditable && (
+            <>
+              <ScheduleRow icon="repeat" label="Repeat">
+                <PickerButton
+                  compact
+                  title={repeatLabels[rule.kind]}
+                  hint="Change repeat schedule"
+                  expanded={showRepeat}
+                  onPress={() => setShowRepeat(!showRepeat)}
+                />
+              </ScheduleRow>
+              {showRepeat && (
+                <Reveal
+                  style={{
+                    gap: spacing.sm,
+                    padding: spacing.md,
+                    borderTopWidth: 1,
+                    borderColor: c.divider,
+                  }}
+                >
+                  <RepeatFields
+                    rule={rule}
+                    date={details.date}
+                    onChange={setRule}
+                  />
+                </Reveal>
+              )}
+            </>
+          )}
+        </View>
+      </View>
+      <View style={{ marginTop: "auto", gap: spacing.sm }}>
+        <Touch
+          feedback
+          accessibilityRole="button"
+          accessibilityLabel="Save reminder"
+          accessibilityState={{ disabled: busy, busy }}
           disabled={busy}
-          onPress={() =>
-            void confirm({
-              tone: "danger",
-              icon: "delete",
-              title:
-                scope === "future"
-                  ? "Delete this and future reminders?"
-                  : "Delete this reminder?",
-              description:
-                scope === "future"
-                  ? "Every occurrence from this date forward will be removed. This cannot be undone."
-                  : "This occurrence will be removed. This cannot be undone.",
-              details: [
-                { label: "Reminder", value: item.details.title },
-                {
-                  label: "Date",
-                  value:
-                    formatDate(item.details.date) +
-                    (item.details.time
-                      ? " · " + formatTime(item.details.time, timeFormat)
-                      : " · All day"),
+          onPress={() => run(() => guarded(save))}
+          style={[styles.save, { backgroundColor: c.selected }]}
+        >
+          <SymbolIcon name="check" size={18} color={c.onSelected} />
+          <Text
+            style={[typography.button, { color: c.onSelected, flexShrink: 1 }]}
+          >
+            {busy ? "Saving…" : "Save reminder"}
+          </Text>
+        </Touch>
+        {item && (
+          <Btn
+            icon="delete"
+            danger
+            quiet
+            title="Delete reminder"
+            disabled={busy}
+            onPress={() =>
+              void confirm({
+                tone: "danger",
+                icon: "delete",
+                title:
+                  scope === "future"
+                    ? "Delete this and future reminders?"
+                    : "Delete this reminder?",
+                description:
+                  scope === "future"
+                    ? "Every occurrence from this date forward will be removed. This cannot be undone."
+                    : "This occurrence will be removed. This cannot be undone.",
+                details: [
+                  { label: "Reminder", value: item.details.title },
+                  {
+                    label: "Date",
+                    value:
+                      formatDate(item.details.date) +
+                      (item.details.time
+                        ? " · " + formatTime(item.details.time, timeFormat)
+                        : " · All day"),
+                  },
+                  {
+                    label: "Repeats",
+                    value: repeatLabels[item.series.rule.kind],
+                  },
+                  ...(scope === "future"
+                    ? [
+                        {
+                          label: "Applies to",
+                          value: "This and all future reminders",
+                        },
+                      ]
+                    : []),
+                ],
+                confirmLabel:
+                  scope === "future"
+                    ? "Delete future reminders"
+                    : "Delete reminder",
+                cancelLabel: "Keep reminder",
+                onConfirm: async () => {
+                  await remove(item, scope);
+                  close(true);
                 },
-                {
-                  label: "Repeats",
-                  value: repeatLabels[item.series.rule.kind],
-                },
-                ...(scope === "future"
-                  ? [
-                      {
-                        label: "Applies to",
-                        value: "This and all future reminders",
-                      },
-                    ]
-                  : []),
-              ],
-              confirmLabel:
-                scope === "future"
-                  ? "Delete future reminders"
-                  : "Delete reminder",
-              cancelLabel: "Keep reminder",
-              onConfirm: async () => {
-                await remove(item, scope);
-                close(true);
-              },
-            })
-          }
-        />
-      )}
+              })
+            }
+          />
+        )}
+      </View>
     </Page>
   );
 }
+
+const styles = StyleSheet.create({
+  detailsBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    paddingStart: 4,
+    marginTop: -12,
+    marginBottom: -8,
+  },
+  tools: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  quick: { flexDirection: "row", minHeight: 44, gap: 4, alignItems: "center" },
+  star: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  card: { borderWidth: 1, borderRadius: layout.radius, overflow: "hidden" },
+  details: { padding: spacing.lg, gap: spacing.md },
+  save: {
+    minHeight: 44,
+    borderRadius: 24,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+});

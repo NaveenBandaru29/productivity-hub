@@ -1,3 +1,6 @@
+import { linesOf } from "./document";
+import { ActionSheet } from "../hub/action-sheet";
+import { MediaChoices } from "./attachments";
 import React, { useCallback, useMemo, useState } from "react";
 import {
   StyleSheet,
@@ -5,15 +8,16 @@ import {
   View,
   useWindowDimensions,
   Platform,
+  ScrollView,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { KeyboardScroll } from "../hub/keyboard-scroll";
 import { router, useFocusEffect } from "expo-router";
 import {
   Btn,
   EmptyState,
   Field,
-  GroupLabel,
   Label,
-  Page,
   Panel,
   Row,
   useColors,
@@ -50,140 +54,190 @@ const icons: Record<Collection, IconName> = {
 };
 const compose = () => router.push("/note");
 
-function Flags({
-  pinned,
-  favorite,
-  reminded,
-}: {
-  pinned: boolean;
-  favorite: boolean;
-  reminded: boolean;
-}) {
-  const c = useColors();
-  if (!pinned && !favorite && !reminded) return null;
-  return (
-    <View style={[paper.centered, { gap: 6 }]}>
-      {pinned && <Icon name="pin" color={c.accent} size={14} />}
-      {favorite && <Icon name="star" color={c.accent} size={14} />}
-      {reminded && <Icon name="bell" color={c.accent} size={14} />}
-    </View>
-  );
-}
-
 function Card({
   item,
   reminded,
   compact,
   onActions,
 }: {
-  onActions: () => void;
   item: NoteRow;
   reminded: boolean;
   compact: boolean;
+  onActions: () => void;
 }) {
   const c = useColors(),
     n = item.value;
   const title = titleOf(n);
-  const preview = (
-    n.title.trim() ? n.body : n.body.trim().split("\n").slice(1).join("\n")
-  )
-    .replace(/^- \[([ x])\] /gm, (_, mark) => (mark === "x" ? "☑ " : "☐ "))
-    .replace(/^# /gm, "")
-    .replace(/\*\*(.+?)\*\*/g, "$1");
-  const tint = noteTint(n.color, c.dark, c.surface);
+  const lines = linesOf(n.body)
+    .filter((l) => l.text.trim())
+    .slice(n.title.trim() ? 0 : 1)
+    .slice(0, compact ? 1 : 4);
+  const flags = [
+    n.pinned && "pin",
+    n.favorite && "star",
+    reminded && "bell",
+    n.quick && "pen",
+    n.attachments?.[0]?.kind,
+  ] as const;
+  return (
+    <View
+      style={{
+        backgroundColor: noteTint(n.color, c.dark, c.surface),
+        borderWidth: 1,
+        borderColor: c.divider,
+        borderRadius: layout.radius,
+      }}
+    >
+      <Touch
+        accessibilityRole="button"
+        accessibilityLabel={"Open " + title}
+        accessibilityHint="Hold to show note actions"
+        onLongPress={onActions}
+        onPress={() =>
+          router.push({ pathname: "/note", params: { id: item.id } })
+        }
+        style={{ padding: compact ? 12 : 14, gap: 9 }}
+      >
+        <View
+          style={{
+            ...paper.centered,
+            paddingEnd: 25,
+            gap: 4,
+            flexWrap: "wrap",
+          }}
+        >
+          <Text
+            numberOfLines={3}
+            style={[
+              typography.subheading,
+              { flexGrow: 1, flexShrink: 1, color: c.fg },
+            ]}
+          >
+            {title}
+          </Text>
+          {flags.map(
+            (icon) =>
+              icon && <Icon key={icon} name={icon} size={14} color={c.muted} />,
+          )}
+        </View>
+        {lines.length > 0 && (
+          <View style={{ gap: 4 }}>
+            {lines.map((line, i) => {
+              const check = line.checked !== undefined;
+              return (
+                <View key={i} style={paper.centered}>
+                  {check && (
+                    <View
+                      style={{
+                        width: 13,
+                        height: 13,
+                        borderWidth: 1,
+                        borderColor: c.muted,
+                        borderRadius: 2,
+                      }}
+                    >
+                      {line.checked && (
+                        <Icon name="check" size={11} color={c.accent} />
+                      )}
+                    </View>
+                  )}
+                  <Text
+                    numberOfLines={compact ? 1 : 4}
+                    style={[
+                      typography.caption,
+                      {
+                        flex: 1,
+                        color: c.fg,
+                        textDecorationLine: line.checked
+                          ? "line-through"
+                          : "none",
+                      },
+                    ]}
+                  >
+                    {(line.prefix ?? "") + line.text}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        )}
+        <View style={paper.spread}>
+          {n.labels.map((l) => (
+            <Text
+              key={l}
+              numberOfLines={1}
+              style={[
+                typography.label,
+                {
+                  maxWidth: "100%",
+                  color: c.fg,
+                  backgroundColor: c.surface,
+                  paddingHorizontal: 8,
+                  paddingVertical: 2,
+                  borderRadius: 12,
+                },
+              ]}
+            >
+              #{l}
+            </Text>
+          ))}
+          <Text style={[typography.numeric, { fontSize: 10, color: c.muted }]}>
+            {formatDate(new Date(item.updated))}
+          </Text>
+        </View>
+      </Touch>
+      <View style={{ position: "absolute", right: 0, top: 0 }}>
+        <PaperAction
+          label={"Actions for " + title}
+          icon="more"
+          onPress={onActions}
+        />
+      </View>
+    </View>
+  );
+}
+
+function Chip({
+  title,
+  icon,
+  active,
+  onPress,
+}: {
+  title: string;
+  icon?: IconName;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const c = useColors();
   return (
     <Touch
       accessibilityRole="button"
-      accessibilityLabel={"Open " + title}
-      accessibilityHint="Hold to show note actions"
-      onLongPress={onActions}
-      onPress={() =>
-        router.push({ pathname: "/note", params: { id: item.id } })
-      }
-      style={{
-        padding: compact ? spacing.md + 2 : spacing.lg,
-        borderRadius: 18,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: c.border,
-        backgroundColor: tint,
-        gap: 8,
-        flexGrow: 1,
-        minHeight: compact ? 0 : 154,
-        boxShadow: shadow.card,
-      }}
+      accessibilityLabel={title}
+      accessibilityState={{ selected: active }}
+      feedback
+      onPress={onPress}
+      style={{ minHeight: 44, justifyContent: "center" }}
     >
-      <View style={paper.spread}>
-        <View style={[paper.centered, { gap: 6 }]}>
-          {n.quick && (
-            <View
-              style={{
-                backgroundColor: c.surface,
-                width: 30,
-                height: 30,
-                borderRadius: 10,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon name="pen" color={c.accent} size={16} />
-            </View>
-          )}
-          <Flags pinned={n.pinned} favorite={n.favorite} reminded={reminded} />
-        </View>
+      <View
+        style={{
+          ...paper.centered,
+          gap: 5,
+          backgroundColor: active ? c.tint : c.surface,
+          borderWidth: 1,
+          borderColor: active ? c.accent : c.border,
+          paddingHorizontal: 12,
+          paddingVertical: 8,
+          borderRadius: 24,
+        }}
+      >
+        {icon && (
+          <Icon name={icon} size={14} color={active ? c.accent : c.muted} />
+        )}
         <Text
-          style={[
-            typography.caption,
-            {
-              color: c.muted,
-              paddingEnd: 36,
-              fontVariant: ["tabular-nums"],
-            },
-          ]}
-        >
-          {formatDate(new Date(item.updated))}
-        </Text>
-      </View>
-      <View style={{ gap: 5, flex: 1, minWidth: 0 }}>
-        <Text
-          numberOfLines={compact ? 2 : 3}
-          style={[
-            styles.cardTitle,
-            { color: c.fg, paddingEnd: 34 },
-          ]}
+          style={[typography.label, { color: active ? c.accent : c.muted }]}
         >
           {title}
         </Text>
-        {!!preview && (
-          <Text
-            numberOfLines={compact ? 1 : 3}
-            style={[typography.caption, { color: c.muted }]}
-          >
-            {preview}
-          </Text>
-        )}
-        {!!n.labels.length && (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
-            {n.labels.map((label) => (
-              <Text
-                key={label}
-                numberOfLines={1}
-                style={[
-                  typography.caption,
-                  {
-                    maxWidth: "100%",
-                    backgroundColor: c.surface,
-                    color: c.accent,
-                    borderRadius: 8,
-                    paddingHorizontal: 8,
-                    paddingVertical: 2,
-                  },
-                ]}
-              >
-                #{label}
-              </Text>
-            ))}
-          </View>
-        )}
       </View>
     </Touch>
   );
@@ -201,6 +255,9 @@ export default function Library() {
   const [label, setLabel] = useState(""),
     [search, setSearch] = useState(""),
     [filters, setFilters] = useState(false);
+  const [media, setMedia] = useState(false);
+  const [capture, setCapture] = useState(false);
+  const scroll = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [actionNote, setActionNote] = useState<NoteRow | null>(null);
   const saved = useMemo(() => {
     const row = rows.find(
@@ -245,12 +302,18 @@ export default function Library() {
     [notes, collection, search, label, order, reminded],
   );
   const sections = useMemo(() => {
-    if (collection !== "All notes" || !found.some((item) => item.value.pinned)) {
+    if (
+      collection !== "All notes" ||
+      !found.some((item) => item.value.pinned)
+    ) {
       return [{ heading: "", items: found }];
     }
     return [
       { heading: "Pinned", items: found.filter((item) => item.value.pinned) },
-      { heading: "Other notes", items: found.filter((item) => !item.value.pinned) },
+      {
+        heading: "Other notes",
+        items: found.filter((item) => !item.value.pinned),
+      },
     ].filter((section) => section.items.length > 0);
   }, [collection, found]);
   const [measured, setMeasured] = useState(0);
@@ -276,6 +339,9 @@ export default function Library() {
       function key(e: KeyboardEvent) {
         if (
           actionNote ||
+          menu ||
+          filters ||
+          media ||
           e.defaultPrevented ||
           e.altKey ||
           e.metaKey ||
@@ -296,28 +362,31 @@ export default function Library() {
       }
       window.addEventListener("keydown", key);
       return () => window.removeEventListener("keydown", key);
-    }, [actionNote]),
+    }, [actionNote, menu, filters, media]),
   );
   const navigation = (
     <View
-      style={[
-        styles.nav,
-        { backgroundColor: c.surface, borderColor: c.border },
-      ]}
+      style={
+        wide
+          ? [styles.nav, { backgroundColor: c.surface, borderColor: c.border }]
+          : undefined
+      }
     >
-      <Text
-        style={[
-          typography.eyebrow,
-          {
-            color: c.muted,
-            textTransform: "uppercase",
-            paddingHorizontal: spacing.sm,
-            paddingVertical: spacing.sm,
-          },
-        ]}
-      >
-        Notebook
-      </Text>
+      {wide && (
+        <Text
+          style={[
+            typography.eyebrow,
+            {
+              color: c.muted,
+              textTransform: "uppercase",
+              paddingHorizontal: spacing.sm,
+              paddingVertical: spacing.sm,
+            },
+          ]}
+        >
+          Notebook
+        </Text>
+      )}
       {collections.map((name) => (
         <Btn
           key={name}
@@ -328,12 +397,7 @@ export default function Library() {
           onPress={() => change(name)}
         />
       ))}
-      <View
-        style={[
-          styles.navFoot,
-          { borderTopColor: c.border },
-        ]}
-      >
+      <View style={[styles.navFoot, { borderTopColor: c.border }]}>
         <Btn
           quiet
           title={c.dark ? "Use light theme" : "Use dark theme"}
@@ -346,269 +410,415 @@ export default function Library() {
           quiet
           title="Hub settings"
           icon="settings"
-          onPress={() => router.push("/(tabs)/settings")}
+          onPress={() => {
+            setMenu(false);
+            router.push("/(tabs)/settings");
+          }}
         />
       </View>
     </View>
   );
   return (
-    <Page
-      title="Notes"
-      eyebrow="Notebook"
-      description="A quiet place for thoughts, lists and plans."
-      headerAction={<Btn title="New note" primary icon="plus" onPress={compose} />}
-      onBack={() =>
-        router.canGoBack() ? router.back() : router.replace("/(tabs)/apps")
-      }
-    >
-      <View
-        style={{
-          flexDirection: wide ? "row" : "column",
-          gap: wide ? 24 : 12,
-          alignItems: "stretch",
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+      <KeyboardScroll
+        ref={scroll}
+        contentContainerStyle={{
+          width: "100%",
+          alignSelf: "center",
+          maxWidth: layout.maxWidth,
+          padding: spacing.lg,
+          paddingBottom: 40,
         }}
       >
-        {wide && <View style={{ width: 194 }}>{navigation}</View>}
-        <View style={{ minWidth: 0, flex: 1, gap: spacing.lg }}>
-          <View
-            style={[
-              styles.search,
-              {
-                backgroundColor: c.surface,
-                borderColor: c.border,
-                boxShadow: shadow.card,
-              },
-            ]}
-          >
-            <Icon name="search" size={18} color={c.muted} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Field
-                hideLabel
-                label="Search notes"
-                nativeID="notebook-search"
-                placeholder="Search notes"
-                value={search}
-                onChangeText={setSearch}
-                style={paper.field}
+        <View
+          style={{
+            flexDirection: wide ? "row" : "column",
+            gap: wide ? 24 : 12,
+            alignItems: "stretch",
+          }}
+        >
+          {wide && <View style={{ width: 194 }}>{navigation}</View>}
+          <View style={{ minWidth: 0, flex: 1, gap: spacing.lg }}>
+            <View
+              style={[
+                styles.search,
+                { backgroundColor: c.surface, borderColor: c.border },
+              ]}
+            >
+              <PaperAction
+                icon="previous"
+                label="Back to Apps"
+                onPress={() =>
+                  router.canGoBack()
+                    ? router.back()
+                    : router.replace("/(tabs)/apps")
+                }
               />
-            </View>
-            <PaperAction
-              label={label ? "#" + label : "Filter & sort"}
-              icon="settings"
-              selected={filters || !!label}
-              expanded={filters}
-              onPress={() => setFilters(!filters)}
-            />
-          </View>
-          {(collection === "All notes" || collection === "Quick Thoughts") && (
-            <QuickCapture
-              onSaved={() => {
-                setSearch("");
-                setLabel("");
-              }}
-            />
-          )}
-          <View style={paper.spread}>
-            <View style={[paper.centered, { gap: spacing.sm }]}>
-              {wide ? (
-                <Text
-                  accessibilityRole="header"
-                  style={[typography.section, { color: c.fg }]}
-                >
-                  {collection}
-                </Text>
-              ) : (
-                <Touch
-                  accessibilityRole="button"
-                  accessibilityLabel={collection}
-                  accessibilityState={{ expanded: menu }}
-                  onPress={() => setMenu(!menu)}
-                  style={{ ...paper.centered, minHeight: 44, gap: 6 }}
-                >
-                  <Text style={[typography.section, { color: c.fg }]}>
-                    {collection}
-                  </Text>
-                  <Icon name={menu ? "up" : "down"} size={17} color={c.muted} />
-                </Touch>
-              )}
-              <View
-                style={[
-                  styles.count,
-                  { backgroundColor: c.wash, borderColor: c.border },
-                ]}
-              >
-                <Text style={[typography.label, { color: c.accent }]}>
-                  {found.length}
-                </Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Field
+                  hideLabel
+                  label="Search notes"
+                  nativeID="notebook-search"
+                  placeholder="Search your notes"
+                  value={search}
+                  onChangeText={setSearch}
+                  style={[
+                    paper.field,
+                    { fontSize: 14, minHeight: 44, paddingVertical: 6 },
+                  ]}
+                />
               </View>
-            </View>
-            <View style={paper.toolbar}>
-              <PaperAction
-                label="Grid view"
-                icon="apps"
-                selected={view === "grid"}
-                onPress={() =>
-                  setSetting({ key: "notesLayout", view: "grid", sort: order })
-                }
-              />
-              <PaperAction
-                label="List view"
-                icon="list"
-                selected={view === "list"}
-                onPress={() =>
-                  setSetting({ key: "notesLayout", view: "list", sort: order })
-                }
-              />
-            </View>
-          </View>
-          {!wide && menu && navigation}
-          {filters && (
-            <Panel>
-              <Label bold>Sort by</Label>
-              <Row>
-                {sorts.map((s) => (
-                  <Btn
-                    key={s}
-                    title={s}
-                    selected={s === order}
-                    onPress={() =>
-                      setSetting({ key: "notesLayout", view, sort: s })
-                    }
-                  />
-                ))}
-              </Row>
-              {!!labels.length && (
-                <>
-                  <Label bold>Labels</Label>
-                  <Row>
-                    <Btn
-                      title="Any label"
-                      selected={!label}
-                      onPress={() => setLabel("")}
-                    />
-                    {labels.map((l) => (
-                      <Btn
-                        key={l}
-                        title={"#" + l}
-                        selected={label === l}
-                        onPress={() => setLabel(label === l ? "" : l)}
-                      />
-                    ))}
-                  </Row>
-                </>
+              {search !== "" && (
+                <PaperAction
+                  icon="close"
+                  label="Clear search"
+                  onPress={() => setSearch("")}
+                />
               )}
-            </Panel>
-          )}
-          <View
-            onLayout={(e) => setMeasured(e.nativeEvent.layout.width)}
-            style={{ gap: spacing.lg }}
-          >
-            {sections.map(({ heading, items }) => (
-              <View key={heading} style={{ gap: spacing.sm }}>
-                {!!heading && <GroupLabel>{heading}</GroupLabel>}
-                <View
-                  style={{
-                    flexDirection: "row",
-                    flexWrap: "wrap",
-                    gap: spacing.md,
-                  }}
-                >
-                  {items.map((item) => (
-                    <View
-                      key={item.id}
-                      style={{
-                        width:
-                          columns === 1
-                            ? "100%"
-                            : Math.floor(
-                                (measured - spacing.md * (columns - 1)) /
-                                  columns,
-                              ),
-                      }}
+              <PaperAction
+                icon={view === "grid" ? "list" : "apps"}
+                label={view === "grid" ? "List view" : "Grid view"}
+                onPress={() =>
+                  setSetting({
+                    key: "notesLayout",
+                    view: view === "grid" ? "list" : "grid",
+                    sort: order,
+                  })
+                }
+              />
+              <Touch
+                accessibilityRole="button"
+                tooltip={wide ? "Filter & sort" : "Notebook collections"}
+                accessibilityLabel={"Collections, " + found.length + " notes"}
+                accessibilityState={{ expanded: wide ? filters : menu }}
+                onPress={() => (wide ? setFilters(!filters) : setMenu(!menu))}
+                style={{
+                  width: 42,
+                  minHeight: 44,
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
+              >
+                <View style={[styles.count, { backgroundColor: c.selected }]}>
+                  <Text style={[typography.label, { color: c.onSelected }]}>
+                    {found.length}
+                  </Text>
+                </View>
+              </Touch>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              style={{ flexGrow: 0, marginVertical: -6 }}
+              contentContainerStyle={{ gap: 6 }}
+            >
+              <Chip
+                title="Notes"
+                icon="note"
+                active={collection === "All notes" && !label}
+                onPress={() => change("All notes")}
+              />
+              <Chip
+                title="Reminders"
+                icon="bell"
+                active={collection === "Reminders"}
+                onPress={() => change("Reminders")}
+              />
+              {[...new Set([...(label ? [label] : []), ...labels])].map((l) => (
+                <Chip
+                  key={l}
+                  title={"#" + l}
+                  active={l === label}
+                  onPress={() => setLabel(label === l ? "" : l)}
+                />
+              ))}
+            </ScrollView>
+            {capture && (
+              <QuickCapture
+                autoFocus
+                onSaved={() => {
+                  setSearch("");
+                  change("Quick Thoughts");
+                  setCapture(false);
+                }}
+              />
+            )}
+            <View
+              onLayout={(e) => setMeasured(e.nativeEvent.layout.width)}
+              style={{ gap: spacing.lg }}
+            >
+              {sections.map(({ heading, items }) => (
+                <View key={heading} style={{ gap: spacing.sm }}>
+                  <View style={paper.spread}>
+                    <Text
+                      accessibilityRole="header"
+                      style={[
+                        typography.eyebrow,
+                        { textTransform: "uppercase", color: c.muted },
+                      ]}
                     >
-                      <View style={{ flexGrow: 1 }}>
+                      {heading === "Other notes"
+                        ? "Others"
+                        : heading || collection}
+                    </Text>
+                    {items === sections[0].items && (
+                      <Text style={[typography.caption, { color: c.muted }]}>
+                        {collection} · {found.length}
+                      </Text>
+                    )}
+                  </View>
+                  <View
+                    style={{
+                      alignItems: "flex-start",
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      gap: spacing.md,
+                    }}
+                  >
+                    {items.map((item) => (
+                      <View
+                        key={item.id}
+                        style={{
+                          width:
+                            columns === 1 ||
+                            (items.length === 1 && heading === "Pinned")
+                              ? "100%"
+                              : Math.floor(
+                                  (measured - spacing.md * (columns - 1)) /
+                                    columns,
+                                ),
+                        }}
+                      >
                         <Card
                           compact={view === "list"}
                           item={item}
                           reminded={reminded.has(item.id)}
                           onActions={() => setActionNote(item)}
                         />
-                        <View style={{ position: "absolute", right: 2, top: 2 }}>
-                          <PaperAction
-                            label={"Actions for " + titleOf(item.value)}
-                            icon="more"
-                            expanded={actionNote?.id === item.id}
-                            onPress={() => setActionNote(item)}
-                          />
-                        </View>
                       </View>
-                    </View>
-                  ))}
+                    ))}
+                  </View>
                 </View>
-              </View>
-            ))}
-          </View>
-          {!found.length && (
-            <Reveal>
-              <Panel>
-                <EmptyState
-                  icon={search || label ? "search" : icons[collection]}
-                  title={
-                    search || label
-                      ? "No matching notes"
-                      : collection === "All notes"
-                        ? "Your notebook is ready"
-                        : "No notes here yet"
-                  }
-                  description={
-                    search || label
-                      ? "Try a different search or clear the label."
-                      : collection === "All notes"
-                        ? "Capture a thought above, start a note, or explore three editable examples."
-                        : (
-                            {
-                              Pinned: "Hold a note and choose Pin note to keep it here.",
-                              Favorites: "Star a note to find it here.",
-                              Reminders: "Add a reminder in the note editor.",
-                              Archive:
-                                "Archived notes stay here until you restore them.",
-                              Trash:
-                                "Deleted notes stay here until you restore or erase them.",
-                              "Quick Thoughts":
-                                "Save a thought using the capture field above.",
-                            } as Record<string, string>
-                          )[collection]
-                  }
-                  action={
-                    search || label ? (
-                      <Btn
-                        title="Clear filters"
-                        onPress={() => {
-                          setLabel("");
-                          setSearch("");
-                        }}
-                      />
-                    ) : (
-                      collection === "All notes" &&
-                      !rows.some((r) => r.kind === "notes.note") && (
+              ))}
+            </View>
+            {!found.length && (
+              <Reveal>
+                <Panel>
+                  <EmptyState
+                    icon={search || label ? "search" : icons[collection]}
+                    title={
+                      search || label
+                        ? "No matching notes"
+                        : collection === "All notes"
+                          ? "Your notebook is ready"
+                          : "No notes here yet"
+                    }
+                    description={
+                      search || label
+                        ? "Try a different search or clear the label."
+                        : collection === "All notes"
+                          ? "Capture a quick thought, start a note, or explore three editable examples."
+                          : (
+                              {
+                                Pinned:
+                                  "Hold a note and choose Pin note to keep it here.",
+                                Favorites: "Star a note to find it here.",
+                                Reminders: "Add a reminder in the note editor.",
+                                Archive:
+                                  "Archived notes stay here until you restore them.",
+                                Trash:
+                                  "Deleted notes stay here until you restore or erase them.",
+                                "Quick Thoughts":
+                                  "Save a thought using Quick Thought.",
+                              } as Record<string, string>
+                            )[collection]
+                    }
+                    action={
+                      search || label ? (
                         <Btn
-                          title="Add example notes"
-                          icon="note"
-                          onPress={addSamples}
+                          title="Clear filters"
+                          onPress={() => {
+                            setLabel("");
+                            setSearch("");
+                          }}
                         />
+                      ) : (
+                        collection === "All notes" &&
+                        !rows.some((r) => r.kind === "notes.note") && (
+                          <Btn
+                            title="Add example notes"
+                            icon="note"
+                            onPress={addSamples}
+                          />
+                        )
                       )
-                    )
-                  }
-                />
-              </Panel>
-            </Reveal>
-          )}
+                    }
+                  />
+                </Panel>
+              </Reveal>
+            )}
+          </View>
+        </View>
+        {found.length > 0 && (
+          <Text
+            style={[
+              typography.caption,
+              { color: c.muted, textAlign: "center", marginTop: 16 },
+            ]}
+          >
+            Everything stays on this device.
+          </Text>
+        )}
+      </KeyboardScroll>
+      {menu && !wide && (
+        <ActionSheet
+          title="Notebook collections"
+          closeLabel="Close collections"
+          onClose={() => setMenu(false)}
+        >
+          {navigation}
+        </ActionSheet>
+      )}
+      {filters && (
+        <ActionSheet
+          title="Filter & sort"
+          closeLabel="Close filters"
+          onClose={() => setFilters(false)}
+        >
+          <Label bold>Sort by</Label>
+          <Row>
+            {sorts.map((s) => (
+              <Btn
+                key={s}
+                title={s}
+                selected={s === order}
+                onPress={async () => {
+                  await setSetting({ key: "notesLayout", view, sort: s });
+                  setFilters(false);
+                }}
+              />
+            ))}
+          </Row>
+          <Label bold>Labels</Label>
+          <Row>
+            <Btn
+              title="All labels"
+              selected={!label}
+              onPress={() => setLabel("")}
+            />
+            {labels.map((l) => (
+              <Btn
+                key={l}
+                title={"#" + l}
+                selected={l === label}
+                onPress={() => setLabel(l === label ? "" : l)}
+              />
+            ))}
+          </Row>
+        </ActionSheet>
+      )}
+      {media && (
+        <ActionSheet
+          title="New media note"
+          closeLabel="Close attachment"
+          onClose={() => setMedia(false)}
+        >
+          <MediaChoices
+            choose={(tool) => {
+              setMedia(false);
+              router.push({ pathname: "/note", params: { media: tool } });
+            }}
+          />
+        </ActionSheet>
+      )}
+      <View
+        style={{
+          borderTopWidth: 1,
+          borderColor: c.divider,
+          backgroundColor: c.surface,
+        }}
+      >
+        <View
+          style={{
+            ...paper.spread,
+            width: "100%",
+            alignSelf: "center",
+            maxWidth: layout.maxWidth,
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+          }}
+        >
+          <View style={paper.toolbar}>
+            <PaperAction
+              label="New checklist"
+              icon="checklist"
+              onPress={() =>
+                router.push({ pathname: "/note", params: { checklist: "1" } })
+              }
+            />
+            <PaperAction
+              label="Quick Thought"
+              icon="pen"
+              expanded={capture}
+              onPress={() => {
+                setCapture(!capture);
+                scroll.current?.scrollTo({ y: 0, animated: false });
+              }}
+            />
+            <PaperAction
+              label="New media note"
+              icon="attach"
+              expanded={media}
+              selected={media}
+              onPress={() => setMedia(!media)}
+            />
+            <PaperAction
+              label="Filter & sort"
+              icon="settings"
+              expanded={filters}
+              onPress={() => {
+                setFilters(!filters);
+              }}
+            />
+            {!wide && (
+              <PaperAction
+                label="Notebook collections"
+                icon="more"
+                expanded={menu}
+                onPress={() => {
+                  setMenu(!menu);
+                }}
+              />
+            )}
+          </View>
+          <Touch
+            accessibilityRole="button"
+            accessibilityLabel="New note"
+            feedback
+            onPress={compose}
+            style={{
+              ...paper.centered,
+              gap: 3,
+              minHeight: 44,
+              paddingHorizontal: 12,
+              borderRadius: 16,
+              backgroundColor: c.selected,
+            }}
+          >
+            <Icon name="plus" color={c.onSelected} size={17} />
+            {width / fontScale >= 370 && (
+              <Text style={[typography.button, { color: c.onSelected }]}>
+                New note
+              </Text>
+            )}
+          </Touch>
         </View>
       </View>
       {actionNote && (
         <NoteActions item={actionNote} onClose={() => setActionNote(null)} />
       )}
-    </Page>
+    </SafeAreaView>
   );
 }
 
@@ -628,24 +838,16 @@ const styles = StyleSheet.create({
   },
   search: {
     ...paper.centered,
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    minHeight: 56,
+    borderRadius: 30,
+    borderWidth: 1,
+    minHeight: 50,
   },
   count: {
-    minWidth: 26,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    minWidth: 28,
+    minHeight: 28,
+    paddingHorizontal: 5,
+    borderRadius: 20,
     alignItems: "center",
-  },
-  cardTitle: {
-    ...typography.subheading,
-    fontSize: 17,
-    lineHeight: 23,
-    letterSpacing: -0.3,
+    justifyContent: "center",
   },
 });
