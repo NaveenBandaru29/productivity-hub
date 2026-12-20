@@ -20,7 +20,7 @@ import { fonts, layout, shadow, spacing, typography } from "./design";
 import { contrast } from "./accent";
 import { SymbolIcon } from "./symbols";
 import { Icon, type IconName } from "./icons";
-import { Touch } from "./motion";
+import { Touch, colorTransition, useQuietMotion } from "./motion";
 import {
   SafeAreaInsetsContext,
   SafeAreaView,
@@ -312,6 +312,9 @@ export function Page({
             >
               <Text
                 accessibilityRole="header"
+                // The title is already display-sized; past 1.5x a single long word
+                // such as "Appearance" no longer fits a 320 pt phone and is clipped.
+                maxFontSizeMultiplier={1.5}
                 style={{
                   color: c.fg,
                   flexShrink: 1,
@@ -373,6 +376,7 @@ export function Btn({
   pill?: boolean;
 }) {
   const c = useColors();
+  const still = useQuietMotion();
   const inactive = disabled || loading;
   const filledDanger = danger && !quiet;
   const onDanger = contrast(c.danger, "#FFFFFF") >= 4.5 ? "#FFFFFF" : "#000000";
@@ -413,7 +417,7 @@ export function Btn({
       accessibilityState={{ selected, expanded, disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={() => run(onPress)}
-      style={{
+      style={[{
         minHeight: iconOnly || pill ? layout.touchTarget : 49,
         justifyContent: "center",
         alignItems: "center",
@@ -428,7 +432,7 @@ export function Btn({
         borderColor: pill && filled ? background : border,
         backgroundColor: background,
         boxShadow: primary && !pill && !disabled ? shadow.control : shadow.none,
-      }}
+      }, !still && colorTransition]}
     >
       {loading ? (
         <ActivityIndicator size="small" color={color} />
@@ -533,7 +537,13 @@ export function Field({
   );
 }
 
-export function Add({ onPress }: { onPress: () => void }) {
+export function Add({
+  onPress,
+  label = "Add reminder",
+}: {
+  onPress: () => void;
+  label?: string;
+}) {
   const c = useColors();
   const safeBottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   const { width } = useWindowDimensions();
@@ -541,7 +551,7 @@ export function Add({ onPress }: { onPress: () => void }) {
     <Touch
       accessibilityRole="button"
       feedback
-      accessibilityLabel="Add reminder"
+      accessibilityLabel={label}
       onPress={onPress}
       style={{
         position: "absolute",
@@ -565,7 +575,7 @@ export function Add({ onPress }: { onPress: () => void }) {
     >
       <SymbolIcon name="add" size={18} color={c.onSelected} />
       <Text style={{ ...typography.button, flexShrink: 1, color: c.onSelected }}>
-        Add reminder
+        {label}
       </Text>
     </Touch>
   );

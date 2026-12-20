@@ -1,3 +1,4 @@
+import Wallet from "lucide-react-native/icons/wallet";
 import Svg, { Path } from "react-native-svg";
 
 // Google Material Symbols Outlined, weight 400. Apache 2.0, see assets/MaterialSymbols-LICENSE.txt.
@@ -65,7 +66,7 @@ const paths = {
     "M222-214 80-356l42-42 100 99 179-179 42 43-221 221Zm0-320L80-676l42-42 100 99 179-179 42 43-221 221Zm298 244v-60h360v60H520Zm0-320v-60h360v60H520Z",
 } as const;
 
-export type SymbolName = keyof typeof paths;
+export type SymbolName = keyof typeof paths | "wallet";
 export function SymbolIcon({
   name,
   size,
@@ -75,6 +76,7 @@ export function SymbolIcon({
   size: number;
   color: string;
 }) {
+  if (name === "wallet") return <Wallet size={size} color={color} aria-hidden />;
   return (
     <Svg
       width={size}

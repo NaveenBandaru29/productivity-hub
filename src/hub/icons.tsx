@@ -1,3 +1,4 @@
+import Wallet from "lucide-react-native/icons/wallet";
 import React from "react";
 import { View } from "react-native";
 import House from "lucide-react-native/icons/house";
@@ -21,6 +22,7 @@ import StickyNote from "lucide-react-native/icons/sticky-note";
 import List from "lucide-react-native/icons/list";
 import Repeat2 from "lucide-react-native/icons/repeat-2";
 import Clock3 from "lucide-react-native/icons/clock-3";
+import Timer from "lucide-react-native/icons/timer";
 import Bell from "lucide-react-native/icons/bell";
 import WandSparkles from "lucide-react-native/icons/wand-sparkles";
 import Sun from "lucide-react-native/icons/sun";
@@ -42,6 +44,11 @@ import Bold from "lucide-react-native/icons/bold";
 import Italic from "lucide-react-native/icons/italic";
 import Heading from "lucide-react-native/icons/heading";
 import ListChecks from "lucide-react-native/icons/list-checks";
+import Calculator from "lucide-react-native/icons/calculator";
+import Eye from "lucide-react-native/icons/eye";
+import EyeOff from "lucide-react-native/icons/eye-off";
+import Filter from "lucide-react-native/icons/filter";
+import ArrowUpDown from "lucide-react-native/icons/arrow-up-down";
 
 import Ellipsis from "lucide-react-native/icons/ellipsis";
 import TriangleAlert from "lucide-react-native/icons/triangle-alert";
@@ -79,6 +86,7 @@ const icons = {
   eraser: Eraser, play: Play, pause: Pause, stop: Square,
   copy: Copy, undo: Undo, redo: Redo, source: Code, type: Type,
   warning: TriangleAlert,
+  calculator: Calculator, eye: Eye, eyeOff: EyeOff, filter: Filter, sort: ArrowUpDown,
   alert: CircleAlert,
   info: Info,
   history: History,
@@ -106,6 +114,8 @@ const icons = {
   list: List,
   repeat: Repeat2,
   time: Clock3,
+  timer: Timer,
+  wallet: Wallet,
   bell: Bell,
   quick: WandSparkles,
   light: Sun,

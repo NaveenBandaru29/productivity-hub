@@ -1,12 +1,14 @@
+import { ExpenseScreen } from "../src/expenses/screen";
 import {convertLegacy} from "../src/notes/document";
 import React from "react";
 import {duplicateNote,persistNote,setNoteReminder,moveNote,linkedReminders} from "../src/notes/actions";
 import {blankNote,notesIn} from "../src/notes/model";
 import { formatDate } from "../src/hub/format-date";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { act, render, screen, fireEvent } from "@testing-library/react-native";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import * as N from "expo-notifications";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { EntryRoute } from "../src/expenses/routes";
 import {
   initialize,
   write,
@@ -105,6 +107,7 @@ jest.mock("expo-router", () => ({
     push: jest.fn(),
     back: jest.fn(),
     replace: jest.fn(),
+    setParams: jest.fn(),
     canGoBack: () => true,
   },
   useLocalSearchParams: jest.fn(() => ({})),
@@ -205,6 +208,8 @@ test("Water launches from Apps, logs drinks, saves a goal and keeps deletions af
   await fireEvent.changeText(screen.getByLabelText("Drink amount (mL)"), "125");
   await press("Log drink");
   await press("Set daily goal");
+  expect(screen.getByRole("button", { name: "Close daily goal" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Set daily goal" })).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText("Daily goal (mL)"), "500");
   await press("Save goal");
   expect(await screen.findByText(/125 mL to go/)).toBeTruthy();
@@ -420,13 +425,32 @@ test("Home is today-only, Apps opens Reminders, calendar forwards the selected d
 });
 test("Insights keeps all weekly reports and their destinations available", async () => {
   await render(<Insights />);
-  expect(screen.getByText("Reminder completions")).toBeTruthy();
-  expect(screen.getByText("Weekly screen time")).toBeTruthy();
-  expect(screen.getByText("Weekly hydration")).toBeTruthy();
-  expect(screen.getAllByLabelText(/, [0-9]+ completed$/)).toHaveLength(7);
+  for (const label of [
+    "Reminders done",
+    "Events planned",
+    "Tasks done",
+    "Focused",
+    "Screen time a day",
+    "Water a day",
+    "Spending",
+  ])
+    expect(screen.getByRole("button", { name: new RegExp("^" + label) })).toBeTruthy();
+  expect(screen.getByText("Daily rhythm")).toBeTruthy();
+  // Seven rhythm rows of seven days, plus the open report's seven bars.
+  expect(screen.getAllByLabelText(/^\d{2}-[A-Z][a-z]{2}-\d{4}, /)).toHaveLength(56);
 
+  // The first report opens under the overview.
+  expect(
+    screen.getByRole("button", { name: /^Reminders done/, selected: true }),
+  ).toBeTruthy();
+  expect(screen.getByText("Reminder completions")).toBeTruthy();
+  expect(screen.getAllByLabelText(/, [0-9]+ completed$/)).toHaveLength(7);
   await fireEvent.press(screen.getByLabelText("Open Reminders"));
   expect(router.push).toHaveBeenLastCalledWith("/reminders");
+
+  await fireEvent.press(screen.getByRole("button", { name: /^Screen time a day/ }));
+  expect(screen.getByText("Weekly screen time")).toBeTruthy();
+  expect(screen.queryByText("Reminder completions")).toBeNull();
   await fireEvent.press(screen.getByLabelText("View usage"));
   expect(router.push).toHaveBeenLastCalledWith({
     pathname: "/wellbeing",
@@ -437,6 +461,9 @@ test("Insights keeps all weekly reports and their destinations available", async
     pathname: "/wellbeing",
     params: { section: "goals" },
   });
+
+  await fireEvent.press(screen.getByRole("button", { name: /^Water a day/ }));
+  expect(screen.getByText("Weekly hydration")).toBeTruthy();
   await fireEvent.press(screen.getByLabelText("Open water tracker"));
   expect(router.push).toHaveBeenLastCalledWith("/water");
 });
@@ -449,10 +476,11 @@ test("Apps switches layouts, remembers the grid after reload, and launches the s
   expect(
     screen.getByRole("button", { name: "Card view", selected: true }),
   ).toBeTruthy();
-  expect(screen.getByText("Planning")).toBeTruthy();
+  // Reminders and Calendar share the Planning category.
+  expect(screen.getAllByText("Planning")).toHaveLength(2);
   await fireEvent.press(screen.getByRole("button", { name: "App grid view" }));
   await screen.findByRole("button", { name: "App grid view", selected: true });
-  expect(screen.getByText("Planning")).toBeTruthy();
+  expect(screen.getAllByText("Planning")).toHaveLength(2);
   expect(screen.getByText("Water Tracker")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Water Intake Tracker" })).toBeTruthy();
   expect(screen.queryByText("Log a drink and track your daily water intake.")).toBeNull();
@@ -702,4 +730,62 @@ test("copying a note reads the latest edit and leaves its reminder with the orig
   await moveNote(id,"trash");
   await expect(duplicateNote(id)).rejects.toThrow();
   expect(get(copy).state).toBe("active");
+});
+
+test("Finance saves, edits and deletes across SQLite reload and repeated restores", async () => {
+  const press = (name: string | RegExp) =>
+    fireEvent.press(screen.getByRole("button", { name }));
+  await render(<Apps />);
+  await press("Finance");
+  expect(router.push).toHaveBeenLastCalledWith("/expenses");
+  await screen.unmount();
+  await render(<EntryRoute />);
+  const amount = screen.getByLabelText("Amount (₹)");
+  await fireEvent.changeText(amount, "100.05");
+  await fireEvent.changeText(
+    screen.getByLabelText("Description (optional)"),
+    "Bus ticket",
+  );
+  await press("Travel");
+  await press("Save expense");
+  const entries = () =>
+    useHub
+      .getState()
+      .rows.filter((r) => r.kind === "expenses.entry" && !r.deleted);
+  await waitFor(() => expect(entries()).toHaveLength(1));
+  await screen.unmount();
+  const id = entries()[0].id;
+  const snapshot = encodeBackup(useHub.getState().rows);
+  expect(JSON.parse(snapshot).version).toBe(13);
+  (useLocalSearchParams as jest.Mock).mockReturnValue({ id });
+  await render(<EntryRoute />);
+  expect(screen.getByLabelText("Amount (₹)").props.value).toBe("100.05");
+  await fireEvent.changeText(screen.getByLabelText("Amount (₹)"), "55");
+  await press("Save expense");
+  await waitFor(() => expect(entries()[0].value).toMatchObject({ amount: 5500 }));
+  await screen.unmount();
+  (useLocalSearchParams as jest.Mock).mockReturnValue({});
+  useHub.setState({ rows: [] });
+  await initialize();
+  // The older backup does not overwrite the newer local edit.
+  await restore(snapshot);
+  expect(entries()).toHaveLength(1);
+  expect(entries()[0].value).toMatchObject({ amount: 5500, category: "travel", account: "cash" });
+  (useLocalSearchParams as jest.Mock).mockReturnValue({ section: "transactions" });
+  await render(<ExpenseScreen />);
+  await screen.findByText("Bus ticket");
+  await fireEvent(screen.getByRole("button", { name: /^Edit Bus ticket/ }), "longPress");
+  await press("Delete");
+  const popup = usePopupStore.getState().current;
+  expect(popup?.title).toBe("Delete this transaction?");
+  await act(async () => {
+    await popup?.onConfirm?.();
+    usePopupStore.getState().complete(true);
+  });
+  await screen.findByText("Add your first transaction");
+  await screen.unmount();
+  (useLocalSearchParams as jest.Mock).mockReturnValue({});
+  await restore(snapshot);
+  await restore(snapshot);
+  expect(entries()).toHaveLength(0);
 });

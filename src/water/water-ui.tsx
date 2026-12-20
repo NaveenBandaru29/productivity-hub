@@ -134,7 +134,14 @@ export function WaterSelector<T extends string>({
                 selected && !slot && { backgroundColor: active },
               ]}
             >
+              {/* Each option gets a third of the track; at large text sizes a
+                  word like "Analytics" would otherwise break mid-word or spill
+                  into its neighbour. */}
               <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.3}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
                 style={[
                   period ? typography.label : typography.button,
                   {

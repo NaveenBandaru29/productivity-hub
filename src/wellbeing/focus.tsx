@@ -1,3 +1,4 @@
+import { ActionSheet, SheetField } from "../hub/action-sheet";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Label, Row, useColors } from "../hub/ui";
@@ -82,9 +83,15 @@ function ActiveSession({ session }: { session: FocusSession }) {
           Time remaining
         </Text>
       </View>
-      {confirm ? (
-        <>
-          <Label>End this session early?</Label>
+      <Row>
+        <Btn title="End early" onPress={() => setConfirm(true)} />
+      </Row>
+      {confirm && (
+        <ActionSheet
+          title="End this session early?"
+          closeLabel="Close confirmation"
+          onClose={() => setConfirm(false)}
+        >
           <Label small>
             This session will appear as interrupted in your history.
           </Label>
@@ -96,11 +103,7 @@ function ActiveSession({ session }: { session: FocusSession }) {
               onPress={() => stopFocus(session.id)}
             />
           </Row>
-        </>
-      ) : (
-        <Row>
-          <Btn title="End early" onPress={() => setConfirm(true)} />
-        </Row>
+        </ActionSheet>
       )}
     </Panel>
   );
@@ -152,10 +155,7 @@ function TargetPicker({
           : "Timer only"}
       </Label>
       {canSelect || selected ? (
-        <Btn
-          title={open ? "Close targets" : "Choose apps or categories"}
-          onPress={() => setOpen(!open)}
-        />
+        <Btn title="Choose apps or categories" onPress={() => setOpen(!open)} />
       ) : (
         <Label small>
           {status?.supported
@@ -164,7 +164,11 @@ function TargetPicker({
         </Label>
       )}
       {open && (
-        <>
+        <ActionSheet
+          title="Apps and categories"
+          closeLabel="Close targets"
+          onClose={() => setOpen(false)}
+        >
           <Label bold>Categories</Label>
           <Row>
             {categories.map((cat) => (
@@ -178,7 +182,7 @@ function TargetPicker({
           </Row>
           <Label bold>Apps</Label>
           {apps.length > 0 ? (
-            <Field
+            <SheetField
               label="Find an app"
               value={search}
               onChangeText={setSearch}
@@ -205,7 +209,8 @@ function TargetPicker({
                 />
               ))}
           </Row>
-        </>
+          <Btn title="Done" onPress={() => setOpen(false)} />
+        </ActionSheet>
       )}
     </View>
   );
@@ -442,9 +447,13 @@ export function FocusPanel({
                     <Label small>Next · {dateTime(next.startAt, format)}</Label>
                   )
                 )}
-                {remove === s.id ? (
-                  <>
-                    <Label>Remove this schedule?</Label>
+                {remove === s.id && (
+                  <ActionSheet
+                    title="Remove this schedule?"
+                    closeLabel="Close confirmation"
+                    onClose={() => setRemove(null)}
+                  >
+                    <Label>{s.name}</Label>
                     <Row>
                       <Btn
                         title="Keep schedule"
@@ -458,24 +467,21 @@ export function FocusPanel({
                         }}
                       />
                     </Row>
-                  </>
-                ) : (
-                  <Row>
-                    <Btn
-                      title={
-                        needsTargets ? "Reselect targets" : "Edit schedule"
-                      }
-                      onPress={() => {
-                        setEdit(s.id);
-                        onStarted?.();
-                      }}
-                    />
-                    <Btn
-                      title="Remove schedule"
-                      onPress={() => setRemove(s.id)}
-                    />
-                  </Row>
+                  </ActionSheet>
                 )}
+                <Row>
+                  <Btn
+                    title={needsTargets ? "Reselect targets" : "Edit schedule"}
+                    onPress={() => {
+                      setEdit(s.id);
+                      onStarted?.();
+                    }}
+                  />
+                  <Btn
+                    title="Remove schedule"
+                    onPress={() => setRemove(s.id)}
+                  />
+                </Row>
               </View>
             );
           })}

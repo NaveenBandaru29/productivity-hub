@@ -1,0 +1,134 @@
+// Original src/expenses/editor.tsx (v12 bottom-sheet expense editor), kept when
+// Finance Phase 1 replaced it with src/expenses/entry-editor.tsx (route /expenses/entry).
+import { useState } from "react";
+import { randomUUID } from "expo-crypto";
+import { ActionSheet, SheetField } from "../hub/action-sheet";
+import { Picker } from "../hub/picker";
+import { write } from "../hub/storage";
+import { Btn, Label, Row } from "../hub/ui";
+import {
+  amountText,
+  categories,
+  readPaise,
+  type Category,
+  type Expense,
+} from "./model";
+
+export function ExpenseEditor({
+  entry,
+  initialDate,
+  today,
+  close,
+  saved,
+}: {
+  entry: Expense | null;
+  initialDate: string;
+  today: string;
+  close: () => void;
+  saved: (date: string) => void;
+}) {
+  const [amount, setAmount] = useState(
+    entry ? amountText(entry.value.paise) : "",
+  );
+  const [category, setCategory] = useState<Category>(
+    entry?.value.category ?? "Food",
+  );
+  const [title, setTitle] = useState(entry?.value.title ?? "");
+  const [date, setDate] = useState(entry?.value.date ?? initialDate);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const paise = readPaise(amount);
+  const valid = paise !== null && date <= today;
+  async function save() {
+    if (busy || !valid) return;
+    setBusy(true);
+    try {
+      await write([
+        {
+          kind: "expenses.entry",
+          id: entry?.id ?? randomUUID(),
+          updated: 0,
+          deleted: false,
+          value: {
+            currency: "INR",
+            paise,
+            date,
+            category,
+            title: title.trim(),
+          },
+        },
+      ]);
+      saved(date);
+    } catch {
+      setBusy(false);
+      setError(true);
+    }
+  }
+  return (
+    <ActionSheet
+      title={entry ? "Edit expense" : "New expense"}
+      busy={busy}
+      closeLabel="Close expense editor"
+      onClose={close}
+    >
+      <SheetField
+        label="Amount (₹)"
+        placeholder="0.00"
+        keyboardType="decimal-pad"
+        value={amount}
+        onChangeText={setAmount}
+      />
+      {!!amount && !paise && (
+        <Label small>
+          Enter ₹0.01 to ₹99,99,99,999.99 with up to two decimal places.
+        </Label>
+      )}
+      <SheetField
+        label="Description (optional)"
+        placeholder="What was it for?"
+        maxLength={100}
+        value={title}
+        onChangeText={setTitle}
+      />
+      <Label bold>Category</Label>
+      <Row>
+        {categories.map((item) => (
+          <Btn
+            key={item}
+            title={item}
+            pill
+            selected={item === category}
+            onPress={() => setCategory(item)}
+          />
+        ))}
+      </Row>
+      <Row>
+        <Label bold>Date</Label>
+        <Picker
+          dateLabel="Expense date"
+          mode="date"
+          value={date}
+          onChange={setDate}
+          compact
+        />
+      </Row>
+      {date > today && <Label small>Choose today or an earlier date.</Label>}
+      {error && (
+        <Label>
+          Couldn’t save this expense. Your changes are still here. Try again.
+        </Label>
+      )}
+      <Row>
+        <Btn
+          title="Save expense"
+          icon="check"
+          primary
+          loading={busy}
+          disabled={!valid}
+          onPress={save}
+        />
+        <Btn title="Cancel" quiet disabled={busy} onPress={close} />
+      </Row>
+    </ActionSheet>
+  );
+}

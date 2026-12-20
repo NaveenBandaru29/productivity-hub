@@ -1,0 +1,273 @@
+import { financeView } from "../expenses/ledger";
+import { formatMoney } from "../expenses/money";
+import type { Row } from "../hub/backup";
+import { dayKey, matches, shiftDay } from "../reminders/model";
+import { selectReminders } from "../reminders/records";
+import { selectTodo } from "../todo/model";
+import { selectPomodoro } from "../pomodoro/model";
+import { selectPlanner } from "../planner/model";
+import { preferences, volume } from "../water/hydration";
+import type { UsageDay } from "../wellbeing/usage";
+
+/** What a module's weekly metric reads from. */
+export interface WeeklyInput {
+  rows: Row[];
+  /** Local date key of the last day in the window. */
+  today: string;
+  /** Device usage days; empty where usage is not measured. */
+  usage: readonly UsageDay[];
+}
+
+/** One value a day, oldest first. `null` means the day was not measured. */
+export type DailyValues = { date: string; value: number | null }[];
+
+export interface WeeklyMetric {
+  /** Tile label, such as "Reminders done". */
+  label: string;
+  /** Row name in the daily rhythm grid. */
+  short: string;
+  /** Follows a day's value in its accessibility label. */
+  noun: string;
+  /** "total" adds the week up; "average" reads a typical day. */
+  summary: "total" | "average";
+  /** The last 14 days: the week before, then this week. */
+  daily: (input: WeeklyInput) => DailyValues;
+  /** A daily target the heat strip and tile can measure against. */
+  goal?: (input: WeeklyInput) => number | null;
+  format: (value: number, input: WeeklyInput) => string;
+  /** Shown instead of a value when no day was measured. */
+  unmeasured?: string;
+}
+
+const span = 14;
+
+export function windowDates(today: string, count = span) {
+  return Array.from({ length: count }, (_, i) =>
+    shiftDay(today, i - count + 1),
+  );
+}
+
+function tally(
+  today: string,
+  entries: Iterable<{ date: string; value: number }>,
+): DailyValues {
+  const days = windowDates(today).map((date) => ({
+    date,
+    value: 0 as number | null,
+  }));
+  const byDate = new Map(days.map((d) => [d.date, d]));
+  for (const { date, value } of entries) {
+    const day = byDate.get(date);
+    if (day) day.value = (day.value ?? 0) + value;
+  }
+  return days;
+}
+
+const localDate = (ms: number) => dayKey(new Date(ms));
+
+export function minutesLabel(minutes: number) {
+  const whole = Math.round(minutes);
+  if (whole < 60) return whole + " min";
+  const hours = Math.floor(whole / 60);
+  return whole % 60 ? hours + " h " + (whole % 60) + " min" : hours + " h";
+}
+
+const count = (value: number) => String(Math.round(value));
+
+export const weeklyMetrics = {
+  reminders: {
+    short: "Reminders",
+    label: "Reminders done",
+    noun: "reminders completed",
+    summary: "total",
+    daily: ({ rows, today }) => {
+      const d = selectReminders(rows);
+      return tally(
+        today,
+        [...d.events.values()]
+          .filter(
+            (e) =>
+              e.completed &&
+              !e.removed &&
+              d.series.some((s) => s.id === e.series && matches(s, e.original)),
+          )
+          .map((e) => ({ date: localDate(e.completed!), value: 1 })),
+      );
+    },
+    format: count,
+  },
+  calendar: {
+    short: "Calendar",
+    label: "Events planned",
+    noun: "events planned",
+    summary: "total",
+    daily: ({ rows, today }) =>
+      tally(
+        today,
+        selectPlanner(rows).events.map((e) => ({ date: e.value.date, value: 1 })),
+      ),
+    format: count,
+  },
+  todo: {
+    short: "To-do",
+    label: "Tasks done",
+    noun: "tasks completed",
+    summary: "total",
+    daily: ({ rows, today }) =>
+      tally(
+        today,
+        selectTodo(rows).tasks.flatMap((t) =>
+          t.value.completed === null
+            ? []
+            : [{ date: localDate(t.value.completed), value: 1 }],
+        ),
+      ),
+    format: count,
+  },
+  pomodoro: {
+    short: "Focus",
+    label: "Focused",
+    noun: "focused",
+    summary: "total",
+    daily: ({ rows, today }) =>
+      tally(
+        today,
+        selectPomodoro(rows).sessions.map((s) => ({
+          date: localDate(s.value.endAt),
+          value: s.value.minutes,
+        })),
+      ),
+    format: minutesLabel,
+  },
+  wellbeing: {
+    short: "Screen time",
+    label: "Screen time a day",
+    noun: "of screen time",
+    summary: "average",
+    daily: ({ usage, today }) => {
+      const byDate = new Map(usage.map((d) => [d.date, d]));
+      return windowDates(today).map((date) => {
+        const day = byDate.get(date);
+        return {
+          date,
+          value:
+            day && day.coverage !== "unavailable" ? day.totalMs / 60000 : null,
+        };
+      });
+    },
+    format: minutesLabel,
+    unmeasured: "Android only",
+  },
+  expenses: {
+    short: "Expenses",
+    label: "Spending",
+    noun: "spent",
+    summary: "total",
+    // Expenses plus transfer fees, the same spending the Finance ledger counts.
+    daily: ({ rows, today }) =>
+      tally(
+        today,
+        financeView(rows).entries.flatMap((e) =>
+          e.value.type === "income"
+            ? []
+            : [{ date: e.value.date, value: e.value.type === "expense" ? e.value.amount : e.value.fee }],
+        ),
+      ),
+    format: (value, { rows }) => {
+      const prefs = financeView(rows).prefs;
+      return formatMoney(value, prefs, { hidden: prefs.hideAmounts });
+    },
+  },
+  water: {
+    short: "Water",
+    label: "Water a day",
+    noun: "of water",
+    summary: "average",
+    // A day with no drinks logged is unknown rather than dry, so the
+    // average reads a logged day.
+    daily: ({ rows, today }) =>
+      tally(
+        today,
+        rows.flatMap((r) =>
+          r.kind === "water.drink" && !r.deleted
+            ? [{ date: r.value.day, value: r.value.ml }]
+            : [],
+        ),
+      ).map((d) => (d.value ? d : { ...d, value: null })),
+    goal: ({ rows }) => {
+      let goal: number | null = null;
+      for (const r of rows)
+        if (r.kind === "water.goal" && !r.deleted) goal = r.value.ml;
+      return goal;
+    },
+    unmeasured: "Nothing logged",
+    format: (ml, { rows }) => {
+      const { unit } = preferences(rows);
+      return volume(Math.round(ml), unit) + " " + unit;
+    },
+  },
+} satisfies Record<string, WeeklyMetric>;
+
+export interface MetricSummary {
+  /** This week's total or daily average; `null` when nothing was measured. */
+  current: number | null;
+  previous: number | null;
+  /** `current - previous`, when both weeks were measured. */
+  change: number | null;
+  /** This week's seven days, oldest first. */
+  week: DailyValues;
+  /** Days this week that met the goal, when the metric has one. */
+  goalDays: number | null;
+  goal: number | null;
+}
+
+function reduce(values: DailyValues, summary: WeeklyMetric["summary"]) {
+  const measured = values.flatMap((d) => (d.value === null ? [] : [d.value]));
+  if (!measured.length) return null;
+  const total = measured.reduce((n, v) => n + v, 0);
+  return summary === "total" ? total : total / measured.length;
+}
+
+export function summarizeMetric(
+  metric: WeeklyMetric,
+  input: WeeklyInput,
+): MetricSummary {
+  const days = metric.daily(input);
+  const week = days.slice(-7);
+  const current = reduce(week, metric.summary);
+  const previous = reduce(days.slice(0, -7), metric.summary);
+  const goal = metric.goal?.(input) ?? null;
+  return {
+    current,
+    previous,
+    change: current !== null && previous !== null ? current - previous : null,
+    week,
+    goal,
+    goalDays:
+      goal === null
+        ? null
+        : week.filter((d) => d.value !== null && d.value >= goal).length,
+  };
+}
+
+/**
+ * The day this week with the most done, weighing each metric against its own
+ * best day so a long focus session and a short task count alike.
+ * Spending and screen time do not count toward productivity.
+ */
+export function busiestDay(
+  summaries: readonly { id: string; summary: MetricSummary }[],
+) {
+  const scores = new Map<string, number>();
+  for (const { id, summary } of summaries) {
+    if (id === "wellbeing" || id === "expenses") continue;
+    const max = Math.max(0, ...summary.week.map((d) => d.value ?? 0));
+    if (max <= 0) continue;
+    for (const d of summary.week)
+      scores.set(d.date, (scores.get(d.date) ?? 0) + (d.value ?? 0) / max);
+  }
+  let best: { date: string; score: number } | null = null;
+  for (const [date, score] of scores)
+    if (score > 0 && (!best || score > best.score)) best = { date, score };
+  return best?.date ?? null;
+}

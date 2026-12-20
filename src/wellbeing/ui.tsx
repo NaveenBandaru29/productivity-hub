@@ -151,6 +151,12 @@ export function Choices<T extends string>({
                 <Icon name={option.icon} color={color} size={15} />
               )}
               <Text
+                // Sliding tabs share the track equally; keep labels on one line
+                // at large text sizes instead of letting them collide.
+                numberOfLines={sliding ? 1 : undefined}
+                maxFontSizeMultiplier={sliding ? 1.3 : undefined}
+                adjustsFontSizeToFit={sliding}
+                minimumFontScale={0.8}
                 style={[
                   styles.choiceLabel,
                   {

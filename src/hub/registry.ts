@@ -1,9 +1,11 @@
+import { ExpenseInsights, ExpenseWidget } from "../expenses/screen";
 import { HomeShortcuts } from "./home-shortcuts";
 import { QuickCapture } from "../notes/capture";
 import type { ComponentType } from "react";
 import type { Href } from "expo-router";
 import type { IconName } from "./icons";
 import type { SymbolName } from "./symbols";
+import { weeklyMetrics, type WeeklyMetric } from "../insights/metrics";
 import { WaterWidget, WaterInsights } from "../water/screen";
 import {
   WellbeingWidget,
@@ -11,6 +13,9 @@ import {
   WellbeingInsights,
 } from "../wellbeing/contributions";
 import { TodayWidget, CompletionInsights } from "../reminders/screens";
+import { TodoWidget, TodoInsights } from "../todo/screen";
+import { PomodoroWidget, PomodoroInsights } from "../pomodoro/screen";
+import { PlannerWidget, PlannerInsights } from "../planner/screen";
 export interface HubModule {
   id: string;
   name: string;
@@ -22,7 +27,10 @@ export interface HubModule {
   entry: Href;
   widgets: { id: string; title: string; render: ComponentType }[];
   shortcuts: { id: string; title: string; render: ComponentType }[];
+  /** The detailed report shown under the Insights overview. */
   insights?: ComponentType;
+  /** The day-by-day number the Insights overview compares week on week. */
+  weekly?: WeeklyMetric;
 }
 export const modules: HubModule[] = [
   {
@@ -47,6 +55,48 @@ export const modules: HubModule[] = [
       },
     ],
     insights: CompletionInsights,
+    weekly: weeklyMetrics.reminders,
+  },
+  {
+    id: "calendar",
+    name: "Calendar and Daily Planner",
+    shortName: "Calendar",
+    category: "Planning",
+    description: "See events, reminders and tasks by day, and plan your priorities.",
+    icon: "calendar",
+    iconTone: "accent",
+    entry: "/calendar",
+    widgets: [{ id: "planner.today", title: "Today's plan", render: PlannerWidget }],
+    shortcuts: [],
+    insights: PlannerInsights,
+    weekly: weeklyMetrics.calendar,
+  },
+  {
+    id: "todo",
+    name: "To-do",
+    category: "Productivity",
+    description: "Keep a task list with due dates, priorities and steps.",
+    icon: "check",
+    iconTone: "success",
+    entry: "/todo",
+    widgets: [{ id: "todo.today", title: "Tasks due today", render: TodoWidget }],
+    shortcuts: [],
+    insights: TodoInsights,
+    weekly: weeklyMetrics.todo,
+  },
+  {
+    id: "pomodoro",
+    name: "Pomodoro",
+    category: "Health & focus",
+    description: "Work in focused rounds with timed breaks in between.",
+    icon: "timer",
+    entry: "/pomodoro",
+    widgets: [
+      { id: "pomodoro.timer", title: "Pomodoro timer", render: PomodoroWidget },
+    ],
+    shortcuts: [],
+    insights: PomodoroInsights,
+    weekly: weeklyMetrics.pomodoro,
   },
   {
     id: "wellbeing",
@@ -67,6 +117,7 @@ export const modules: HubModule[] = [
       { id: "wellbeing.focus", title: "Start focus", render: FocusShortcut },
     ],
     insights: WellbeingInsights,
+    weekly: weeklyMetrics.wellbeing,
   },
   {
     id: "water",
@@ -79,6 +130,21 @@ export const modules: HubModule[] = [
     widgets: [{ id: "water.today", title: "Water today", render: WaterWidget }],
     shortcuts: [],
     insights: WaterInsights,
+    weekly: weeklyMetrics.water,
+  },
+  {
+    id: "expenses",
+    name: "Finance",
+    shortName: "Finance",
+    category: "Finance",
+    description: "Track spending, income, transfers and balances across your accounts.",
+    icon: "wallet",
+    iconTone: "success",
+    entry: "/expenses",
+    widgets: [{ id: "expenses.today", title: "Spent today", render: ExpenseWidget }],
+    shortcuts: [],
+    insights: ExpenseInsights,
+    weekly: weeklyMetrics.expenses,
   },
   {
     id: "notes",

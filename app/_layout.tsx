@@ -210,6 +210,42 @@ function HubNavigation() {
           options={{ headerShown: false, title: "Note" }}
         />
         <Stack.Screen
+          name="todo"
+          options={{ headerShown: false, title: "To-do" }}
+        />
+        <Stack.Screen
+          name="task"
+          options={{
+            headerShown: false,
+            presentation: "formSheet",
+            sheetGrabberVisible: true,
+            sheetAllowedDetents: [1],
+            gestureEnabled: true,
+          }}
+        />
+        <Stack.Screen
+          name="expenses"
+          options={{ headerShown: false, title: "Finance" }}
+        />
+        <Stack.Screen
+          name="pomodoro"
+          options={{ headerShown: false, title: "Pomodoro" }}
+        />
+        <Stack.Screen
+          name="calendar"
+          options={{ headerShown: false, title: "Calendar" }}
+        />
+        <Stack.Screen
+          name="event"
+          options={{
+            headerShown: false,
+            presentation: "formSheet",
+            sheetGrabberVisible: true,
+            sheetAllowedDetents: [1],
+            gestureEnabled: true,
+          }}
+        />
+        <Stack.Screen
           name="water"
           options={{ headerShown: false, title: "Water Intake Tracker" }}
         />

@@ -1,3 +1,4 @@
+import { ActionSheet, SheetField } from "../hub/action-sheet";
 import { useKeyboardField } from "../hub/keyboard-scroll";
 import { Reveal, Touch } from "../hub/motion";
 import { RepeatFields, repeatLabels } from "./repeat-fields";
@@ -10,7 +11,7 @@ import { useHub, useTimeFormat, write } from "../hub/storage";
 import { selectReminders, eventRow } from "./records";
 import type { Row as StoredRow } from "../hub/backup";
 import { requestAlerts } from "../hub/notifications";
-import { Page, Panel, Field, Btn, Row, Label, run, useColors } from "../hub/ui";
+import { Page, Panel, Btn, Row, Label, run, useColors } from "../hub/ui";
 import { usePopup } from "../hub/popup";
 import { formatDate } from "../hub/format-date";
 import { formatTime } from "../hub/format-time";
@@ -83,7 +84,7 @@ export function Editor() {
   const [scope, scopeSet] = useState<"one" | "future">("one"),
     [text, setText] = useState(""),
     [quick, setQuick] = useState(false);
-  const [note, showNote] = useState(!!details.note),
+  const [note, showNote] = useState(false),
     [listName, setName] = useState(""),
     [newList, setNewList] = useState(false);
   const [busy, setBusy] = useState(false),
@@ -288,9 +289,12 @@ export function Editor() {
           ]}
         >
           {quick && (
-            <Reveal style={{ gap: 8 }}>
-              <Field
-                autoFocus
+            <ActionSheet
+              title="Quick Add"
+              closeLabel="Close quick add"
+              onClose={() => setQuick(false)}
+            >
+              <SheetField
                 label="Quick Add"
                 placeholder="Pay rent tomorrow at 9 AM"
                 value={text}
@@ -306,7 +310,7 @@ export function Editor() {
                   setTitleError(false);
                 }}
               />
-            </Reveal>
+            </ActionSheet>
           )}
           <ReminderTitleInput
             accessibilityLabel="Title"
@@ -363,19 +367,42 @@ export function Editor() {
               onPress={() => setShowLists(!showLists)}
             />
           </View>
+          {!!details.note.trim() && (
+            <Touch
+              accessibilityRole="button"
+              accessibilityLabel="Edit note"
+              onPress={() => showNote(true)}
+            >
+              <Text
+                numberOfLines={3}
+                style={[typography.body, { color: c.muted }]}
+              >
+                {details.note}
+              </Text>
+            </Touch>
+          )}
           {note && (
-            <Reveal>
-              <Field
+            <ActionSheet
+              title="Reminder note"
+              closeLabel="Close note"
+              onClose={() => showNote(false)}
+            >
+              <SheetField
                 label="Note"
                 multiline
                 placeholder="Add a detail…"
                 value={details.note}
                 onChangeText={(v) => field("note", v)}
               />
-            </Reveal>
+              <Btn title="Done" primary onPress={() => showNote(false)} />
+            </ActionSheet>
           )}
           {showLists && (
-            <Reveal style={{ gap: 8 }}>
+            <ActionSheet
+              title="Choose a list"
+              closeLabel="Close lists"
+              onClose={() => setShowLists(false)}
+            >
               <Row>
                 <Btn
                   title="No list"
@@ -407,13 +434,14 @@ export function Editor() {
                 />
               </Row>
               {newList && (
-                <Field
+                <SheetField
                   label="New list name"
                   value={listName}
                   onChangeText={setName}
                 />
               )}
-            </Reveal>
+              <Btn title="Done" primary onPress={() => setShowLists(false)} />
+            </ActionSheet>
           )}
         </View>
       </View>
@@ -489,20 +517,22 @@ export function Editor() {
                 />
               </ScheduleRow>
               {showRepeat && (
-                <Reveal
-                  style={{
-                    gap: spacing.sm,
-                    padding: spacing.md,
-                    borderTopWidth: 1,
-                    borderColor: c.divider,
-                  }}
+                <ActionSheet
+                  title="Repeat schedule"
+                  closeLabel="Close repeat schedule"
+                  onClose={() => setShowRepeat(false)}
                 >
                   <RepeatFields
                     rule={rule}
                     date={details.date}
                     onChange={setRule}
                   />
-                </Reveal>
+                  <Btn
+                    title="Done"
+                    primary
+                    onPress={() => setShowRepeat(false)}
+                  />
+                </ActionSheet>
               )}
             </>
           )}

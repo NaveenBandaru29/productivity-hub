@@ -45,9 +45,19 @@ function Bar({ fraction }: { fraction: number }) {
 export function WeekChart({
   days,
   total,
+  title = "Reminder completions",
+  noun = "completed",
+  open = { label: "Open Reminders", href: "/reminders" },
+  overall = "completed overall",
 }: {
   days: { date: string; count: number }[];
   total: number;
+  title?: string;
+  /** Follows each day's count in its accessibility label. */
+  noun?: string;
+  open?: { label: string; href: "/reminders" | "/todo" | "/pomodoro" | "/calendar" };
+  /** Follows the overall total in the footer. */
+  overall?: string;
 }) {
   const c = useColors(),
     max = Math.max(1, ...days.map((d) => d.count)),
@@ -60,7 +70,7 @@ export function WeekChart({
             accessibilityRole="header"
             style={[typography.subheading, { color: c.fg }]}
           >
-            Reminder completions
+            {title}
           </Text>
           <View style={styles.summary}>
             <Text style={[typography.metric, { color: c.fg }]}>{sum}</Text>
@@ -78,7 +88,7 @@ export function WeekChart({
               key={date}
               accessible
               accessibilityLabel={
-                formatDate(date) + ", " + count + " completed"
+                formatDate(date) + ", " + count + " " + noun
               }
               style={styles.column}
             >
@@ -106,15 +116,15 @@ export function WeekChart({
         })}
       </View>
       <View style={[styles.footer, { borderColor: c.divider }]}>
-        <Label small>{total} completed overall</Label>
+        <Label small>{total + " " + overall}</Label>
         <Touch
           accessibilityRole="button"
-          accessibilityLabel="Open Reminders"
+          accessibilityLabel={open.label}
           hitSlop={{ top: 12, bottom: 14, left: 6, right: 8 }}
-          onPress={() => router.push("/reminders")}
+          onPress={() => router.push(open.href)}
         >
           <Text style={[typography.label, { color: c.accent }]}>
-            Open Reminders
+            {open.label}
           </Text>
         </Touch>
       </View>

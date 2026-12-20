@@ -1,7 +1,19 @@
-import { View } from "react-native";
+import { useEffect, useRef } from "react";
+import Animated, {
+  Easing,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 import { SymbolIcon } from "../hub/symbols";
-import { StateIcon, Touch } from "../hub/motion";
+import { StateIcon, Touch, colorTransition, useQuietMotion } from "../hub/motion";
 import { run, useColors } from "../hub/ui";
+
+const settle = Easing.bezier(0.23, 1, 0.32, 1);
+const popUp = { duration: 90, easing: settle, reduceMotion: ReduceMotion.System };
+const popDown = { duration: 180, easing: settle, reduceMotion: ReduceMotion.System };
 
 /** The completion control: an empty ring that fills and settles on completion. */
 export function TaskCheck({
@@ -16,6 +28,16 @@ export function TaskCheck({
   onPress: () => unknown;
 }) {
   const c = useColors();
+  const quiet = useQuietMotion();
+  const scale = useSharedValue(1);
+  const previous = useRef(checked);
+  useEffect(() => {
+    // A small overshoot only when a task is completed, never on first render or when unchecked.
+    if (checked && !previous.current && !quiet)
+      scale.set(withSequence(withTiming(1.14, popUp), withTiming(1, popDown)));
+    previous.current = checked;
+  }, [checked, quiet, scale]);
+  const pop = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   return (
     <Touch
       feedback
@@ -31,7 +53,7 @@ export function TaskCheck({
         alignItems: "center",
       }}
     >
-      <View
+      <Animated.View
         style={[
           {
             width: compact ? 20 : 23,
@@ -43,6 +65,8 @@ export function TaskCheck({
             alignItems: "center",
             justifyContent: "center",
           },
+          !quiet && colorTransition,
+          pop,
         ]}
       >
         <StateIcon active={checked}>
@@ -52,7 +76,7 @@ export function TaskCheck({
             color={c.onSelected}
           />
         </StateIcon>
-      </View>
+      </Animated.View>
     </Touch>
   );
 }

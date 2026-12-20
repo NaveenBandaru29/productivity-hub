@@ -13,6 +13,7 @@ export function CalendarDates({
   selected,
   today,
   marked,
+  markLabel = "Has reminders",
   onSelect,
   onPage,
 }: {
@@ -22,6 +23,8 @@ export function CalendarDates({
   selected: string;
   today: string;
   marked: ReadonlySet<string> | null;
+  /** Read out for a marked date. */
+  markLabel?: string;
   onSelect: (day: string) => void;
   onPage: (offset: number) => void;
 }) {
@@ -74,7 +77,7 @@ export function CalendarDates({
                     feedback
                     accessibilityLabel={formatDate(k)}
                     accessibilityHint={
-                      [isToday && "Today", marked?.has(k) && "Has reminders"]
+                      [isToday && "Today", marked?.has(k) && markLabel]
                         .filter(Boolean)
                         .join(". ") || undefined
                     }

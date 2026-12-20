@@ -1,3 +1,4 @@
+import { financeRecords, isLegacyEntry } from "../expenses/records";
 import { completeMedia } from "../notes/media";
 import { noteRecord, sorts } from "../notes/model";
 import { z } from "zod";
@@ -10,6 +11,9 @@ import {
   eventKey,
 } from "../reminders/model";
 import { waterRecords } from "../water/model";
+import { todoRecords } from "../todo/model";
+import { pomodoroRecords } from "../pomodoro/model";
+import { plannerRecords } from "../planner/model";
 const layout = z.object({
   widgets: z.array(z.string()).refine((a) => new Set(a).size === a.length),
   hidden: z.array(z.string()),
@@ -39,6 +43,10 @@ export const recordSchema = z
   .discriminatedUnion("kind", [
     ...wellbeingRecords,
     ...waterRecords,
+    ...todoRecords,
+    ...pomodoroRecords,
+    ...plannerRecords,
+    ...financeRecords,
     noteRecord,
     z.object({
       ...base,
@@ -80,11 +88,27 @@ export const recordSchema = z
         return row.id === eventKey(row.value.series, row.value.original);
       case "hub.setting":
         return row.id === row.value.key;
+      case "pomodoro.settings":
+        return row.id === "settings";
+      case "pomodoro.timer":
+        return row.id === "current";
+      case "expenses.preferences":
+        return row.id === "settings";
+      case "expenses.account":
+      case "expenses.category":
+        return row.id === row.value.id;
+      case "planner.day":
+        return row.id === row.value.date;
       case "notes.note":
       case "water.drink":
       case "water.goal":
       case "water.preferences":
       case "reminders.list":
+      case "todo.task":
+      case "todo.list":
+      case "pomodoro.session":
+      case "expenses.entry":
+      case "planner.event":
         return true;
     }
   });
@@ -92,6 +116,8 @@ export type Row = z.infer<typeof recordSchema>;
 export type Setting = z.infer<typeof settingsSchema>;
 export type AppsLayout = Extract<Setting, { key: "appsLayout" }>["view"];
 function portable(row: Row) {
+  // The running Pomodoro timer belongs to this device.
+  if (row.kind === "pomodoro.timer") return false;
   return (
     !row.kind.startsWith("wellbeing.") ||
     row.kind === "wellbeing.goal" ||
@@ -112,6 +138,11 @@ export const backupSchema = z
       z.literal(6),
       z.literal(7),
       z.literal(8),
+      z.literal(9),
+      z.literal(10),
+      z.literal(11),
+      z.literal(12),
+      z.literal(13),
     ]),
     records: z.array(recordSchema),
   })
@@ -120,6 +151,13 @@ export const backupSchema = z
       b.records.every(
         (r) =>
           portable(r) &&
+          (b.version >= 9 || !r.kind.startsWith("todo.")) &&
+          (b.version >= 10 || !r.kind.startsWith("pomodoro.")) &&
+          (b.version >= 11 || !r.kind.startsWith("planner.")) &&
+          (b.version >= 13 ||
+            !r.kind.startsWith("expenses.") ||
+            r.kind === "expenses.entry") &&
+          (b.version >= 12 || r.kind !== "expenses.entry") &&
           completeMedia(r) &&
           (b.version >= 7 ||
             r.kind !== "notes.note" ||
@@ -147,7 +185,23 @@ export function encodeBackup(records: Row[]) {
   return JSON.stringify(
     {
       app: "minimal-productivity-hub",
-      version: hasNotes
+      // Version 13 adds finance accounts, categories, preferences and the
+      // new entry shape; a store of upgraded entries always needs it.
+      version: records.some(
+        (r) =>
+          r.kind.startsWith("expenses.") &&
+          (r.kind !== "expenses.entry" || !isLegacyEntry(r.value)),
+      )
+        ? 13
+        : records.some((r) => r.kind === "expenses.entry")
+        ? 12
+        : records.some((r) => r.kind.startsWith("planner."))
+        ? 11
+        : records.some((r) => r.kind.startsWith("pomodoro.") && portable(r))
+        ? 10
+        : records.some((r) => r.kind.startsWith("todo."))
+        ? 9
+        : hasNotes
         ? 8
         : records.some(
               (r) => r.kind === "hub.setting" && r.value.key === "notesLayout",

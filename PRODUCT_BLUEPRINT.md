@@ -30,11 +30,11 @@ Prefer multiple useful tools in one application.
 Want to manage their everyday activities intentionally.
 3. Planned Mini-Applications
 #	Mini-Application	Status
-1	To-do List / Task Manager	Planned
+1	To-do List / Task Manager	Tasks, lists, due dates, priorities and steps implemented
 2	Notes	Local notebook, quick capture, checklists and linked reminders implemented
-3	Pomodoro Timer / Focus Mode	Planned
-4	Calendar and Daily Planner	Planned
-5	Expense Tracker	Planned
+3	Pomodoro Timer / Focus Mode	Focus rounds, breaks, cycles, phase alerts, task linking and daily goal implemented (voluntary app-blocking focus stays in Digital Wellbeing)
+4	Calendar and Daily Planner	Day and month calendar, timed and all-day events with alerts, daily priorities and notes, joined with Reminders, To-do and Pomodoro
+5	Expense Tracker	INR entries, monthly category totals, daily Home widget, weekly Insights and local backup implemented
 6	Water Intake Tracker	Daily logging, goals and seven-day history implemented
 7	Custom Widgets / Quick Tools	Planned
 8–9	Digital Wellbeing	Combined Digital Detox and Screen-Time Tracker module, Android-first

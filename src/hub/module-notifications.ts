@@ -6,8 +6,23 @@ import { refreshUsage } from "../wellbeing/usage-context";
 import { useHub } from "./storage";
 
 import { reconcileWaterAlerts } from "../water/alerts";
+import { reconcilePomodoro } from "../pomodoro/actions";
+import { reconcilePlannerAlerts } from "../planner/actions";
 
 const services = {
+  planner: {
+    configure: async () => {},
+    reconcile: reconcilePlannerAlerts,
+    respond: async (response: NotificationResponse) => {
+      const date = response.notification.request.content.data?.date;
+      router.push(typeof date === "string" ? { pathname: "/calendar", params: { date } } : "/calendar");
+    },
+  },
+  pomodoro: {
+    configure: async () => {},
+    reconcile: reconcilePomodoro,
+    respond: async () => { router.push("/pomodoro"); },
+  },
   water: {
     configure: async () => {},
     reconcile: reconcileWaterAlerts,
@@ -37,5 +52,5 @@ export async function reconcile() {
 }
 export async function handleResponse(response: NotificationResponse) {
   const id = response.notification.request.content.data?.module;
-  if (id === "reminders" || id === "wellbeing" || id === "water") await services[id].respond(response);
+  if (id === "reminders" || id === "wellbeing" || id === "water" || id === "pomodoro" || id === "planner") await services[id].respond(response);
 }

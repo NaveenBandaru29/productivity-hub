@@ -1,6 +1,7 @@
+import { ActionSheet } from "./action-sheet";
 import React, { useRef, useState } from "react";
 import { PickerButton } from "./picker-button";
-import { useColors } from "./ui";
+import { Btn, useColors } from "./ui";
 import { fonts } from "./design";
 import { formatDate } from "./format-date";
 import { clockTime } from "./format-time";
@@ -94,11 +95,15 @@ function TimePicker({
   );
 }
 export function Picker({
+  dateLabel = "Reminder date",
+  pill,
   compact,
   mode,
   value,
   onChange,
 }: {
+  dateLabel?: string;
+  pill?: { title: string; selected: boolean };
   compact?: boolean;
   mode: "date" | "time";
   value: string;
@@ -106,7 +111,7 @@ export function Picker({
 }) {
   const c = useColors();
   const input = useRef<HTMLInputElement>(null);
-  const [inline, setInline] = useState(false);
+  const [fallback, setFallback] = useState(false);
   if (mode === "time" && !compact)
     return <TimePicker value={value} onChange={onChange} />;
   if (mode === "time")
@@ -115,19 +120,19 @@ export function Picker({
         <TimePicker value={value} onChange={onChange} />
       </div>
     );
-  const useButton = !inline;
+  const useButton = !fallback;
   const control = (
     <input
       ref={input}
       tabIndex={useButton ? -1 : undefined}
       aria-hidden={useButton}
-      aria-label="Reminder date"
+      aria-label={dateLabel}
       type="date"
       value={value}
       onChange={(e) => {
         if (e.target.validity.valid && e.target.value) {
           onChange(e.target.value);
-          setInline(false);
+          setFallback(false);
         }
       }}
       style={{
@@ -151,25 +156,47 @@ export function Picker({
       }}
     />
   );
+  const show = () => {
+    try {
+      const anchor = input.current;
+      if (anchor?.showPicker) {
+        // Leave room for the browser calendar when the date chip is at the right edge.
+        const left = anchor.parentElement?.getBoundingClientRect().left ?? 0;
+        const shift = Math.min(0, Math.max(0, window.innerWidth - 280) - left);
+        anchor.style.left = shift + "px";
+        // Chromium anchors showPicker to the last measured position.
+        anchor.getBoundingClientRect();
+        anchor.showPicker();
+        return;
+      }
+    } catch {
+      // Embedded browsers can restrict showPicker; expose the native input.
+    }
+    setFallback(true);
+  };
   return (
     <div style={{ position: "relative", maxWidth: "100%" }}>
-      <PickerButton
-        compact={compact}
-        title={formatDate(value)}
-        hint={"Reminder date, " + formatDate(value)}
-        onPress={() => {
-          try {
-            if (input.current?.showPicker) {
-              input.current.showPicker();
-              return;
-            }
-          } catch {
-            // Embedded browsers can restrict showPicker; expose the native input.
-          }
-          setInline(true);
-        }}
-      />
-      {control}
+      {pill ? (
+        <Btn pill {...pill} onPress={show} />
+      ) : (
+        <PickerButton
+          compact={compact}
+          title={formatDate(value)}
+          hint={dateLabel + ", " + formatDate(value)}
+          onPress={show}
+        />
+      )}
+      {fallback ? (
+        <ActionSheet
+          title={dateLabel}
+          closeLabel="Close date picker"
+          onClose={() => setFallback(false)}
+        >
+          {control}
+        </ActionSheet>
+      ) : (
+        control
+      )}
     </div>
   );
 }

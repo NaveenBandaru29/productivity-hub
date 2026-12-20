@@ -1,3 +1,4 @@
+import { ActionSheet, SheetField } from "../hub/action-sheet";
 import React, { useState } from "react";
 import { Text, View } from "react-native";
 import { Icon } from "../hub/icons";
@@ -13,7 +14,6 @@ import { duration, periodDates } from "./reports";
 import { CoverageNote } from "./reports-panels";
 import {
   Btn,
-  Field,
   Panel,
   Disclosure,
   CardHeading,
@@ -125,48 +125,52 @@ function GoalBudget({ period }: { period: Goal["period"] }) {
           </Label>
         </>
       ) : null}
-      {minutes === null ? (
-        <Row>
+
+      <Row>
+        <Btn
+          title={active ? "Edit budget" : "Set budget"}
+          icon={active ? "settings" : "plus"}
+          onPress={() =>
+            setMinutes(String(active?.minutes ?? (daily ? 120 : 840)))
+          }
+        />
+        {active && (
           <Btn
-            title={active ? "Edit budget" : "Set budget"}
-            icon={active ? "settings" : "plus"}
+            title="End budget"
             onPress={() =>
-              setMinutes(String(active?.minutes ?? (daily ? 120 : 840)))
+              void confirm({
+                tone: "danger",
+                icon: "delete",
+                title: "End this budget?",
+                description:
+                  "The budget and its target are removed. Measured usage history stays on this device.",
+                details: [
+                  {
+                    label: "Budget",
+                    value: daily ? "Daily screen time" : "Weekly screen time",
+                  },
+                  {
+                    label: "Target",
+                    value:
+                      duration(active.minutes * 60000) +
+                      (daily ? " per day" : " per week"),
+                  },
+                ],
+                confirmLabel: "End budget",
+                cancelLabel: "Keep budget",
+                onConfirm: () => update(null),
+              })
             }
           />
-          {active && (
-            <Btn
-              title="End budget"
-              onPress={() =>
-                void confirm({
-                  tone: "danger",
-                  icon: "delete",
-                  title: "End this budget?",
-                  description:
-                    "The budget and its target are removed. Measured usage history stays on this device.",
-                  details: [
-                    {
-                      label: "Budget",
-                      value: daily ? "Daily screen time" : "Weekly screen time",
-                    },
-                    {
-                      label: "Target",
-                      value:
-                        duration(active.minutes * 60000) +
-                        (daily ? " per day" : " per week"),
-                    },
-                  ],
-                  confirmLabel: "End budget",
-                  cancelLabel: "Keep budget",
-                  onConfirm: () => update(null),
-                })
-              }
-            />
-          )}
-        </Row>
-      ) : (
-        <View style={{ gap: 8 }}>
-          <Field
+        )}
+      </Row>
+      {minutes !== null && (
+        <ActionSheet
+          title={daily ? "Daily budget" : "Weekly budget"}
+          closeLabel="Close budget"
+          onClose={() => setMinutes(null)}
+        >
+          <SheetField
             label={
               daily ? "Daily budget in minutes" : "Weekly budget in minutes"
             }
@@ -194,7 +198,7 @@ function GoalBudget({ period }: { period: Goal["period"] }) {
             />
             <Btn title="Cancel" onPress={() => setMinutes(null)} />
           </Row>
-        </View>
+        </ActionSheet>
       )}
       {history.length > 0 && (
         <View style={{ gap: 8 }}>

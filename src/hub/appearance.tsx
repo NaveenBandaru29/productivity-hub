@@ -1,13 +1,14 @@
+import { ActionSheet, SheetField } from "./action-sheet";
 import React, { useState } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import type { Setting } from "./backup";
 import { accentColors, accentTone, contrast } from "./accent";
 import { defaultAccent, layout, palette, spacing, typography } from "./design";
-import { Reveal, StateIcon, Touch } from "./motion";
+import { StateIcon, Touch } from "./motion";
 import { SettingsCard } from "./settings-ui";
 import { SymbolIcon } from "./symbols";
 import { setSetting } from "./storage";
-import { Btn, Field, run, useColors } from "./ui";
+import { Btn, run, useColors } from "./ui";
 
 type Appearance = Extract<Setting, { key: "appearance" }>;
 const modes = [
@@ -268,18 +269,20 @@ export function AppearancePanel({ appearance }: { appearance: Appearance }) {
           style={{ gap: spacing.md }}
         >
           <SwatchRow items={presets} current={current} choose={choose} />
-          {editing && (
-            <Reveal style={{ gap: spacing.md }}>
-              <Text style={[typography.button, { color: c.fg }]}>
-                More colours
-              </Text>
-              <SwatchRow items={classics} current={current} choose={choose} />
-            </Reveal>
-          )}
         </View>
         {editing && (
-          <Reveal style={{ gap: spacing.md }}>
-            <Field
+          <ActionSheet
+            title="Custom accent color"
+            closeLabel="Close custom colors"
+            onClose={() => setEditing(false)}
+          >
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel="More colours"
+            >
+              <SwatchRow items={classics} current={current} choose={choose} />
+            </View>
+            <SheetField
               label="Custom accent (#RRGGBB)"
               value={custom}
               autoCapitalize="characters"
@@ -305,7 +308,7 @@ export function AppearancePanel({ appearance }: { appearance: Appearance }) {
               disabled={!valid}
               onPress={() => choose(custom.toUpperCase())}
             />
-          </Reveal>
+          </ActionSheet>
         )}
       </SettingsCard>
     </>

@@ -2,6 +2,8 @@ import React, { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import Animated, {
+  Easing,
+  ReduceMotion,
   useAnimatedProps,
   useSharedValue,
   withTiming,
@@ -11,6 +13,13 @@ import { slideTiming, useQuietMotion } from "./motion";
 import { useColors } from "./theme";
 
 const Ring = Animated.createAnimatedComponent(Circle);
+// A running timer moves its ring once a second. A linear glide that lasts the
+// whole second keeps the sweep moving steadily instead of stepping.
+const tickTiming = {
+  duration: 1000,
+  easing: Easing.linear,
+  reduceMotion: ReduceMotion.System,
+};
 
 /**
  * A single-value instrument: one ring, one number. The sweep starts from the
@@ -22,6 +31,7 @@ export function ProgressRing({
   stroke = 4,
   label,
   accessibilityLabel,
+  continuous = false,
 }: {
   /** 0–1 */
   value: number;
@@ -30,6 +40,8 @@ export function ProgressRing({
   /** Text inside the ring, for example "62%". */
   label?: string;
   accessibilityLabel?: string;
+  /** Set while a timer ticks, so each small step glides into the next. */
+  continuous?: boolean;
 }) {
   const c = useColors();
   const quiet = useQuietMotion();
@@ -39,8 +51,13 @@ export function ProgressRing({
   const circumference = 2 * Math.PI * radius;
   const progress = useSharedValue(clamped);
   useEffect(() => {
-    progress.set(quiet ? clamped : withTiming(clamped, slideTiming));
-  }, [clamped, quiet, progress]);
+    // Only small forward steps glide; a reset or phase change still settles quickly.
+    const step = clamped - progress.get();
+    const tick = continuous && step > 0 && step < 0.05;
+    progress.set(
+      quiet ? clamped : withTiming(clamped, tick ? tickTiming : slideTiming),
+    );
+  }, [clamped, quiet, progress, continuous]);
   const animated = useAnimatedProps(() => ({
     strokeDashoffset: circumference * (1 - progress.get()),
   }));

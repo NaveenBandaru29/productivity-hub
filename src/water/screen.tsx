@@ -74,51 +74,6 @@ export function WaterScreen() {
     } else if (router.canGoBack()) router.back();
     else router.replace("/apps");
   }
-  const goalEditor =
-    form === "goal" ? (
-      <>
-        <AmountForm
-          label="Daily goal"
-          unit={unit}
-          initial={data.goal === null ? "" : volume(data.goal, unit)}
-          submitLabel="Save goal"
-          onSave={saveGoal}
-          onClose={() => setForm(null)}
-        />
-        {data.goal !== null && (
-          <Row>
-            <Btn
-              title="Clear goal"
-              quiet
-              onPress={() =>
-                void confirm({
-                  tone: "danger",
-                  icon: "delete",
-                  title: "Clear your daily goal?",
-                  description:
-                    "The goal will be removed. Your logged drinks stay on this device.",
-                  details: [
-                    {
-                      label: "Current goal",
-                      value:
-                        data.goal === null
-                          ? "None"
-                          : volume(data.goal, unit) + " " + unit,
-                    },
-                  ],
-                  confirmLabel: "Clear goal",
-                  cancelLabel: "Keep goal",
-                  onConfirm: async () => {
-                    await removeWaterRecord("water.goal", "daily");
-                    setForm(null);
-                  },
-                })
-              }
-            />
-          </Row>
-        )}
-      </>
-    ) : null;
   function openSettings() {
     setForm(null);
     setSettings(true);
@@ -158,15 +113,12 @@ export function WaterScreen() {
                 {volume(data.goal, unit)} {unit}
               </Text>
             )}
-            {goalEditor ?? (
-              <WaterAction
-                icon="edit"
-                title={
-                  data.goal === null ? "Set daily goal" : "Edit daily goal"
-                }
-                onPress={() => setForm("goal")}
-              />
-            )}
+
+            <WaterAction
+              icon="edit"
+              title={data.goal === null ? "Set daily goal" : "Edit daily goal"}
+              onPress={() => setForm("goal")}
+            />
           </WaterCard>
           <WaterCard title="Display units">
             <WaterSelector
@@ -207,9 +159,6 @@ export function WaterScreen() {
                       date={formatDate(today)}
                       onEdit={() => setForm("goal")}
                     />
-                    {goalEditor && (
-                      <WaterCard title="Daily goal">{goalEditor}</WaterCard>
-                    )}
                   </View>
                   <View style={[styles.column, columns && styles.col]}>
                     <WaterCard
@@ -261,29 +210,18 @@ export function WaterScreen() {
                           </Touch>
                         ))}
                       </View>
-                      {form === "drink" ? (
-                        <AmountForm
-                          sheet
-                          label="Drink amount"
-                          unit={unit}
-                          submitLabel="Log drink"
-                          onSave={add}
-                          onClose={() => setForm(null)}
-                        />
-                      ) : (
-                        <Touch
-                          accessibilityRole="button"
-                          feedback
-                          accessibilityLabel="Custom amount"
-                          onPress={() => setForm("drink")}
-                          style={[styles.custom, { backgroundColor: c.wash }]}
-                        >
-                          <SymbolIcon name="add" size={16} color={c.fg} />
-                          <Text style={[typography.label, { color: c.fg }]}>
-                            Custom amount
-                          </Text>
-                        </Touch>
-                      )}
+                      <Touch
+                        accessibilityRole="button"
+                        feedback
+                        accessibilityLabel="Custom amount"
+                        onPress={() => setForm("drink")}
+                        style={[styles.custom, { backgroundColor: c.wash }]}
+                      >
+                        <SymbolIcon name="add" size={16} color={c.fg} />
+                        <Text style={[typography.label, { color: c.fg }]}>
+                          Custom amount
+                        </Text>
+                      </Touch>
                     </WaterCard>
                   </View>
                 </View>
@@ -367,6 +305,60 @@ export function WaterScreen() {
             )}
           </Reveal>
         </>
+      )}
+      {form === "goal" && (
+        <AmountForm
+          title="Daily goal"
+          label="Daily goal"
+          unit={unit}
+          initial={data.goal === null ? "" : volume(data.goal, unit)}
+          submitLabel="Save goal"
+          onSave={saveGoal}
+          onClose={() => setForm(null)}
+        >
+          {data.goal !== null && (
+            <Row>
+              <Btn
+                title="Clear goal"
+                quiet
+                onPress={() =>
+                  void confirm({
+                    tone: "danger",
+                    icon: "delete",
+                    title: "Clear your daily goal?",
+                    description:
+                      "The goal will be removed. Your logged drinks stay on this device.",
+                    details: [
+                      {
+                        label: "Current goal",
+                        value:
+                          data.goal === null
+                            ? "None"
+                            : volume(data.goal, unit) + " " + unit,
+                      },
+                    ],
+                    confirmLabel: "Clear goal",
+                    cancelLabel: "Keep goal",
+                    onConfirm: async () => {
+                      await removeWaterRecord("water.goal", "daily");
+                      setForm(null);
+                    },
+                  })
+                }
+              />
+            </Row>
+          )}
+        </AmountForm>
+      )}
+      {form === "drink" && (
+        <AmountForm
+          title="Custom amount"
+          label="Drink amount"
+          unit={unit}
+          submitLabel="Log drink"
+          onSave={add}
+          onClose={() => setForm(null)}
+        />
       )}
     </Page>
   );

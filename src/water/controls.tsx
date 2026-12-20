@@ -7,7 +7,7 @@ import { typography } from "../hub/design";
 import { Picker } from "../hub/picker";
 import { useTimeFormat } from "../hub/storage";
 import { ToggleSwitch } from "../hub/toggle-switch";
-import { Btn, Label, Row, run, Field, useColors } from "../hub/ui";
+import { Btn, Label, Row, run, useColors } from "../hub/ui";
 import { updateWaterPreferences } from "./actions";
 import {
   enableWaterPermission,
@@ -18,7 +18,8 @@ import { readVolume, type Preferences, type Unit } from "./hydration";
 
 export function AmountForm({
   label,
-  sheet = false,
+  title,
+  children,
   initial = "",
   submitLabel,
   unit,
@@ -26,7 +27,8 @@ export function AmountForm({
   onClose,
 }: {
   label: string;
-  sheet?: boolean;
+  title: string;
+  children?: React.ReactNode;
   initial?: string;
   submitLabel: string;
   unit: Unit;
@@ -53,18 +55,19 @@ export function AmountForm({
     keyboardType:
       unit === "mL" ? ("number-pad" as const) : ("decimal-pad" as const),
   };
-  const form = (
-    <View style={{ gap: 10 }}>
-      {sheet ? (
-        <SheetField
-          {...input}
-          onSubmitEditing={() => {
-            if (ml !== null && !saving) run(submit);
-          }}
-        />
-      ) : (
-        <Field {...input} actionSpace={56} autoFocus />
-      )}
+  return (
+    <ActionSheet
+      title={title}
+      closeLabel={"Close " + title.toLowerCase()}
+      busy={saving}
+      onClose={onClose}
+    >
+      <SheetField
+        {...input}
+        onSubmitEditing={() => {
+          if (ml !== null && !saving) run(submit);
+        }}
+      />
       {!!text && ml === null && (
         <Label small>
           {unit === "mL" ? "Enter 1–99999 whole mL." : "Enter 0.001–99.999 L."}
@@ -79,19 +82,8 @@ export function AmountForm({
         />
         <Btn title="Cancel" quiet disabled={saving} onPress={onClose} />
       </Row>
-    </View>
-  );
-  return sheet ? (
-    <ActionSheet
-      title="Custom amount"
-      closeLabel="Close custom amount"
-      busy={saving}
-      onClose={onClose}
-    >
-      {form}
+      {children}
     </ActionSheet>
-  ) : (
-    form
   );
 }
 

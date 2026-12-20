@@ -90,6 +90,14 @@ const iconTransition = {
   transitionDuration: motion.fast,
   transitionTimingFunction: cubicBezier(0.23, 1, 0.32, 1),
 };
+// Selected and checked controls change colour in step with their press
+// feedback instead of snapping. Callers skip it when motion is reduced.
+export const colorTransition = {
+  transitionProperty: ["backgroundColor", "borderColor"],
+  transitionDuration: motion.fast,
+  transitionTimingFunction: cubicBezier(0.23, 1, 0.32, 1),
+} as unknown as ViewStyle;
+
 export function StateIcon({
   active,
   children,

@@ -1,3 +1,8 @@
+import {
+  financeMigration,
+  financeTables,
+  isLegacyEntry,
+} from "../expenses/records";
 import { separateMedia } from "../notes/media";
 import { noteMigration, noteTables } from "../notes/model";
 import * as SQLite from "expo-sqlite";
@@ -5,6 +10,9 @@ import { type Row, recordSchema } from "./backup";
 import { reminderMigration, reminderTables } from "../reminders/migration";
 import { wellbeingMigration, wellbeingTables } from "../wellbeing/records";
 import { waterMigration, waterTables } from "../water/model";
+import { todoMigration, todoTables } from "../todo/model";
+import { pomodoroMigration, pomodoroTables } from "../pomodoro/model";
+import { plannerMigration, plannerTables } from "../planner/model";
 let ready: Promise<SQLite.SQLiteDatabase> | undefined;
 
 async function openDatabase() {
@@ -15,6 +23,10 @@ async function openDatabase() {
         reminderMigration +
         wellbeingMigration +
         waterMigration +
+        todoMigration +
+        pomodoroMigration +
+        plannerMigration +
+        financeMigration +
         noteMigration +
         "CREATE TABLE IF NOT EXISTS notes_media (note TEXT, asset TEXT, part INTEGER, data TEXT NOT NULL, PRIMARY KEY(note,asset,part));",
     );
@@ -37,6 +49,10 @@ const tables = {
   ...reminderTables,
   ...wellbeingTables,
   ...waterTables,
+  ...todoTables,
+  ...pomodoroTables,
+  ...plannerTables,
+  ...financeTables,
   ...noteTables,
 } as const;
 
@@ -51,7 +67,11 @@ export async function loadRecords() {
   const records = rows.map(({ body }) => {
     const raw = JSON.parse(body);
     const row = recordSchema.parse(raw);
-    if (row.kind === "notes.note" && typeof raw.value.body === "string")
+    if (
+      (row.kind === "notes.note" && typeof raw.value.body === "string") ||
+      // Version 12 expenses are rewritten once in the version 13 entry shape.
+      (row.kind === "expenses.entry" && isLegacyEntry(raw.value))
+    )
       migrated.push(row);
     return row;
   });
@@ -59,7 +79,7 @@ export async function loadRecords() {
     await db.withExclusiveTransactionAsync(async (tx) => {
       for (const row of migrated)
         await tx.runAsync(
-          "UPDATE notes_entries SET body=? WHERE id=? AND updated=?",
+          "UPDATE " + tables[row.kind] + " SET body=? WHERE id=? AND updated=?",
           JSON.stringify(row),
           row.id,
           row.updated,

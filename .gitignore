@@ -3,6 +3,10 @@ node_modules/
 dist/
 *.tsbuildinfo
 .agents/
+.claude/
+.superpowers/
+.unlazy/
+.freebuff/
 .env*
 *.log
 .DS_Store

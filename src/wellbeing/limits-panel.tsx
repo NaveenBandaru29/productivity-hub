@@ -1,3 +1,4 @@
+import { ActionSheet, SheetField } from "../hub/action-sheet";
 import React, { useEffect, useState } from "react";
 import { randomUUID } from "expo-crypto";
 import { useLocalSearchParams } from "expo-router";
@@ -23,7 +24,6 @@ import { duration } from "./reports";
 import { CoverageNote } from "./reports-panels";
 import {
   Btn,
-  Field,
   Panel,
   ActionRow,
   CardHeading,
@@ -467,7 +467,10 @@ export function LimitsPanel() {
         </Panel>
       )}
       {activeTab === "limits" && draft?.period === activePeriod && (
-        <Panel
+        <ActionSheet
+          busy={busy}
+          closeLabel="Close limit"
+          onClose={() => setDraft(null)}
           title={
             entries.some((e) => e.rule.id === draft.id)
               ? "Edit limit"
@@ -494,7 +497,7 @@ export function LimitsPanel() {
               ? "Selected · " + draft.target.label
               : "Choose a target on this device"}
           </Label>
-          <Field
+          <SheetField
             label={draft.kind === "app" ? "Find an app" : "Find a category"}
             value={query}
             onChangeText={setQuery}
@@ -519,13 +522,13 @@ export function LimitsPanel() {
                 : "Tracked apps appear here after Android records activity. You can save this limit and choose its app later."}
             </Label>
           )}
-          <Field
+          <SheetField
             label={periodLabel(draft.period) + " limit in minutes"}
             keyboardType="number-pad"
             value={draft.minutes}
             onChangeText={(minutes) => change({ minutes })}
           />
-          <Field
+          <SheetField
             label="Grace minutes before the 80% warning"
             keyboardType="number-pad"
             value={draft.graceMinutes}
@@ -536,7 +539,7 @@ export function LimitsPanel() {
             standard limit.
           </Label>
           {draft.dayOverrides.map((day) => (
-            <Field
+            <SheetField
               key={day.dayOfWeek}
               label={DAYS_OF_WEEK[day.dayOfWeek].name + " allowance in minutes"}
               value={day.minutes}
@@ -598,11 +601,16 @@ export function LimitsPanel() {
               onPress={() => setDraft(null)}
             />
           </Row>
-        </Panel>
+        </ActionSheet>
       )}
       {activeTab === "groups" && groupDraft && (
-        <Panel title="Edit group">
-          <Field
+        <ActionSheet
+          title={groups.some((g) => g.id === groupDraft.id) ? "Edit group" : "New group"}
+          busy={busy}
+          closeLabel="Close group"
+          onClose={() => setGroupDraft(null)}
+        >
+          <SheetField
             label="Group name"
             value={groupDraft.name}
             onChangeText={(name) => setGroupDraft({ ...groupDraft, name })}
@@ -639,7 +647,7 @@ export function LimitsPanel() {
               onPress={() => setGroupDraft(null)}
             />
           </Row>
-        </Panel>
+        </ActionSheet>
       )}
       {activeTab === "limits" &&
         periodEntries.map(({ rule, binding, pausedByGroup }) => {
