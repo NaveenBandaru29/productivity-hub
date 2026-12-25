@@ -19,7 +19,7 @@ export function InsightCard({ children }: { children: ReactNode }) {
       style={
         flat
           ? styles.flat
-          : [styles.card, { backgroundColor: c.surface, borderColor: c.border }]
+          : [styles.card, { backgroundColor: c.surface }]
       }
     >
       {children}
@@ -73,8 +73,7 @@ export function ReportLink({
 }
 const styles = StyleSheet.create({
   card: {
-    borderWidth: 1,
-    borderRadius: layout.radius,
+    borderCurve: "continuous", borderRadius: layout.radius,
     padding: spacing.lg,
     gap: spacing.md,
   },

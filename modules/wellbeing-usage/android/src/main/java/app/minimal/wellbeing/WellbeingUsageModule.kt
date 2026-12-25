@@ -39,6 +39,7 @@ class WellbeingUsageModule : Module() {
     AsyncFunction("openNotificationSettings") { UsageAdvisories.openSettings(context) }
     // Opens "Display over other apps" for the overlay blocker, or Accessibility for the legacy one.
     AsyncFunction("openRestrictionSettings") { LimitBlocker.openSettings(context) }
+    AsyncFunction("openBatterySettings") { LimitBlocker.openBatterySettings(context) }
     /* Legacy Accessibility-only version, kept for reference:
     AsyncFunction("openRestrictionSettings") {
       LimitRestrictionService.supported(context) && try {

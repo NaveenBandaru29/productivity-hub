@@ -19,6 +19,7 @@ import { Icon } from "./icons";
 import Animated from "react-native-reanimated";
 import { useOverlayMotion } from "./overlay-motion";
 import { Touch } from "./motion";
+import { errorFeedback, removeFeedback, successFeedback, warningFeedback } from "./haptics";
 import { Btn, useColors } from "./ui";
 import {
   confirmPopup,
@@ -70,6 +71,10 @@ export function PopupHost({ animate = true }: { animate?: boolean }) {
     // Android keeps the keyboard over the footer, so close it before the sheet
     // paints. The popup itself never needs the keyboard.
     Keyboard.dismiss();
+    if (current.tone === "error") errorFeedback();
+    else if (current.tone === "success") successFeedback();
+    else if (current.tone === "warning" || current.tone === "danger" || current.destructive)
+      warningFeedback();
   }, [current]);
 
   if (!current) return null;
@@ -112,6 +117,7 @@ export function PopupHost({ animate = true }: { animate?: boolean }) {
         await current.onConfirm();
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
+        errorFeedback();
         running.current = false;
         setBusy(false);
         return;
@@ -119,6 +125,7 @@ export function PopupHost({ animate = true }: { animate?: boolean }) {
       running.current = false;
       setBusy(false);
     }
+    if (destructive) removeFeedback();
     settle(true);
   }
 
@@ -171,6 +178,7 @@ export function PopupHost({ animate = true }: { animate?: boolean }) {
             <Animated.View
               accessibilityViewIsModal
               role="alertdialog"
+              onLayout={overlay.onLayout}
               style={[
                 styles.sheet,
                 sheet ? styles.sheetPhone : styles.sheetWide,

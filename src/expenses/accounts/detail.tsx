@@ -61,7 +61,7 @@ export function AccountDetail({
           <ColorTile icon={account.icon} color={account.color} size={44} />
           <View style={{ flex: 1 }}>
             <Text style={[typography.label, { color: c.muted }]}>Current balance</Text>
-            <Amount minor={balance} tone={balance < 0 ? "expense" : "plain"} style={typography.metric} />
+            <Amount count minor={balance} tone={balance < 0 ? "expense" : "plain"} style={typography.metric} />
           </View>
         </View>
         {scheduled !== 0 && (

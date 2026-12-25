@@ -6,10 +6,10 @@ import { randomUUID } from "expo-crypto";
 import { spacing, typography } from "../hub/design";
 import { Picker } from "../hub/picker";
 import { useLeaveGuard } from "../hub/leave-guard";
-import { successFeedback } from "../hub/motion";
+import { removeFeedback, successFeedback } from "../hub/haptics";
 import { showToast } from "../hub/toast-store";
 import { useHub } from "../hub/storage";
-import { Btn, Field, FormActions, Page, useColors, useNow } from "../hub/ui";
+import { ActionHint, Btn, Field, FormActions, Page, useColors, useNow } from "../hub/ui";
 import { TaskCheck } from "../reminders/check";
 import { dateSchema, dayKey, shiftDay } from "../reminders/model";
 import { HeaderControl } from "../reminders/reminder-controls";
@@ -107,13 +107,16 @@ export function TaskEditor() {
       title={existing ? "Edit task" : "New task"}
       headerAction={<HeaderControl label="Close task" icon="close" onPress={close} />}
       actions={
-        <Btn
-          primary
-          title={existing ? "Save task" : "Add task"}
-          disabled={!valid || busy}
-          loading={busy}
-          onPress={() => guarded(save)}
-        />
+        <>
+          {!draft.title.trim() && <ActionHint>Enter a title.</ActionHint>}
+          <Btn
+            primary
+            title={existing ? "Save task" : "Add task"}
+            disabled={!valid || busy}
+            loading={busy}
+            onPress={() => guarded(save)}
+          />
+        </>
       }
     >
       <Field
@@ -244,6 +247,7 @@ export function TaskEditor() {
             onPress={() =>
               guarded(async () => {
                 await deleteTask(existing.id);
+                removeFeedback();
                 showToast("Task deleted", {
                   label: "Undo",
                   onPress: () => restoreTask(existing.id),

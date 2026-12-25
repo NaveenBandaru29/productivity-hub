@@ -1,10 +1,12 @@
 import React from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { AppState, Linking } from "react-native";
 import { router } from "expo-router";
 import { initialize, useHub, write } from "../src/hub/storage";
 import { useToastStore } from "../src/hub/toast-store";
 import { dayKey, shiftDay } from "../src/reminders/model";
+import { usePopupStore } from "../src/hub/popup-store";
+import { StepSettings } from "../src/steps/settings-sheet";
 import { stepCounter } from "../src/steps/native";
 import { selectSteps } from "../src/steps/model";
 import { StepInsights, StepsScreen, StepWidget } from "../src/steps/screen";
@@ -80,20 +82,64 @@ test("Steps opens from Apps, asks only on Turn on, then shows today's count", as
   expect(saved()).toBe(2500);
 });
 
-test("a refusal explains the way back, and allowing it in settings is enough", async () => {
+/** Android's answer after `ms` with its question on screen, as Expo reports it. */
+function refuse(canAskAgain: boolean, ms: number) {
+  const answer = { granted: false, canAskAgain };
+  let now = Date.now();
+  jest.spyOn(Date, "now").mockImplementation(() => now);
+  phone.requestPermission.mockImplementation(async () => {
+    now += ms;
+    phone.getPermission.mockResolvedValue(answer);
+    return answer;
+  });
+}
+
+test("closing Android's question with Back still offers to ask again", async () => {
   const open = jest.spyOn(Linking, "openSettings").mockResolvedValue();
-  phone.requestPermission.mockResolvedValue({ granted: false, canAskAgain: false });
-  phone.getPermission.mockResolvedValue({ granted: false, canAskAgain: false });
+  // Expo reports a dismissal as final, now and whenever the hub reopens.
+  refuse(false, 1500);
   await render(<StepsScreen />);
   await screen.findByText("Count your steps");
   await press("Turn on");
+  await screen.findByText("Allow physical activity");
+  await act(() => syncSteps());
+  phone.requestPermission.mockImplementation(async () => {
+    phone.getPermission.mockResolvedValue(allowed);
+    return allowed;
+  });
+  counted(30);
+  await press("Allow");
+  expect(await screen.findByLabelText("30 of 8,000 steps today")).toBeTruthy();
+  expect(open).not.toHaveBeenCalled();
+  jest.restoreAllMocks();
+});
+
+test("refusing once asks again without mentioning Settings", async () => {
+  refuse(true, 1500);
+  await render(<StepsScreen />);
+  await screen.findByText("Count your steps");
+  await press("Turn on");
+  expect(await screen.findByRole("button", { name: "Allow" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Open app settings" })).toBeNull();
+  jest.restoreAllMocks();
+});
+
+test("a final refusal opens settings, and allowing it there is enough", async () => {
+  const open = jest.spyOn(Linking, "openSettings").mockResolvedValue();
+  refuse(false, 60);
+  await render(<StepsScreen />);
+  await screen.findByText("Count your steps");
+  await press("Turn on");
+  await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+  // Still reachable by hand, should Android take long to stay silent.
   await fireEvent.press(await screen.findByRole("button", { name: "Open app settings" }));
-  expect(open).toHaveBeenCalled();
+  expect(open).toHaveBeenCalledTimes(2);
   expect(phone.subscribe).not.toHaveBeenCalled();
   phone.getPermission.mockResolvedValue(allowed);
   counted(10);
   await act(() => syncSteps());
   expect(screen.getByLabelText("10 of 8,000 steps today")).toBeTruthy();
+  jest.restoreAllMocks();
 });
 
 test("a failed reading keeps the saved total, and Try again recovers", async () => {
@@ -187,4 +233,28 @@ test("the Home widget never shows a false zero, and Insights reports the week", 
   expect(screen.getAllByLabelText(/not counted$/)).toHaveLength(6);
   await press("Open step tracker");
   expect(router.push).toHaveBeenCalledWith("/steps");
+});
+
+test("Count my steps in settings asks for Physical activity when it was withdrawn", async () => {
+  await render(<StepsScreen />);
+  mockFlags.set("steps.counting", "1");
+  await act(() => syncSteps());
+  await act(() => stopCounting());
+  phone.subscribe.mockClear();
+  phone.getPermission.mockResolvedValue({ granted: false, canAskAgain: true });
+  phone.requestPermission.mockImplementation(async () => {
+    phone.getPermission.mockResolvedValue(allowed);
+    return allowed;
+  });
+  await render(<StepSettings goal={8000} onClose={jest.fn()} />);
+  await fireEvent.press(screen.getByLabelText("Count my steps"));
+  await waitFor(() => expect(usePopupStore.getState().current?.title).toBe("Count your steps"));
+  expect(phone.requestPermission).not.toHaveBeenCalled();
+  expect(phone.subscribe).not.toHaveBeenCalled();
+  await act(async () => {
+    await usePopupStore.getState().current?.onConfirm?.();
+    usePopupStore.getState().complete(true);
+  });
+  expect(phone.requestPermission).toHaveBeenCalled();
+  await waitFor(() => expect(phone.subscribe).toHaveBeenCalled());
 });

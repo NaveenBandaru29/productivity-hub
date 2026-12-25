@@ -46,6 +46,8 @@ jest.mock("expo-notifications", () => ({
   getAllScheduledNotificationsAsync: jest.fn(async () => []),
   scheduleNotificationAsync: jest.fn(),
   cancelScheduledNotificationAsync: jest.fn(),
+  getPresentedNotificationsAsync: jest.fn(async () => []),
+  dismissNotificationAsync: jest.fn(),
   SchedulableTriggerInputTypes: { DATE: "date", DAILY: "daily" },
   AndroidImportance: { HIGH: 4 },
 }));
@@ -197,7 +199,7 @@ test("tasks survive restart and repeated restore keeps tombstones and newer edit
 
   await render(<TodoInsights />);
   expect(screen.getByText("Task completions")).toBeTruthy();
-  expect(screen.getAllByLabelText(/, [0-9]+ tasks completed$/)).toHaveLength(7);
+  expect(screen.getAllByLabelText(/, [0-9]+ tasks? completed$/)).toHaveLength(7);
   await press("Open To-do");
   expect(router.push).toHaveBeenLastCalledWith("/todo");
 });

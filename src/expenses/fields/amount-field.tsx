@@ -76,8 +76,7 @@ function Keypad({
                 style={[
                   styles.key,
                   {
-                    backgroundColor: key === "=" ? c.accentFill : /\d/.test(key) ? c.surface : c.wash,
-                    borderColor: c.border,
+                    backgroundColor: key === "=" ? c.accentFill : /\d/.test(key) ? c.wash : c.track,
                   },
                 ]}
               >
@@ -124,10 +123,10 @@ export function AmountField({
             keyboardType="decimal-pad"
             placeholder="0"
             autoFocus={autoFocus}
-            style={typography.subheading}
+            style={styles.amount}
           />
         </View>
-        <View style={{ paddingTop: 26 }}>
+        <View style={{ paddingTop: 34 }}>
           <Btn title="Open calculator" icon="calculator" iconOnly onPress={() => setKeypad(true)} />
         </View>
       </View>
@@ -149,13 +148,14 @@ export function AmountField({
 }
 
 const styles = StyleSheet.create({
+  // The amount is what the entry is about, so it is the largest thing on the form.
+  amount: { ...typography.metric, minHeight: 64, fontVariant: ["tabular-nums"] },
   line: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" },
   keyRow: { flexDirection: "row", gap: spacing.sm },
   key: {
     flex: 1,
     minHeight: 52,
     borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
   },

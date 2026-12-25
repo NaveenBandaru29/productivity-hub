@@ -327,17 +327,23 @@ export interface EventAlert {
   offset: number;
 }
 export const alertPrefix = "planner/";
-/** The next event alerts after `now`, soonest first. */
-export function plannedEventAlerts(rows: readonly Row[], now: number, limit = 20): EventAlert[] {
+/** Every event's alert, past ones included. */
+export function eventAlerts(rows: readonly Row[]): EventAlert[] {
   const alerts: EventAlert[] = [];
   for (const e of selectPlanner(rows).events) {
     const { start, alert, date, title } = e.value;
     if (start === null || alert === null) continue;
     const at = new Date(date + "T" + start).getTime() - alert * 60_000;
-    if (at <= now) continue;
     alerts.push({ id: alertPrefix + e.id + "/" + at, at, title, date, start, offset: alert });
   }
-  return alerts.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id)).slice(0, limit);
+  return alerts;
+}
+/** The next event alerts after `now`, soonest first. */
+export function plannedEventAlerts(rows: readonly Row[], now: number, limit = 20): EventAlert[] {
+  return eventAlerts(rows)
+    .filter((a) => a.at > now)
+    .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
+    .slice(0, limit);
 }
 
 /** The first visible date and the number of dates in a week or month grid, weeks starting Monday. */

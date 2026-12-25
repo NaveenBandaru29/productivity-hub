@@ -10,7 +10,7 @@ import { Reveal, Touch } from "../hub/motion";
 import { settings, useHub, useTimeFormat } from "../hub/storage";
 import { SymbolIcon, type SymbolName } from "../hub/symbols";
 import { Btn, EmptyState, Field, GroupLabel, Add, Page, Panel, Row, WidgetHeading, run, useColors, useNow } from "../hub/ui";
-import { CalendarDates } from "../reminders/calendar-dates";
+import { CalendarDates, TodayButton } from "../reminders/calendar-dates";
 import { TaskCheck } from "../reminders/check";
 import { dateSchema, dayKey, localDay, shiftDay } from "../reminders/model";
 import { HeaderControl } from "../reminders/reminder-controls";
@@ -64,7 +64,7 @@ const kindIcons: Record<"event" | "focus", SymbolName> = { event: "calendar", fo
 function Card({ children }: { children: React.ReactNode }) {
   const c = useColors();
   return (
-    <View style={[styles.card, { borderColor: c.border, backgroundColor: c.surface }]}>{children}</View>
+    <View style={[styles.card, { backgroundColor: c.surface }]}>{children}</View>
   );
 }
 
@@ -78,9 +78,18 @@ function Meta({ icon, text, color }: { icon: SymbolName; text: string; color: st
 }
 
 function entryDetails(entry: Entry, format: ReturnType<typeof useTimeFormat>) {
+  // Something carried over from an earlier day says which day that was.
+  const from =
+    entry.kind === "reminder" && entry.overdue
+      ? entry.item.details.date
+      : entry.kind === "task" && entry.overdue
+        ? entry.row.value.due
+        : null;
   const time =
     entry.time === null
-      ? "All day"
+      ? from
+        ? formatDate(from)
+        : "All day"
       : formatTime(entry.time, format) + (entry.end ? " – " + formatTime(entry.end, format) : "");
   switch (entry.kind) {
     case "event": {
@@ -384,7 +393,7 @@ export function PlannerScreen() {
             <SymbolIcon name="next" size={18} color={c.muted} />
           </Touch>
         </View>
-        <Btn pill title="Today" selected={selected === today} onPress={() => select(today)} />
+        <TodayButton onPress={() => select(today)} />
       </View>
       <CalendarDates
         start={start}
@@ -460,6 +469,8 @@ export function PlannerScreen() {
   return (
     <Page
       compact
+      scene="calendar"
+      sceneProgress={(now.getDay() + 6) % 7}
       title="Calendar"
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/apps"))}
       headerAction={
@@ -565,11 +576,11 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: spacing.sm,
   },
-  paging: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
-  arrow: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  paging: { flexDirection: "row", alignItems: "center", marginStart: -6, maxWidth: "100%" },
+  arrow: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
   dayHead: { gap: 2, paddingHorizontal: spacing.xs },
   quick: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  card: { borderWidth: 1, borderRadius: layout.radius, overflow: "hidden" },
+  card: { borderCurve: "continuous", borderRadius: layout.radius, overflow: "hidden" },
   row: {
     paddingStart: 4,
     paddingEnd: spacing.lg,

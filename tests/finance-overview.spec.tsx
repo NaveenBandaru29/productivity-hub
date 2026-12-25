@@ -8,7 +8,7 @@ import { FinanceScreen } from "../src/expenses/shell";
 import { financeView } from "../src/expenses/ledger";
 import { periodRange } from "../src/expenses/periods";
 import { dayKey, shiftDay } from "../src/reminders/model";
-import { entry, press, resetFinance } from "./finance-helpers";
+import { entry, press, resetFinance, findAmounts } from "./finance-helpers";
 
 jest.mock("expo-sqlite", () => require("./finance-mocks.cjs").sqlite());
 jest.mock("expo-sqlite/kv-store", () => require("./finance-mocks.cjs").kv());
@@ -42,11 +42,11 @@ test("period chips change totals, eye toggle masks and persists, donut opens his
   ]);
   await render(<FinanceScreen />);
   // This month: income 1000, expense 300, net +700, savings 70%.
-  expect(screen.getAllByText("₹1,000.00").length).toBeGreaterThan(0);
+  expect(await findAmounts("₹1,000.00")).not.toHaveLength(0);
   expect(screen.getAllByText("+₹700.00").length).toBeGreaterThan(0);
   expect(screen.getByText("70%")).toBeTruthy();
   await press("Last month");
-  expect(screen.getAllByText("-₹70.00").length).toBeGreaterThan(0);
+  expect(await findAmounts("-₹70.00")).not.toHaveLength(0);
   expect(screen.getByText("—")).toBeTruthy();
   await press("This month");
   // Tapping a category in the donut legend opens filtered history.
@@ -76,7 +76,7 @@ test("scheduled entries stay out of the total balance", async () => {
   ]);
   await render(<FinanceScreen />);
   // Total balance header shows only today's money.
-  expect(screen.getAllByText("₹50.00").length).toBeGreaterThan(0);
+  expect(await findAmounts("₹50.00")).not.toHaveLength(0);
 });
 
 test("weekly spending includes every category in the ring and its percentages", async () => {

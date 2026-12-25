@@ -109,7 +109,7 @@ test("overview opens app details and daily budgets in place", async () => {
 
 test("limit drafts stay with their tab and period", async () => {
   await render(<LimitsPanel />);
-  await fireEvent.press(screen.getByRole("button", { name: "Add Daily limit" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Add daily limit" }));
   await fireEvent.changeText(screen.getByLabelText("Daily limit in minutes"), "17");
   await fireEvent.press(screen.getByRole("tab", { name: "Groups" }));
   expect(screen.queryByLabelText("Daily limit in minutes")).toBeNull();
@@ -164,8 +164,11 @@ test("overview links remaining allowance and the top three observed apps", async
 
 test("selecting an app exposes its trend, foreground-entry estimate and limit link", async () => {
   await render(<UsagePanel />);
+  // One day has one app list, with each app's share in it.
+  expect(screen.getAllByRole("button", { name: /^Reader/ })).toHaveLength(1);
+  expect(screen.queryByText("Screen time by app")).toBeNull();
   await fireEvent.press(
-    screen.getByRole("button", { name: "Reader · 40 min" }),
+    screen.getByRole("button", { name: /^Reader · 40 min, \d+% of app time$/ }),
   );
   expect(screen.getByText("Seven-day usage trend")).toBeTruthy();
   expect(

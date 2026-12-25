@@ -1,4 +1,4 @@
-import { successFeedback } from "../hub/motion";
+import { successFeedback } from "../hub/haptics";
 import { showToast } from "../hub/toast-store";
 import { preferences, volume, type Preferences } from "./hydration";
 import { summarizeWater } from "./model";

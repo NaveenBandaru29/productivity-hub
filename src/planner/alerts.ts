@@ -17,14 +17,19 @@ export async function plannerPermission() {
   const permission = await Notifications.getPermissionsAsync();
   return permission.granted ? "granted" : permission.canAskAgain ? "default" : "denied";
 }
-export async function enablePlannerPermission() {
-  await prepareChannel();
-  if ((await plannerPermission()) === "default") await Notifications.requestPermissionsAsync();
-  return plannerPermission();
-}
 
-/** Replaces the scheduled event alerts with `pending`, keeping matches. */
-export async function updateEventAlerts(pending: (EventAlert & { body: string })[]) {
+/**
+ * Replaces the scheduled event alerts with `pending`, keeping matches. An alert
+ * already in the shade goes once its event is deleted or moved, which leaves
+ * its ID out of `current`.
+ */
+export async function updateEventAlerts(
+  pending: (EventAlert & { body: string })[],
+  current: ReadonlySet<string>,
+) {
+  for (const { request } of await Notifications.getPresentedNotificationsAsync())
+    if (request.identifier.startsWith(alertPrefix) && !current.has(request.identifier))
+      await Notifications.dismissNotificationAsync(request.identifier);
   const all = await Notifications.getAllScheduledNotificationsAsync();
   const existing = all.filter((n) => n.identifier.startsWith(alertPrefix));
   // iOS keeps 64 pending notifications per app; leave room for the other modules.

@@ -9,7 +9,7 @@ import { SwipeToDelete } from "./swipe-to-delete";
 import { TaskCheck } from "./check";
 import { WeekChart } from "./week-chart";
 import { Touch, Reveal } from "../hub/motion";
-import { CalendarDates } from "./calendar-dates";
+import { CalendarDates, TodayButton } from "./calendar-dates";
 import React, { useMemo, useState } from "react";
 import { StyleSheet, View, Text, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
@@ -50,6 +50,7 @@ export function List({
   compact?: boolean;
 }) {
   const c = useColors();
+  const { fontScale } = useWindowDimensions();
   const timeFormat = useTimeFormat();
   if (!items.length)
     return (
@@ -108,11 +109,12 @@ export function List({
                 gap: 0,
               }}
             >
-              <View
-                style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
-              >
+              <View style={{ flexDirection: "row", gap: 4 }}>
                 {i.details.star && (
-                  <SymbolIcon name="star" size={15} color={c.accent} />
+                  // As tall as one line, so it stays beside the first one.
+                  <View style={[styles.star, { height: typography.button.lineHeight * fontScale }]}>
+                    <SymbolIcon name="star" size={15} color={c.accent} />
+                  </View>
                 )}
                 <Text
                   style={{
@@ -226,9 +228,8 @@ export function TodayWidget() {
       />
       <View
         style={{
-          borderWidth: 1,
           borderRadius: layout.radius,
-          borderColor: c.border,
+          borderCurve: "continuous",
           backgroundColor: c.surface,
           overflow: "hidden",
         }}
@@ -331,6 +332,7 @@ export function CalendarScreen() {
   return (
     <Page
       compact
+      scene="reminders"
       title="Reminders"
       onBack={() =>
         router.canGoBack() ? router.back() : router.replace("/apps")
@@ -380,26 +382,12 @@ export function CalendarScreen() {
                 <SymbolIcon name="next" size={18} color={c.muted} />
               </Touch>
             </View>
-            <Touch
-              accessibilityRole="button"
-              accessibilityLabel="Today"
-              feedback
+            <TodayButton
               onPress={() => {
                 select(today);
                 expand(false);
               }}
-              style={styles.monthButton}
-            >
-              <View
-                style={[
-                  styles.today,
-                  { borderColor: c.border, backgroundColor: c.surface },
-                ]}
-              >
-                <SymbolIcon name="today" size={15} color={c.fg} />
-                <Text style={[typography.label, { color: c.fg }]}>Today</Text>
-              </View>
-            </Touch>
+            />
           </View>
           <CalendarDates
             start={start}
@@ -469,7 +457,7 @@ export function CalendarScreen() {
           <View
             style={[
               styles.surface,
-              { borderColor: c.border, backgroundColor: c.surface },
+              { backgroundColor: c.surface },
             ]}
           >
             <List items={dayItems} today={today} swipeToDelete />
@@ -515,16 +503,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   monthButton: { minHeight: 44, justifyContent: "center", flexShrink: 1 },
-  today: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  surface: { borderWidth: 1, borderRadius: layout.radius, overflow: "hidden" },
+  star: { justifyContent: "center" },
+  surface: { borderCurve: "continuous", borderRadius: layout.radius, overflow: "hidden" },
   agenda: { gap: spacing.md },
   summary: {
     flexDirection: "row",

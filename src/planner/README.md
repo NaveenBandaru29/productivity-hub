@@ -16,7 +16,7 @@ Open **Apps → Calendar and Daily Planner** (route `/calendar`). It shows one d
 
 ## Implementation
 
-- `model.ts` defines the `planner.event` (UUID) and `planner.day` (ID is the date) Zod records, the tables, and the pure logic: `agendaFor`, `markedDays`, `overlaps`, `calendarGrid`, `plannedWeek` and `plannedEventAlerts`. Links to deleted tasks are dropped when rows are read.
+- `model.ts` defines the `planner.event` (UUID) and `planner.day` (ID is the date) Zod records, the tables, and the pure logic: `agendaFor`, `markedDays`, `overlaps`, `calendarGrid`, `plannedWeek`, `eventAlerts` and `plannedEventAlerts`. Links to deleted tasks are dropped when rows are read.
 - `actions.ts` writes through `mutateRows` and holds `reconcilePlannerAlerts`, which `src/hub/module-notifications.ts` runs. `alerts.ts` (native) and `alerts.web.ts` schedule the notifications.
 - Native devices store rows in the `planner_events` and `planner_days` SQLite tables, created with `CREATE TABLE IF NOT EXISTS` at startup. Web uses the shared IndexedDB store.
 - Backups that contain planner rows use version 11, and older versions reject them. Restore merges by kind and ID, and tombstones are kept. Day-plan edits skip alert reconciliation.

@@ -1,3 +1,4 @@
+import { errorFeedback } from "../../hub/haptics";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { ActionSheet, SheetField } from "../../hub/action-sheet";
@@ -46,6 +47,7 @@ function CategoryEditor({
       await saveCategory(draft);
       close();
     } catch (e) {
+      errorFeedback();
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);

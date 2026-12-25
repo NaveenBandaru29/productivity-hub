@@ -7,6 +7,7 @@ import { typography } from "../hub/design";
 import { Picker } from "../hub/picker";
 import { useTimeFormat } from "../hub/storage";
 import { ToggleSwitch } from "../hub/toggle-switch";
+import { askForAlerts } from "../hub/alert-access";
 import { Btn, Label, Row, run, useColors } from "../hub/ui";
 import { updateWaterPreferences } from "./actions";
 import {
@@ -113,7 +114,13 @@ export function ReminderControls({ prefs }: { prefs: Preferences }) {
     };
   }, []);
   async function toggle(alerts: boolean) {
-    if (alerts) setPermission(await enableWaterPermission());
+    if (alerts) {
+      await askForAlerts({
+        title: "Get hydration reminders",
+        why: "Without them, no reminder to drink appears.",
+      });
+      setPermission(await waterPermission());
+    }
     await updateWaterPreferences((p) => ({ ...p, alerts }));
   }
   return (

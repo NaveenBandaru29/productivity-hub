@@ -8,7 +8,7 @@ import { deleteAccount } from "../src/expenses/actions";
 import { balances, financeView } from "../src/expenses/ledger";
 import * as database from "../src/hub/database";
 import { dayKey } from "../src/reminders/model";
-import { account, confirmPopup, entry, press, resetFinance } from "./finance-helpers";
+import { account, confirmPopup, entry, findAmounts, press, resetFinance } from "./finance-helpers";
 
 jest.mock("expo-sqlite", () => require("./finance-mocks.cjs").sqlite());
 jest.mock("expo-sqlite/kv-store", () => require("./finance-mocks.cjs").kv());
@@ -37,9 +37,9 @@ test("account list groups Assets and Liabilities with totals and reorders with b
   expect(screen.getByRole("header", { name: "Assets" })).toBeTruthy();
   expect(screen.getByRole("header", { name: "Liabilities" })).toBeTruthy();
   // Net worth: 5000 (bank) + 0 (cash) + 10 (hidden, still in total) − 1200 (card).
-  expect(screen.getByText("₹3,810.00")).toBeTruthy();
-  expect(screen.getAllByText("₹5,000.00").length).toBeGreaterThan(0);
-  expect(screen.getAllByText("-₹1,200.00").length).toBeGreaterThan(0);
+  expect(await findAmounts("₹3,810.00")).not.toHaveLength(0);
+  expect(await findAmounts("₹5,000.00")).not.toHaveLength(0);
+  expect(await findAmounts("-₹1,200.00")).not.toHaveLength(0);
   expect(screen.queryByText("Old wallet")).toBeNull();
   await press("Reorder accounts");
   await press("Move HDFC Savings up");
@@ -64,9 +64,9 @@ test("detail shows the account history and this month's income and expense", asy
   await render(<AccountRoute />);
   expect(screen.getByText("HDFC Savings")).toBeTruthy();
   // 1000 + 500 − 120 − 100
-  expect(screen.getByText("₹1,280.00")).toBeTruthy();
-  expect(screen.getByText("₹500.00")).toBeTruthy();
-  expect(screen.getByText("₹120.00")).toBeTruthy();
+  expect(await findAmounts("₹1,280.00")).not.toHaveLength(0);
+  expect(await findAmounts("₹500.00")).not.toHaveLength(0);
+  expect(await findAmounts("₹120.00")).not.toHaveLength(0);
   expect(screen.getByText("Groceries run")).toBeTruthy();
   expect(screen.getByText(/^HDFC Savings → Cash/)).toBeTruthy();
   expect(screen.queryByText("Tea")).toBeNull();

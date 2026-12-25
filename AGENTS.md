@@ -21,6 +21,7 @@ Check `git status --short` and preserve existing work. Start with one relevant f
 - `registry.ts` supplies Apps, Home widgets, shortcuts and Insights. Wire alerts separately in `module-notifications.ts`. Reconcile only the module's own alerts.
 - Write through `mutateRows` in `storage.ts`. Return only changed rows from its callback. The queue validates via `backup.ts` (Zod), saves to SQLite (`database.ts`) or IndexedDB (`database.web.ts`), then refreshes Zustand `useHub`.
 - Check migrations and backup compatibility on schema edits. Restore merges by kind + ID. Newest wins, local on ties. Preserve tombstones and note media. Exclude device usage and bindings.
+- Tool screens pass `scene` to `Page` for their illustrated header (`scene-tools.tsx`). Home, Apps, Insights and Settings each look different on purpose (rules in `DESIGN_SYSTEM.md`; read it before changing how anything looks, moves or feels, and update it in the same change). Haptics live in `haptics.ts`.
 - Reuse `ui.tsx`, `design.ts`, `theme.ts` (`useColors`), `motion.tsx` (`useQuietMotion`), `formatDate` (DD-MMM-YYYY) and `formatTime` (12/24 h).
 
 ## Local workflow

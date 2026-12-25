@@ -5,6 +5,7 @@ import type { Row } from "./backup";
 import { layout, spacing, typography, type Hue } from "./design";
 import { readFlag, writeFlag } from "./device-flags";
 import { Touch } from "./motion";
+import { FillBar } from "./progress-ring";
 import { useHub } from "./storage";
 import { SymbolIcon, type SymbolName } from "./symbols";
 import { Btn, HueTile, run, useColors } from "./ui";
@@ -86,7 +87,7 @@ export function GettingStarted({ onDismiss }: { onDismiss: () => void }) {
   const done = steps.filter((s) => s.done(rows)).length;
   return (
     <View
-      style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}
+      style={[styles.card, { backgroundColor: c.surface }]}
     >
       <View style={styles.heading}>
         <View style={{ flex: 1, gap: 2 }}>
@@ -109,16 +110,9 @@ export function GettingStarted({ onDismiss }: { onDismiss: () => void }) {
         accessibilityRole="progressbar"
         accessibilityLabel="First steps"
         accessibilityValue={{ min: 0, max: steps.length, now: done }}
-        style={[styles.track, { backgroundColor: c.track }]}
+        style={styles.track}
       >
-        <View
-          style={{
-            width: `${(done / steps.length) * 100}%`,
-            height: "100%",
-            borderRadius: 3,
-            backgroundColor: c.accent,
-          }}
-        />
+        <FillBar value={done / steps.length} />
       </View>
       {steps.map((step) => {
         const complete = step.done(rows);
@@ -150,13 +144,12 @@ export function GettingStarted({ onDismiss }: { onDismiss: () => void }) {
 
 const styles = StyleSheet.create({
   card: {
-    borderWidth: 1,
-    borderRadius: layout.radius,
+    borderCurve: "continuous", borderRadius: layout.radius,
     padding: layout.cardPadding,
     gap: spacing.sm,
   },
   heading: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
-  track: { height: 6, borderRadius: 3, overflow: "hidden", marginBottom: spacing.xs },
+  track: { marginBottom: spacing.xs },
   step: {
     flexDirection: "row",
     alignItems: "center",

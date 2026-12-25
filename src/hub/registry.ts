@@ -170,3 +170,14 @@ export const modules: HubModule[] = [
   },
 ];
 export const widgets = modules.flatMap((m) => [...m.widgets, ...m.shortcuts]);
+
+/** The Apps page's shelves, by what a tool helps with. */
+export const shelves = [
+  { title: "Plan your day", ids: ["reminders", "calendar", "todo"] },
+  { title: "Find your focus", ids: ["pomodoro", "wellbeing"] },
+  { title: "Look after yourself", ids: ["water", "steps"] },
+  { title: "Keep track", ids: ["expenses", "notes"] },
+].map(({ title, ids }) => ({
+  title,
+  apps: ids.map((id) => modules.find((m) => m.id === id)!),
+}));

@@ -65,7 +65,8 @@ internal object UsageRepository {
       "restrictionSupported" to restrictionSupported,
       "restrictionMode" to restrictionMode,
       "restrictionEnabled" to (restrictionSupported && LimitBlocker.enabled(context)),
-      "restrictionConnected" to (restrictionSupported && LimitBlocker.connected(context)))
+      "restrictionConnected" to (restrictionSupported && LimitBlocker.connected(context)),
+      "batteryUnrestricted" to LimitBlocker.batteryUnrestricted(context))
   }
 
   @Synchronized fun setEnabled(context: Context, enabled: Boolean, schedule: (Context, Boolean) -> Unit) {

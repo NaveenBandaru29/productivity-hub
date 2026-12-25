@@ -6,10 +6,6 @@ const timers = new Map<string, { alert: PhaseAlert; handle: ReturnType<typeof se
 export async function pomodoroPermission() {
   return typeof Notification === "undefined" ? "unavailable" : Notification.permission;
 }
-export async function enablePomodoroPermission() {
-  if ((await pomodoroPermission()) === "default") return Notification.requestPermission();
-  return pomodoroPermission();
-}
 
 export async function updatePomodoroAlerts(pending: PhaseAlert[]) {
   const wanted =

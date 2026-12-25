@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
+import { CountText } from "../hub/count-text";
 import { fonts, spacing, typography } from "../hub/design";
 import { Touch } from "../hub/motion";
 import { Label, useColors } from "../hub/ui";
@@ -68,9 +69,13 @@ export function UsageDonut({ total, apps, openUsage, openApp }: {
           </Svg>
         </View>
         <View style={styles.center}>
-          <Text numberOfLines={2} adjustsFontSizeToFit style={[styles.time, { color: c.fg }]}>
-            {duration(total)}
-          </Text>
+          <CountText
+            value={total}
+            format={duration}
+            numberOfLines={2}
+            adjustsFontSizeToFit
+            style={[styles.time, { color: c.fg }]}
+          />
           <Text style={[styles.caption, { color: c.muted }]}>Screen time</Text>
         </View>
       </Touch>

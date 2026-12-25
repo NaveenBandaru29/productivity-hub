@@ -142,10 +142,8 @@ export function NoteActions({
       <View
         style={{
           borderRadius: 16,
-          borderWidth: 1,
           overflow: "hidden",
           marginVertical: 10,
-          borderColor: c.border,
           backgroundColor: c.dark ? c.surface : c.bg,
         }}
       >

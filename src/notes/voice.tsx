@@ -9,6 +9,7 @@ import React, {
 import { AppState, Linking, Platform, Text, View } from "react-native";
 import {
   RecordingPresets,
+  getRecordingPermissionsAsync,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
   useAudioRecorder,
@@ -16,11 +17,33 @@ import {
   useAudioPlayer,
   useAudioPlayerStatus,
 } from "expo-audio";
+import { askAccess } from "../hub/access";
+import { askPermission } from "../hub/ask-permission";
 import { Btn, Label, Row, useColors } from "../hub/ui";
 import { typography } from "../hub/design";
 import { Icon } from "../hub/icons";
 import { duration, removeTemp, voiceClip, playbackUri } from "./media-files";
 import type { Voice } from "./media";
+
+const askForMicrophone = () =>
+  askAccess({
+    title: "Record a voice note",
+    icon: "voice",
+    steps: [
+      {
+        id: "microphone",
+        icon: "voice",
+        title: "Microphone",
+        why: "Used only while you record. Voice notes stay on this device.",
+        granted: async () => (await getRecordingPermissionsAsync()).granted,
+        allow: () =>
+          // A browser never opens its own site settings for a page.
+          Platform.OS === "web"
+            ? requestRecordingPermissionsAsync()
+            : askPermission(requestRecordingPermissionsAsync),
+      },
+    ],
+  });
 
 export function Player({ uri, ms }: { uri: string; ms: number }) {
   const player = useAudioPlayer(uri);
@@ -119,8 +142,7 @@ export function Recorder({ save }: { save: (clip: Voice) => void }) {
         throw Error(
           "Recording requires a browser with microphone support and a secure connection.",
         );
-      const permission = await requestRecordingPermissionsAsync();
-      if (!permission.granted) {
+      if (!(await askForMicrophone())) {
         setDenied(true);
         return;
       }

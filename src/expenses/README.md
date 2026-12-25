@@ -4,7 +4,7 @@ Open **Apps → Finance** to track spending, income and transfers without a bank
 
 ## Using Finance
 
-- **Overview** shows balances, income, expenses and category shares for the selected period. Tap **Other categories** to expand the breakdown. Choose a category to see matching transactions, including transfer fees.
+- **Overview** shows the total balance, income, expenses and category shares for the selected period. Tap **Other categories** to expand the breakdown. Choose a category to see matching transactions, including transfer fees.
 - **Transactions** supports search, filters and sorting. Tap an entry to edit it or long-press for actions. Deletion requires confirmation. A future entry counts in reports for its date and affects the balance starting that day.
 - **Accounts** lets you manage balances and choose which accounts count toward net worth. A transfer moves money between accounts. Only its fee counts as spending.
 - **More** opens Categories and Finance settings. Choose a currency, number grouping, week and month boundaries, and defaults for new entries.

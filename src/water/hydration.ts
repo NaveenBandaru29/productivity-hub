@@ -23,6 +23,21 @@ export function volume(ml: number, unit: Unit) {
   return unit === "L" ? String(ml / 1000) : String(ml);
 }
 
+/**
+ * The unit of a figure in the Water header, where anything above a litre reads
+ * in litres even when amounts are kept in mL.
+ */
+export function headlineUnit(ml: number, unit: Unit): Unit {
+  return ml > 1000 ? "L" : unit;
+}
+
+/** Formats the amounts passed on the way to `target` with as many decimals. */
+export function countingVolume(target: number, unit: Unit) {
+  const decimals = volume(target, unit).split(".")[1]?.length ?? 0;
+  return (ml: number) =>
+    unit === "L" ? (ml / 1000).toFixed(decimals) : volume(ml, unit);
+}
+
 export function readVolume(text: string, unit: Unit) {
   if (unit === "mL") return parseMl(text);
   const input = text.trim().replace(",", ".");

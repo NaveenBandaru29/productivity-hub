@@ -1,7 +1,7 @@
 import { linesOf } from "./document";
 import { ActionSheet } from "../hub/action-sheet";
 import { MediaChoices } from "./attachments";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useContext, useMemo, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -10,14 +10,14 @@ import {
   Platform,
   ScrollView,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { KeyboardScroll } from "../hub/keyboard-scroll";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { router, useFocusEffect } from "expo-router";
 import {
   Btn,
   EmptyState,
   Field,
   Label,
+  Page,
   Panel,
   Row,
   useColors,
@@ -83,8 +83,7 @@ function Card({
     <View
       style={{
         backgroundColor: noteTint(n.color, c.dark, c.surface),
-        borderWidth: 1,
-        borderColor: c.divider,
+        borderCurve: "continuous",
         borderRadius: layout.radius,
       }}
     >
@@ -222,19 +221,17 @@ function Chip({
         style={{
           ...paper.centered,
           gap: 5,
-          backgroundColor: active ? c.tint : c.surface,
-          borderWidth: 1,
-          borderColor: active ? c.accent : c.border,
-          paddingHorizontal: 12,
+          backgroundColor: active ? c.selected : c.track,
+          paddingHorizontal: 14,
           paddingVertical: 8,
           borderRadius: 24,
         }}
       >
         {icon && (
-          <Icon name={icon} size={14} color={active ? c.accent : c.muted} />
+          <Icon name={icon} size={14} color={active ? c.onSelected : c.muted} />
         )}
         <Text
-          style={[typography.label, { color: active ? c.accent : c.muted }]}
+          style={[typography.label, { color: active ? c.onSelected : c.fg }]}
         >
           {title}
         </Text>
@@ -249,6 +246,7 @@ const pageSize = 40;
 export default function Library() {
   const c = useColors(),
     { width, fontScale } = useWindowDimensions(),
+    safeBottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0,
     wide = width / fontScale >= 900;
   const rows = useHub((s) => s.rows),
     notes = useMemo(() => notesIn(rows), [rows]);
@@ -400,6 +398,7 @@ export default function Library() {
         <Btn
           key={name}
           quiet
+          listed
           title={name}
           icon={icons[name]}
           selected={collection === name}
@@ -409,6 +408,7 @@ export default function Library() {
       <View style={[styles.navFoot, { borderTopColor: c.border }]}>
         <Btn
           quiet
+          listed
           title={c.dark ? "Use light theme" : "Use dark theme"}
           icon={c.dark ? "light" : "dark"}
           onPress={() =>
@@ -417,6 +417,7 @@ export default function Library() {
         />
         <Btn
           quiet
+          listed
           title="Hub settings"
           icon="settings"
           onPress={() => {
@@ -427,18 +428,102 @@ export default function Library() {
       </View>
     </View>
   );
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-      <KeyboardScroll
-        ref={scroll}
-        contentContainerStyle={{
+  const toolbar = (
+    <View
+      style={{
+        backgroundColor: c.surface,
+        paddingBottom: safeBottom,
+      }}
+    >
+      <View
+        style={{
+          ...paper.spread,
           width: "100%",
           alignSelf: "center",
           maxWidth: layout.maxWidth,
-          padding: spacing.lg,
-          paddingBottom: 40,
+          paddingHorizontal: 12,
+          paddingVertical: 8,
         }}
       >
+        <View style={paper.toolbar}>
+          <PaperAction
+            label="New checklist"
+            icon="checklist"
+            onPress={() =>
+              router.push({ pathname: "/note", params: { checklist: "1" } })
+            }
+          />
+          <PaperAction
+            label="Quick Thought"
+            icon="pen"
+            expanded={capture}
+            onPress={() => {
+              setCapture(!capture);
+              scroll.current?.scrollTo({ y: 0, animated: false });
+            }}
+          />
+          <PaperAction
+            label="New media note"
+            icon="attach"
+            expanded={media}
+            selected={media}
+            onPress={() => setMedia(!media)}
+          />
+          <PaperAction
+            label="Filter & sort"
+            icon="settings"
+            expanded={filters}
+            onPress={() => {
+              setFilters(!filters);
+            }}
+          />
+          {!wide && (
+            <PaperAction
+              label="Notebook collections"
+              icon="more"
+              expanded={menu}
+              onPress={() => {
+                setMenu(!menu);
+              }}
+            />
+          )}
+        </View>
+        <Touch
+          accessibilityRole="button"
+          accessibilityLabel="New note"
+          feedback
+          onPress={compose}
+          style={{
+            ...paper.centered,
+            gap: 3,
+            minHeight: 44,
+            paddingHorizontal: 16,
+            borderRadius: 22,
+            backgroundColor: c.selected,
+          }}
+        >
+          <Icon name="plus" color={c.onSelected} size={17} />
+          {width / fontScale >= 370 && (
+            <Text style={[typography.button, { color: c.onSelected }]}>
+              New note
+            </Text>
+          )}
+        </Touch>
+      </View>
+    </View>
+  );
+  return (
+    <Page
+      compact
+      scene="notes"
+      title="Notes"
+      backLabel="Back to Apps"
+      onBack={() =>
+        router.canGoBack() ? router.back() : router.replace("/(tabs)/apps")
+      }
+      scrollRef={scroll}
+      footer={toolbar}
+    >
         <View
           style={{
             flexDirection: wide ? "row" : "column",
@@ -451,18 +536,9 @@ export default function Library() {
             <View
               style={[
                 styles.search,
-                { backgroundColor: c.surface, borderColor: c.border },
+                { backgroundColor: c.surface, paddingStart: spacing.md },
               ]}
             >
-              <PaperAction
-                icon="previous"
-                label="Back to Apps"
-                onPress={() =>
-                  router.canGoBack()
-                    ? router.back()
-                    : router.replace("/(tabs)/apps")
-                }
-              />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Field
                   hideLabel
@@ -495,25 +571,6 @@ export default function Library() {
                   })
                 }
               />
-              <Touch
-                accessibilityRole="button"
-                tooltip={wide ? "Filter & sort" : "Notebook collections"}
-                accessibilityLabel={"Collections, " + found.length + " notes"}
-                accessibilityState={{ expanded: wide ? filters : menu }}
-                onPress={() => (wide ? setFilters(!filters) : setMenu(!menu))}
-                style={{
-                  width: 42,
-                  minHeight: 44,
-                  justifyContent: "center",
-                  alignItems: "center",
-                }}
-              >
-                <View style={[styles.count, { backgroundColor: c.selected }]}>
-                  <Text style={[typography.label, { color: c.onSelected }]}>
-                    {found.length}
-                  </Text>
-                </View>
-              </Touch>
             </View>
             <ScrollView
               horizontal
@@ -573,7 +630,7 @@ export default function Library() {
                     </Text>
                     {items === sections[0].items && (
                       <Text style={[typography.caption, { color: c.muted }]}>
-                        {collection} · {found.length}
+                        {found.length} {found.length === 1 ? "note" : "notes"}
                       </Text>
                     )}
                   </View>
@@ -687,7 +744,6 @@ export default function Library() {
             Everything stays on this device.
           </Text>
         )}
-      </KeyboardScroll>
       {menu && !wide && (
         <ActionSheet
           title="Notebook collections"
@@ -749,93 +805,10 @@ export default function Library() {
           />
         </ActionSheet>
       )}
-      <View
-        style={{
-          borderTopWidth: 1,
-          borderColor: c.divider,
-          backgroundColor: c.surface,
-        }}
-      >
-        <View
-          style={{
-            ...paper.spread,
-            width: "100%",
-            alignSelf: "center",
-            maxWidth: layout.maxWidth,
-            paddingHorizontal: 12,
-            paddingVertical: 8,
-          }}
-        >
-          <View style={paper.toolbar}>
-            <PaperAction
-              label="New checklist"
-              icon="checklist"
-              onPress={() =>
-                router.push({ pathname: "/note", params: { checklist: "1" } })
-              }
-            />
-            <PaperAction
-              label="Quick Thought"
-              icon="pen"
-              expanded={capture}
-              onPress={() => {
-                setCapture(!capture);
-                scroll.current?.scrollTo({ y: 0, animated: false });
-              }}
-            />
-            <PaperAction
-              label="New media note"
-              icon="attach"
-              expanded={media}
-              selected={media}
-              onPress={() => setMedia(!media)}
-            />
-            <PaperAction
-              label="Filter & sort"
-              icon="settings"
-              expanded={filters}
-              onPress={() => {
-                setFilters(!filters);
-              }}
-            />
-            {!wide && (
-              <PaperAction
-                label="Notebook collections"
-                icon="more"
-                expanded={menu}
-                onPress={() => {
-                  setMenu(!menu);
-                }}
-              />
-            )}
-          </View>
-          <Touch
-            accessibilityRole="button"
-            accessibilityLabel="New note"
-            feedback
-            onPress={compose}
-            style={{
-              ...paper.centered,
-              gap: 3,
-              minHeight: 44,
-              paddingHorizontal: 12,
-              borderRadius: 16,
-              backgroundColor: c.selected,
-            }}
-          >
-            <Icon name="plus" color={c.onSelected} size={17} />
-            {width / fontScale >= 370 && (
-              <Text style={[typography.button, { color: c.onSelected }]}>
-                New note
-              </Text>
-            )}
-          </Touch>
-        </View>
-      </View>
       {actionNote && (
         <NoteActions item={actionNote} onClose={() => setActionNote(null)} />
       )}
-    </SafeAreaView>
+    </Page>
   );
 }
 
@@ -854,16 +827,7 @@ const styles = StyleSheet.create({
   },
   search: {
     ...paper.centered,
-    borderRadius: 30,
-    borderWidth: 1,
-    minHeight: 50,
-  },
-  count: {
-    minWidth: 28,
-    minHeight: 28,
-    paddingHorizontal: 5,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
+    borderRadius: 26,
+    minHeight: 52,
   },
 });

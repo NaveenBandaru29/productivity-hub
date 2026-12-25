@@ -11,6 +11,10 @@ import { hideToast, showToast, useToastStore } from "../src/hub/toast-store";
 import { TaskEditor } from "../src/todo/editor";
 import { TodoScreen } from "../src/todo/screen";
 import { selectTodo } from "../src/todo/model";
+import { remove, restore, saveReminder } from "../src/reminders/actions";
+import { suggestedTime } from "../src/reminders/editor";
+import { dayKey, itemsOn } from "../src/reminders/model";
+import { selectReminders } from "../src/reminders/records";
 import { logDrink } from "../src/water/actions";
 
 const mockFlags = new Map<string, string>();
@@ -99,6 +103,29 @@ test("completing or deleting a task can be undone from the message", async () =>
   expect(tasks().some((t) => t.id === task.id)).toBe(false);
   await press("Undo");
   expect(tasks().find((t) => t.id === task.id)?.value.subtasks).toHaveLength(1);
+});
+
+test("a swiped-away reminder can be put back, whether single or repeating", async () => {
+  const today = dayKey(new Date());
+  const details = { title: "Stretch", date: today, time: null, list: null, note: "", star: false };
+  for (const rule of [{ kind: "once" as const }, { kind: "daily" as const }]) {
+    await saveReminder(details, rule);
+    const mine = () => itemsOn(selectReminders(useHub.getState().rows), today, today).filter((i) => i.details.title === "Stretch");
+    const [item] = mine();
+    await remove(item, "one");
+    expect(mine()).toHaveLength(0);
+    await restore(item);
+    expect(mine()).toHaveLength(1);
+    await remove(item, "one");
+  }
+});
+
+test("a new time never starts in the past", () => {
+  const at = (h: number, m = 0) => new Date(2026, 11, 25, h, m);
+  expect(suggestedTime("2026-12-25", at(8, 59))).toBe("09:00");
+  expect(suggestedTime("2026-12-25", at(14, 19))).toBe("15:00");
+  expect(suggestedTime("2026-12-25", at(23, 10))).toBe("23:59");
+  expect(suggestedTime("2026-12-26", at(14, 19))).toBe("09:00");
 });
 
 test("a mistaken drink can be undone and the goal is marked once", async () => {

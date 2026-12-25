@@ -97,6 +97,8 @@ Insights
 Settings
 Design Philosophy
 
+This is the original brief. The current design is in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
+
 Ultra-minimal design.
 
 Design characteristics:

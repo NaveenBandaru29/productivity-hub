@@ -3,7 +3,8 @@ import { router } from "expo-router";
 import { layout, spacing, typography } from "./design";
 import { Icon, type IconName } from "./icons";
 import { SymbolIcon } from "./symbols";
-import { ProgressRing } from "./progress-ring";
+import { StreakPlant } from "./illustrations";
+import { FillBar } from "./progress-ring";
 import { Touch } from "./motion";
 import { useColors } from "./theme";
 
@@ -13,52 +14,24 @@ export type DayMetric = {
   label: string;
   value: string;
   progress?: number;
+  /** Days in a row, drawn as a growing plant. */
+  streak?: number;
 };
 
-export function DayOverview({
-  progress,
-  headline,
-  detail,
-  metrics,
-}: {
-  progress: number | null;
-  headline: string;
-  detail: string;
-  metrics: DayMetric[];
-}) {
+/** The rest of the day at a glance. The day itself stands in the sky above. */
+export function DayOverview({ metrics }: { metrics: DayMetric[] }) {
   const c = useColors();
+  if (!metrics.length) return null;
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: c.surface, borderColor: c.border },
-      ]}
-    >
-      <View style={styles.top}>
-        <View style={styles.copy}>
-          <View style={styles.headline}>
-            <Text style={[typography.metric, { color: c.fg }]}>{headline}</Text>
-            <Text style={[typography.caption, { color: c.muted }]}>
-              {detail}
-            </Text>
-          </View>
-        </View>
-        {progress === null ? (
-          <Icon name="calendar" size={28} color={c.accent} />
-        ) : (
-          <ProgressRing
-            value={progress}
-            size={56}
-            stroke={5}
-            label={Math.round(progress * 100) + "%"}
-            accessibilityLabel={headline + ". " + detail}
-          />
-        )}
-      </View>
-      {metrics.map((metric) => (
+    <View style={[styles.card, { backgroundColor: c.surface }]}>
+      {metrics.map((metric, index) => (
         <View
           key={metric.key}
-          style={[styles.metric, { borderColor: c.divider }]}
+          style={[
+            styles.metric,
+            index > 0 && styles.next,
+            { borderColor: c.divider },
+          ]}
         >
           {metric.key === "water" && metric.progress !== undefined ? (
             <Touch
@@ -89,21 +62,15 @@ export function DayOverview({
                   {Math.round(metric.progress * 100)}%
                 </Text>
               </View>
-              <View style={[styles.bar, { backgroundColor: c.wash }]}>
-                <View
-                  style={[
-                    styles.bar,
-                    {
-                      width: `${Math.min(100, metric.progress * 100)}%`,
-                      backgroundColor: c.accent,
-                    },
-                  ]}
-                />
-              </View>
+              <FillBar value={metric.progress} />
             </Touch>
           ) : (
             <View style={styles.row}>
-              <Icon name={metric.icon} size={16} color={c.accent} />
+              {metric.streak ? (
+                <StreakPlant days={metric.streak} size={36} />
+              ) : (
+                <Icon name={metric.icon} size={16} color={c.accent} />
+              )}
               <Text
                 style={[typography.label, { color: c.fg, marginEnd: "auto" }]}
               >
@@ -122,20 +89,12 @@ export function DayOverview({
 
 const styles = StyleSheet.create({
   card: {
-    borderWidth: 1,
-    borderRadius: layout.radius,
+    borderCurve: "continuous", borderRadius: layout.radius,
     padding: spacing.lg,
     gap: spacing.md,
   },
-  top: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  copy: { flex: 1, gap: spacing.xs },
-  headline: {
-    flexDirection: "column",
-    alignItems: "baseline",
-    flexWrap: "wrap",
-    columnGap: spacing.sm,
-  },
-  metric: { borderTopWidth: 1, paddingTop: spacing.md },
+  metric: { minHeight: 40, justifyContent: "center" },
+  next: { borderTopWidth: 1, paddingTop: spacing.md },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -149,5 +108,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  bar: { height: 6, borderRadius: 3 },
 });

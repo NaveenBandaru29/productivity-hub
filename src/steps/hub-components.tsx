@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { CountText } from "../hub/count-text";
 import { spacing, typography } from "../hub/design";
 import { InsightCard, ReportLink } from "../hub/insight-card";
 import { useHub } from "../hub/storage";
@@ -32,9 +33,15 @@ export function StepWeek({
         <View style={styles.summary}>
           <View>
             <Label small>Daily average</Label>
-            <Text style={[typography.metric, { color: c.fg }]}>
-              {data.average === null ? "–" : formatSteps(data.average)}
-            </Text>
+            {data.average === null ? (
+              <Text style={[typography.metric, { color: c.fg }]}>–</Text>
+            ) : (
+              <CountText
+                value={data.average}
+                format={formatSteps}
+                style={[typography.metric, { color: c.fg }]}
+              />
+            )}
           </View>
           <View>
             <Label small>Goal reached</Label>

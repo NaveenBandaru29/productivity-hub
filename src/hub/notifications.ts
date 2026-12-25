@@ -1,12 +1,14 @@
 import { supportsCustomChannels, notificationChannel } from "./notification-channel";
 import { AndroidImportance } from "expo-notifications";
 import * as N from "expo-notifications";
-import deviceStorage from "expo-sqlite/kv-store";
-import { Linking } from "react-native";
 import { router } from "expo-router";
 import { settings, useHub, write } from "./storage";
-import { openPopup } from "./popup-store";
-import { offerExactAlarms } from "./exact-alarms";
+import { askAccess } from "./access";
+import { askForAlerts, notificationStep } from "./alert-access";
+import { readFlag, writeFlag } from "./device-flags";
+import { exactAlarmStep } from "./exact-alarms";
+import { notificationsAllowed } from "./notification-access";
+import { run } from "./ui";
 import { selectReminders, eventRow } from "../reminders/records";
 import { emptyEvent, itemAt } from "../reminders/model";
 import { pendingAlerts } from "../reminders/alerts";
@@ -45,51 +47,55 @@ export async function configureAlerts() {
   ]);
 }
 const permissionPromptKey = "notifications.permission-prompted";
-async function requestPermissionIfNeeded() {
-  const current = await N.getPermissionsAsync();
-  if (current.granted || !current.canAskAgain) return current;
-  if (await deviceStorage.getItemAsync(permissionPromptKey)) return current;
+const reminderWhy = "Without them, no alert appears at the time you chose.";
 
-  const permission = await N.requestPermissionsAsync();
-  await deviceStorage.setItemAsync(permissionPromptKey, "1");
-  return permission;
-}
-
-let permissionRequest: ReturnType<typeof requestPermissionIfNeeded> | undefined;
-export function offerNotificationPermission() {
-  permissionRequest ??= requestPermissionIfNeeded().finally(() => {
-    permissionRequest = undefined;
+/** For reminders that arrived with a backup: asks once, when the hub opens. */
+export async function offerNotificationPermission() {
+  if ((await notificationsAllowed()) || (await readFlag(permissionPromptKey)))
+    return;
+  await askAccess({
+    title: "Get your reminders",
+    icon: "bell",
+    steps: [
+      { ...notificationStep(reminderWhy), once: permissionPromptKey },
+      exactAlarmStep,
+    ],
   });
-  return permissionRequest;
 }
 
+/** After a reminder is saved. Never waits for the answer: the reminder is safe either way. */
 export async function requestAlerts() {
   await configureAlerts();
-  const permission = await offerNotificationPermission();
-  if (!permission.granted)
-    openPopup({
-      tone: "warning",
-      icon: "bell",
-      title: "Reminder saved",
-      description:
-        "Notifications are off, so no alert will appear at the chosen time. Turn them on to get reminded.",
-      confirmLabel: "Open settings",
-      cancelLabel: "Later",
-      onConfirm: async () => {
-        await Linking.openSettings();
-      },
-    });
   await reconcile();
-  await offerExactAlarms();
+  // Asked here, so opening the hub has no reason to ask again.
+  await writeFlag(permissionPromptKey, "1");
+  run(async () => {
+    if (await askForAlerts({ title: "Get your reminders", why: reminderWhy }))
+      await reconcile();
+  });
 }
 let queue = Promise.resolve();
 export function reconcile() {
   const work = queue.then(async () => {
     const rows = useHub.getState().rows;
+    const data = selectReminders(rows);
     const permitted = (await N.getPermissionsAsync()).granted;
     const wanted = permitted
-      ? pendingAlerts(selectReminders(rows), settings(rows).morning, new Date())
+      ? pendingAlerts(data, settings(rows).morning, new Date())
       : [];
+    // An alert already in the shade goes once its reminder is done, deleted or
+    // set for later, so nobody is asked again about something they dealt with.
+    for (const { request } of await N.getPresentedNotificationsAsync()) {
+      const { series: id, original } = request.content.data ?? {};
+      if (!request.identifier.startsWith("reminders/")) continue;
+      const series = data.series.find((s) => s.id === id);
+      const item =
+        series && typeof original === "string"
+          ? itemAt(series, original, data.events)
+          : undefined;
+      if (!item || item.event?.completed || wanted.some((a) => a.id === request.identifier))
+        await N.dismissNotificationAsync(request.identifier);
+    }
     const active = await N.getAllScheduledNotificationsAsync();
     const keep = new Set<string>();
     for (const n of active) {

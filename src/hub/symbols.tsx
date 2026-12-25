@@ -84,6 +84,8 @@ export function SymbolIcon({
       width={size}
       height={size}
       viewBox="0 -960 960 960"
+      // A long label beside an icon must wrap, not squeeze the icon.
+      style={{ flexShrink: 0 }}
       aria-hidden
       pointerEvents="none"
     >

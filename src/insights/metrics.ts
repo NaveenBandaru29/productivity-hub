@@ -6,7 +6,7 @@ import { selectReminders } from "../reminders/records";
 import { selectTodo } from "../todo/model";
 import { selectPomodoro } from "../pomodoro/model";
 import { selectPlanner } from "../planner/model";
-import { preferences, volume } from "../water/hydration";
+import { countingVolume, preferences, volume } from "../water/hydration";
 import { formatSteps, selectSteps } from "../steps/model";
 import type { UsageDay } from "../wellbeing/usage";
 
@@ -36,6 +36,8 @@ export interface WeeklyMetric {
   /** A daily target the heat strip and tile can measure against. */
   goal?: (input: WeeklyInput) => number | null;
   format: (value: number, input: WeeklyInput) => string;
+  /** Formats the values passed on the way to `target`, where they need care. */
+  counting?: (target: number, input: WeeklyInput) => (value: number) => string;
   /** Shown instead of a value when no day was measured. */
   unmeasured?: string;
 }
@@ -72,6 +74,10 @@ export function minutesLabel(minutes: number) {
   const hours = Math.floor(whole / 60);
   return whole % 60 ? hours + " h " + (whole % 60) + " min" : hours + " h";
 }
+
+/** "1 event planned", but "3 events planned" and "25 min focused". */
+export const withNoun = (value: string, noun: string) =>
+  value + " " + (value === "1" ? noun.replace(/^(\w+)s\b/, "$1") : noun);
 
 const count = (value: number) => String(Math.round(value));
 
@@ -206,6 +212,11 @@ export const weeklyMetrics = {
       const { unit } = preferences(rows);
       return volume(Math.round(ml), unit) + " " + unit;
     },
+    counting: (target, { rows }) => {
+      const { unit } = preferences(rows);
+      const format = countingVolume(Math.round(target), unit);
+      return (ml) => format(ml) + " " + unit;
+    },
   },
   steps: {
     short: "Steps",
@@ -234,6 +245,8 @@ export interface MetricSummary {
   change: number | null;
   /** This week's seven days, oldest first. */
   week: DailyValues;
+  /** The seven days before, oldest first. */
+  before: DailyValues;
   /** Days this week that met the goal, when the metric has one. */
   goalDays: number | null;
   goal: number | null;
@@ -260,6 +273,7 @@ export function summarizeMetric(
     previous,
     change: current !== null && previous !== null ? current - previous : null,
     week,
+    before: days.slice(0, -7),
     goal,
     goalDays:
       goal === null
@@ -269,23 +283,48 @@ export function summarizeMetric(
 }
 
 /**
- * The day this week with the most done, weighing each metric against its own
- * best day so a long focus session and a short task count alike.
+ * How full each day was, from 0 to 1. Each metric is weighed against its own
+ * best day, so a long focus session and a short task count alike.
  * Spending, screen time and steps do not count toward productivity.
  */
-export function busiestDay(
+export function dayFullness(
   summaries: readonly { id: string; summary: MetricSummary }[],
 ) {
-  const scores = new Map<string, number>();
+  const dates = summaries[0]?.summary.week.map((d) => d.date) ?? [];
+  const scores = new Map(dates.map((date) => [date, 0]));
+  let counted = 0;
   for (const { id, summary } of summaries) {
     if (id === "wellbeing" || id === "expenses" || id === "steps") continue;
     const max = Math.max(0, ...summary.week.map((d) => d.value ?? 0));
     if (max <= 0) continue;
+    counted++;
     for (const d of summary.week)
       scores.set(d.date, (scores.get(d.date) ?? 0) + (d.value ?? 0) / max);
   }
-  let best: { date: string; score: number } | null = null;
-  for (const [date, score] of scores)
-    if (score > 0 && (!best || score > best.score)) best = { date, score };
+  return [...scores].map(([date, score]) => ({
+    date,
+    share: counted ? score / counted : 0,
+  }));
+}
+
+/** The fullest day this week; the earlier one on a tie. */
+export function busiestDay(
+  summaries: readonly { id: string; summary: MetricSummary }[],
+) {
+  let best: { date: string; share: number } | null = null;
+  for (const day of dayFullness(summaries))
+    if (day.share > 0 && (!best || day.share > best.share)) best = day;
   return best?.date ?? null;
+}
+
+/** The metric that moved most against the week before, relative to its size. */
+export function biggestShift<T extends { summary: MetricSummary }>(views: readonly T[]) {
+  let best: { view: T; size: number } | null = null;
+  for (const view of views) {
+    const { change, previous } = view.summary;
+    if (!change || !previous) continue;
+    const size = Math.abs(change) / previous;
+    if (size >= 0.05 && (!best || size > best.size)) best = { view, size };
+  }
+  return best?.view ?? null;
 }

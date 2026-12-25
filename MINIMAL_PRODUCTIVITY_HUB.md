@@ -16,11 +16,11 @@ Minimal Productivity Hub is an offline-first productivity app for Android and iO
 | Area | Implemented functionality |
 | --- | --- |
 | Home | Today’s date and clock, configurable module widgets, and shortcuts. |
-| Apps | Browse the module catalog in Cards or an icon Grid. Cards is the default, and the chosen layout persists locally. Both views use the module registry for navigation. |
-| Insights | Displays contributions registered by installed modules. |
+| Apps | Browse the tools as a wall of posters or an icon grid. Posters are the default, and the chosen layout persists locally. Both views use the module registry for navigation. |
+| Insights | A panel of the last seven days read one day at a time, the biggest change, a weekly row for each tool with its report, and a daily rhythm grid. |
 | Settings | Light, Dark, and System theme previews, preset and custom hex accents, dashboard widget ordering and visibility, time format, notification preferences, and manual backup and restore. |
 
-The phone navigation uses a rounded bar with a sliding accent highlight. Wide screens use a navigation rail. Components share theme tokens, Lucide icons, accessible labels, and reduced-motion settings through the hub. Full dates display as `DD-MMM-YYYY`. The time display defaults to 24-hour format and can be changed to 12-hour time with AM/PM.
+The phone navigation uses a floating dark dock with a sliding highlight. Wide screens use a navigation rail. The [design system](DESIGN_SYSTEM.md) covers the shared tokens, components, motion, haptics and accessibility rules. Full dates display as `DD-MMM-YYYY`. The time display defaults to 24-hour format and can be changed to 12-hour time with AM/PM.
 
 ## Technologies
 

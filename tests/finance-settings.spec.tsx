@@ -38,7 +38,7 @@ test("changing currency to USD asks first, then reformats Overview", async () =>
   await waitFor(() => expect(prefs().grouping).toBe("international"));
   await screen.unmount();
   await render(<FinanceScreen />);
-  expect(screen.getAllByText("$1,234.50").length).toBeGreaterThan(0);
+  expect((await screen.findAllByText("$1,234.50")).length).toBeGreaterThan(0);
 });
 
 test("month start 25 changes This month totals", async () => {

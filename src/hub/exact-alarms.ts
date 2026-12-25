@@ -2,7 +2,7 @@ import * as N from "expo-notifications";
 import { useEffect, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { readFlag, writeFlag } from "./device-flags";
-import { openPopup } from "./popup-store";
+import { askAccess, type AccessStep } from "./access";
 
 /**
  * Android's "Alarms & reminders" access. Without it alerts still arrive, but
@@ -39,23 +39,26 @@ export async function syncExactAlarms() {
   await writeFlag(scheduledFlag, now);
 }
 
+/** Helps every timed alert, and is offered once. Settings keeps a way back. */
+export const exactAlarmStep: AccessStep = {
+  id: "exact-alarms",
+  icon: "time",
+  title: "Alarms & reminders",
+  why: "Lets alerts arrive at the time you set. Without it, Android can hold them back, sometimes by up to an hour.",
+  granted: async () => (await exactAlarmsAllowed()) !== false,
+  allow: allowExactAlarms,
+  once: promptedFlag,
+};
+
 /** Asks once, and only when an alert is waiting that could come late. */
 export async function offerExactAlarms() {
   if ((await exactAlarmsAllowed()) !== false) return;
-  if (await readFlag(promptedFlag)) return;
   if (!(await N.getPermissionsAsync()).granted) return;
   if (!(await N.getAllScheduledNotificationsAsync()).length) return;
-  await writeFlag(promptedFlag, "1");
-  openPopup({
-    id: "exact-alarms",
-    tone: "info",
-    icon: "bell",
+  await askAccess({
     title: "Get reminders on time",
-    description:
-      "Android can hold reminders back, sometimes by up to an hour. Turn on “Alarms & reminders” for this app and they arrive at the time you set.",
-    confirmLabel: "Allow",
-    cancelLabel: "Not now",
-    onConfirm: allowExactAlarms,
+    icon: "bell",
+    steps: [exactAlarmStep],
   });
 }
 

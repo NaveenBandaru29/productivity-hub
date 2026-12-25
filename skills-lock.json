@@ -7,6 +7,13 @@
       "source": "addyosmani/web-quality-skills",
       "sourceType": "github"
     },
+    "animate-expo": {
+      "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+      "computedHash": "a827c4dbec6d7975f9ab86f94df0807ecc84c2976e8f87bfcedc5d1572709d1e",
+      "skillPath": "skills/animate-expo/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
     "expo-dev-client": {
       "commit": "6ec5639dbb9c75b2e5ee89ff7f0b2c1c0bae9f1f",
       "computedHash": "e04d875eff8cbe80ff8179179eea3ed82865c9dbb9eb3172c831dcb4d94e632c",
@@ -42,6 +49,20 @@
       "source": "vercel-labs/skills",
       "sourceType": "github"
     },
+    "gestures": {
+      "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+      "computedHash": "f0303491e662d2a3795a8115e986f876ce84c6c324feba20937c5008579730b9",
+      "skillPath": "skills/gestures/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "mobile-design": {
+      "commit": "fac8ab400594e278c1580e8e8e8c7deece1f161a",
+      "computedHash": "02ede7614fa336eafc52b37a9e3ff5dd987061f8772e1cdd3df1bf3681d4d08c",
+      "skillPath": "SKILL.md",
+      "source": "RubenGlez/mobile-design",
+      "sourceType": "github"
+    },
     "react-native-best-practices": {
       "commit": "59e9d17446a248b21d86f078fcd0bd2d36db1ca4",
       "computedHash": "03a527a04426ca72763396170997a51d6d07600100a549f09915a6b4e8dc10c1",
@@ -54,6 +75,20 @@
       "computedHash": "94512be2571e32c68004c2fc65cc5ab7ec21d454deccf11edf3c1e3a06e429b2",
       "skillPath": "skills/react-native-testing/SKILL.md",
       "source": "callstack/react-native-testing-library",
+      "sourceType": "github"
+    },
+    "review-animations": {
+      "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+      "computedHash": "8215466a2b0eda64c03974209488d6e084623e7e867d59180f63cc4f0f794338",
+      "skillPath": "skills/review-animations/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "ui-ux-pro-max": {
+      "commit": "7ecc21c1736bb0ed0fe677e78b6c9d4e551770df",
+      "computedHash": "b36b619d5c1c8f445a7b82d76871a673e8a7062810d75e750583d2bae9c08b38",
+      "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "sourceType": "github"
     },
     "vercel-react-native-skills": {

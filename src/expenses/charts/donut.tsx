@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, G } from "react-native-svg";
 import { spacing, typography } from "../../hub/design";
 import { Touch } from "../../hub/motion";
@@ -25,6 +25,9 @@ export function Donut({
   onOpen?: (key: string) => void;
 }) {
   const c = useColors();
+  const { width, fontScale } = useWindowDimensions();
+  // At large text sizes the figures take a second line, so the name stays whole.
+  const stacked = width / fontScale < 280;
   const [selected, setSelected] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const more = !expanded && all.length > 5 ? {
@@ -112,10 +115,10 @@ export function Donut({
             accessibilityState={{ selected: s.key === selected }}
             onPress={() => choose(s, true)}
             onHoverIn={() => setSelected(s.key)}
-            style={[styles.item, s.key === selected && { backgroundColor: c.wash }]}
+            style={[styles.item, stacked && styles.stacked, s.key === selected && { backgroundColor: c.wash }]}
           >
             <View style={[styles.dot, { backgroundColor: s.color }]} />
-            <Text style={[typography.body, { color: c.fg, flex: 1 }]} numberOfLines={1}>
+            <Text style={[typography.body, { color: c.fg, flexGrow: 1, flexShrink: 1, flexBasis: stacked ? "80%" : 0 }]} numberOfLines={1}>
               {s.label}
             </Text>
             <Text style={[typography.caption, { color: c.muted }]}>
@@ -135,5 +138,6 @@ const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center", paddingHorizontal: 30 },
   legend: { flex: 1, minWidth: 220, gap: 2 },
   item: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 40, paddingHorizontal: spacing.xs, borderRadius: 10 },
+  stacked: { flexWrap: "wrap", rowGap: 0, paddingVertical: spacing.xs },
   dot: { width: 10, height: 10, borderRadius: 5 },
 });

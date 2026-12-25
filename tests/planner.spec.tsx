@@ -1,6 +1,6 @@
 import React from "react";
 import { Keyboard } from "react-native";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Notifications from "expo-notifications";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -53,6 +53,8 @@ jest.mock("expo-notifications", () => ({
   getAllScheduledNotificationsAsync: jest.fn(async () => []),
   scheduleNotificationAsync: jest.fn(),
   cancelScheduledNotificationAsync: jest.fn(),
+  getPresentedNotificationsAsync: jest.fn(async () => []),
+  dismissNotificationAsync: jest.fn(),
   SchedulableTriggerInputTypes: { DATE: "date", DAILY: "daily" },
   AndroidImportance: { HIGH: 4, DEFAULT: 3 },
 }));
@@ -169,6 +171,13 @@ test("the editor saves a timed event with an alert and a task, then edits and de
       }),
     }),
   );
+  // Its alert is showing by now, beside one that belongs to another tool.
+  const shown = "planner/" + saved.id + "/" + at("08:15");
+  jest.mocked(Notifications.getPresentedNotificationsAsync).mockResolvedValue(
+    [shown, "water/1"].map((identifier) => ({ request: { identifier } })) as never,
+  );
+  await act(() => reconcilePlannerAlerts());
+  expect(Notifications.dismissNotificationAsync).not.toHaveBeenCalled();
   await screen.unmount();
 
   // The day view flags the overlap with Standup.
@@ -192,6 +201,10 @@ test("the editor saves a timed event with an alert and a task, then edits and de
     end: null,
     alert: null,
   });
+  await act(() => reconcilePlannerAlerts());
+  expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith(shown);
+  expect(Notifications.dismissNotificationAsync).not.toHaveBeenCalledWith("water/1");
+  jest.mocked(Notifications.getPresentedNotificationsAsync).mockResolvedValue([]);
   await press("Delete event");
   expect(planner().events.find((e) => e.id === saved.id)).toBeUndefined();
   expect(useHub.getState().rows.some((r) => r.kind === "planner.event" && r.id === saved.id && r.deleted)).toBe(true);
@@ -315,6 +328,16 @@ test("Home widget, Insights, notification taps, restart and restore", async () =
   expect(planner().events.map((e) => e.value.title)).toEqual(["Standup", "Dentist"]);
 });
 
+test("a task carried over from an earlier day names that day", async () => {
+  await quickAddTask("Post the parcel 04-Mar-2024");
+  const task = selectTodo(useHub.getState().rows).tasks.find((t) => t.value.title.startsWith("Post"))!;
+  await write([{ ...task, value: { ...task.value, title: "Post the parcel", due: "2024-03-04" } }]);
+  await render(<PlannerScreen />, { wrapper: GestureHandlerRootView });
+  expect(screen.getByLabelText("Edit Post the parcel, 04-Mar-2024")).toBeTruthy();
+  expect(screen.getByText("Task · Overdue")).toBeTruthy();
+  await screen.unmount();
+});
+
 test("the floating Add event button steps aside while the keyboard is open", async () => {
   const listeners = new Map<string, Set<(event: never) => void>>();
   const listen = jest.spyOn(Keyboard, "addListener").mockImplementation(((
@@ -341,4 +364,27 @@ test("the floating Add event button steps aside while the keyboard is open", asy
   } finally {
     listen.mockRestore();
   }
+});
+
+test("an event alert asks for notifications after saving, and an event without one does not", async () => {
+  const denied = { granted: false, canAskAgain: true };
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(denied as never);
+  jest.mocked(useLocalSearchParams).mockReturnValue({ date: today });
+  const add = async (name: string, alert: boolean) => {
+    await render(<EventEditor />);
+    await fireEvent.changeText(screen.getByLabelText("Title"), name);
+    await press("Set a time");
+    if (alert) await press("Alert 15 min before");
+    await press("Add event");
+    await waitFor(() => expect(planner().events.some((e) => e.value.title === name)).toBe(true));
+    await act(async () => {});
+    await screen.unmount();
+  };
+  await add("Quiet event", false);
+  expect(usePopupStore.getState().current).toBeNull();
+  await add("Loud event", true);
+  const popup = usePopupStore.getState().current;
+  expect(popup?.title).toBe("Get event alerts");
+  await act(async () => usePopupStore.getState().complete(false));
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ granted: true, canAskAgain: true } as never);
 });

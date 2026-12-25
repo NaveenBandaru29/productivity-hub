@@ -17,11 +17,6 @@ export async function pomodoroPermission() {
   const permission = await Notifications.getPermissionsAsync();
   return permission.granted ? "granted" : permission.canAskAgain ? "default" : "denied";
 }
-export async function enablePomodoroPermission() {
-  await prepareChannel();
-  if ((await pomodoroPermission()) === "default") await Notifications.requestPermissionsAsync();
-  return pomodoroPermission();
-}
 
 /** Replaces the scheduled phase-end alerts with `wanted`, keeping matches. */
 export async function updatePomodoroAlerts(pending: PhaseAlert[]) {

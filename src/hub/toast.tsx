@@ -1,8 +1,9 @@
 import React, { useContext, useEffect, useState } from "react";
-import { AccessibilityInfo, Platform, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Platform, StyleSheet, Text } from "react-native";
 import Animated from "react-native-reanimated";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { layout, shadow, spacing, typography } from "./design";
+import { useKeyboardPadding } from "./keyboard-height";
 import { observeKeyboard } from "./keyboard-viewport";
 import { Touch, enter, leave, useQuietMotion } from "./motion";
 import { useColors } from "./theme";
@@ -19,19 +20,25 @@ export function ToastHost() {
   const [keyboardTop, setKeyboardTop] = useState<number | null>(null);
   const [height, setHeight] = useState(0);
   useEffect(() => observeKeyboard((area) => setKeyboardTop(area?.bottom ?? null)), []);
+  const lifted = useKeyboardPadding({
+    rest: safeBottom + restingGap,
+    below: -spacing.md,
+  });
   const covered = keyboardTop === null ? 0 : Math.max(0, height - keyboardTop);
   return (
-    <View
+    <Animated.View
       pointerEvents="box-none"
       onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
       style={[
         StyleSheet.absoluteFill,
         styles.host,
-        { paddingBottom: covered ? covered + spacing.md : safeBottom + restingGap },
+        lifted ?? {
+          paddingBottom: covered ? covered + spacing.md : safeBottom + restingGap,
+        },
       ]}
     >
       {current && <ToastCard key={current.key} toast={current} />}
-    </View>
+    </Animated.View>
   );
 }
 

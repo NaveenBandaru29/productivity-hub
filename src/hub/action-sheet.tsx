@@ -30,7 +30,7 @@ import BottomSheet, {
   type BottomSheetFooterProps,
   type BottomSheetScrollViewMethods,
 } from "@gorhom/bottom-sheet";
-import { layout, motion, spacing, typography } from "./design";
+import { layout, spacing, typography } from "./design";
 import { Touch, useQuietMotion } from "./motion";
 import { Icon } from "./icons";
 import { useColors } from "./theme";
@@ -98,11 +98,27 @@ export function SheetField({
   );
 }
 
+// Close to Android's own keyboard curve, so the two arrive together.
 const liftTiming = {
-  duration: motion.base,
-  easing: Easing.bezier(0.32, 0.72, 0, 1),
+  duration: 300,
+  easing: Easing.out(Easing.quad),
   reduceMotion: ReduceMotion.System,
 };
+
+// Critically damped, so the sheet follows a flick and lands without a bounce.
+// The library reads any `duration` as a timing curve, so this spring is physical.
+const sheetSpring = {
+  stiffness: 320,
+  damping: 36,
+  mass: 1,
+  overshootClamping: true,
+};
+
+function coveredBy(area: VisibleArea | null, hostHeight: number) {
+  return Platform.OS === "ios" || !area || !hostHeight
+    ? 0
+    : Math.max(0, hostHeight - area.bottom);
+}
 
 /**
  * Keeps a sheet above the keyboard and the field being typed in within view.
@@ -121,21 +137,34 @@ function useSheetKeyboard(
   const field = useRef<Parameters<FocusHandler>[0] | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const offset = useSharedValue(0);
-  const covered =
-    Platform.OS === "ios" || !area || !hostHeight
-      ? 0
-      : Math.max(0, hostHeight - area.bottom);
+  const covered = coveredBy(area, hostHeight);
+  const host = useRef(0);
+  const move = useCallback(
+    (next: VisibleArea | null) => {
+      const top = -coveredBy(next, host.current);
+      offset.set(quiet ? top : withTiming(top, liftTiming));
+    },
+    [offset, quiet],
+  );
+  const latest = useRef(move);
+  useEffect(() => {
+    latest.current = move;
+  }, [move]);
   useEffect(() => {
     Keyboard.dismiss();
-    const stop = observeKeyboard(setArea);
+    const stop = observeKeyboard((next) => {
+      // Start before React renders the new height limit, or the keyboard is
+      // already up while the sheet still waits behind it.
+      latest.current(next);
+      setArea(next);
+    });
     return () => {
       stop();
       clearTimeout(timer.current);
     };
   }, []);
-  useEffect(() => {
-    offset.set(quiet ? -covered : withTiming(-covered, liftTiming));
-  }, [covered, offset, quiet]);
+  // The window can also change size on its own, such as when the phone turns.
+  useEffect(() => move(area), [area, hostHeight, move]);
   const lift = useAnimatedStyle(() => ({
     transform: [{ translateY: offset.get() }],
   }));
@@ -186,7 +215,10 @@ function useSheetKeyboard(
     covered,
     lift,
     hostHeight,
-    onLayout: (e: LayoutChangeEvent) => setHostHeight(e.nativeEvent.layout.height),
+    onLayout: (e: LayoutChangeEvent) => {
+      host.current = e.nativeEvent.layout.height;
+      setHostHeight(host.current);
+    },
     focus,
   };
 }
@@ -306,6 +338,18 @@ export function ActionSheet({
     >
       <GestureHandlerRootView style={{ flex: 1 }} onLayout={onLayout}>
         <Animated.View style={[{ flex: 1 }, lift]}>
+        {/* Carries the sheet down to the keyboard while both are moving. */}
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: "100%",
+            height: hostHeight,
+            left: Math.max(0, (width - layout.formWidth) / 2),
+            right: Math.max(0, (width - layout.formWidth) / 2),
+            backgroundColor: c.dark ? c.elevated : c.surface,
+          }}
+        />
         <FocusField.Provider value={focus}>
         <SheetActions.Provider
           value={
@@ -358,6 +402,7 @@ export function ActionSheet({
               quiet ? ReduceMotion.Always : ReduceMotion.System
             }
             animateOnMount={!quiet}
+            animationConfigs={sheetSpring}
             accessible={false}
             onClose={onClose}
           >

@@ -9,16 +9,11 @@ import Animated, {
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from "react-native-reanimated";
-import {
-  selectionFeedback,
-  slideTiming,
-  Touch,
-  useQuietMotion,
-} from "./motion";
+import { snappy, Touch, useQuietMotion } from "./motion";
+import { selectionFeedback } from "./haptics";
 import { contrast } from "./accent";
-import { motion } from "./design";
 import { useColors } from "./theme";
 
 const trackWidth = 48;
@@ -45,7 +40,7 @@ export function ToggleSwitch({
     progress.set(
       quiet
         ? target
-        : withTiming(target, { ...slideTiming, duration: motion.fast }),
+        : withSpring(target, snappy),
     );
   }, [progress, quiet, target]);
 
@@ -69,7 +64,7 @@ export function ToggleSwitch({
     if (event.nativeEvent.key !== " ") return;
     event.preventDefault();
     if (event.nativeEvent.repeat) return;
-    if (!quiet) selectionFeedback();
+    selectionFeedback();
     onValueChange(!value);
   }
 

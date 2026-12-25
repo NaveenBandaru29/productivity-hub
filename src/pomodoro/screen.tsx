@@ -5,6 +5,7 @@ import { router } from "expo-router";
 import { layout, spacing, typography } from "../hub/design";
 import { clockTime, formatTime } from "../hub/format-time";
 import { ActionSheet } from "../hub/action-sheet";
+import { GoalBurst } from "../hub/illustrations";
 import { Reveal } from "../hub/motion";
 import { usePopup } from "../hub/popup";
 import { ProgressRing } from "../hub/progress-ring";
@@ -29,7 +30,7 @@ import {
   startPomodoro,
 } from "./actions";
 import { Hourglass } from "./hourglass";
-import { enablePomodoroPermission } from "./alerts";
+import { askForAlerts } from "../hub/alert-access";
 import {
   clock,
   dayStats,
@@ -272,8 +273,11 @@ function SettingsSheet({ settings, onClose }: { settings: PomodoroSettings; onCl
             run(async () => {
               setNotice(null);
               if (on) {
-                const permission = await enablePomodoroPermission();
-                if (permission !== "granted")
+                const allowed = await askForAlerts({
+                  title: "Get phase alerts",
+                  why: "Tell you a focus round or break has ended, even with the app closed.",
+                });
+                if (!allowed)
                   setNotice("Notifications are off for this app. Allow them in system settings to get phase alerts.");
               }
               await save({ alerts: on });
@@ -300,8 +304,9 @@ function TodayPanel() {
   };
   return (
     <View style={{ gap: spacing.sm }}>
-      <GroupLabel>{"Today · " + stats.count + " of " + settings.dailyGoal}</GroupLabel>
+      <GroupLabel>Today</GroupLabel>
       <Panel>
+        <GoalBurst reached={stats.count >= settings.dailyGoal} />
         <View style={styles.goal}>
           <ProgressRing
             value={stats.count / settings.dailyGoal}
@@ -369,6 +374,7 @@ export function PomodoroScreen() {
   return (
     <Page
       compact
+      scene="pomodoro"
       title="Pomodoro"
       eyebrow={count + " of " + settings.dailyGoal + " rounds today"}
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/apps"))}
@@ -405,7 +411,7 @@ export function PomodoroWidget() {
         link="Open"
         onPress={() => router.push("/pomodoro")}
       />
-      <View style={[styles.card, { borderColor: c.border, backgroundColor: c.surface }]}>
+      <View style={[styles.card, { backgroundColor: c.surface }]}>
         <ProgressRing
           value={progress(timer, now)}
           size={72}
@@ -453,8 +459,7 @@ const styles = StyleSheet.create({
   goal: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   session: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingTop: spacing.sm },
   card: {
-    borderWidth: 1,
-    borderRadius: layout.radius,
+    borderCurve: "continuous", borderRadius: layout.radius,
     padding: spacing.lg,
     flexDirection: "row",
     alignItems: "center",

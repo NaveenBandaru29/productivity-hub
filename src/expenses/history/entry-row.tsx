@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { spacing, typography } from "../../hub/design";
 import { formatDate } from "../../hub/format-date";
 import { formatTime } from "../../hub/format-time";
@@ -48,20 +48,24 @@ export function EntryRow({
   onLongPress?: () => void;
 }) {
   const c = useColors();
+  const { width, fontScale } = useWindowDimensions();
+  // At large text sizes an amount beside the title would squeeze it to a few letters.
+  const stacked = width / fontScale < 280;
   const money = useMoney();
   const timeFormat = useTimeFormat();
   const v = entry.value;
   const category = findCategory(f, v.category);
   const title = entryTitle(f, entry);
   const scheduled = v.date > today;
-  const detail = [
+  const place =
     v.type === "transfer"
       ? accountLabel(f, entry)
       : [v.title ? categoryPath(f, v.category) : null, accountLabel(f, entry)]
           .filter(Boolean)
-          .join(" · "),
+          .join(" · ");
+  const when = [
     showDate ? formatDate(v.date) : null,
-    v.time ? formatTime(v.time, timeFormat) : null,
+    v.time ? formatTime(v.time, timeFormat).replace(" ", "\u00a0") : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -69,6 +73,20 @@ export function EntryRow({
     v.type === "transfer"
       ? money(v.amount) + (v.fee ? ", fee " + money(v.fee) : "")
       : money(v.type === "expense" ? -v.amount : v.amount, { sign: true });
+  const amount = (
+    <View style={{ alignItems: stacked ? "flex-start" : "flex-end" }}>
+      <Amount
+        minor={v.type === "transfer" ? v.amount : entryDelta(entry)}
+        tone={v.type === "transfer" ? "plain" : v.type}
+        sign={v.type !== "transfer"}
+      />
+      {v.type === "transfer" && v.fee > 0 && (
+        <Text style={[typography.caption, { color: c.muted }]}>
+          Fee {money(v.fee)}
+        </Text>
+      )}
+    </View>
+  );
   return (
     <Reveal>
       <Touch
@@ -96,8 +114,11 @@ export function EntryRow({
             {title}
           </Text>
           <Text style={[typography.caption, { color: c.muted }]} numberOfLines={2}>
-            {detail}
+            {showDate ? place : [place, when].filter(Boolean).join(" · ")}
           </Text>
+          {/* Its own line, so a narrow row cannot cut the date or the time. */}
+          {showDate && <Text style={[typography.caption, { color: c.muted }]}>{when}</Text>}
+          {stacked && amount}
           {(scheduled || v.tags.length > 0) && (
             <View style={styles.badges}>
               {scheduled && (
@@ -122,18 +143,7 @@ export function EntryRow({
             </View>
           )}
         </View>
-        <View style={{ alignItems: "flex-end" }}>
-          <Amount
-            minor={v.type === "transfer" ? v.amount : entryDelta(entry)}
-            tone={v.type === "transfer" ? "plain" : v.type}
-            sign={v.type !== "transfer"}
-          />
-          {v.type === "transfer" && v.fee > 0 && (
-            <Text style={[typography.caption, { color: c.muted }]}>
-              Fee {money(v.fee)}
-            </Text>
-          )}
-        </View>
+        {!stacked && amount}
       </Touch>
     </Reveal>
   );

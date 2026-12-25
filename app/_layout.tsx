@@ -5,13 +5,16 @@ import { InstrumentSans_400Regular } from "@expo-google-fonts/instrument-sans/40
 import { InstrumentSans_500Medium } from "@expo-google-fonts/instrument-sans/500Medium";
 import { InstrumentSans_600SemiBold } from "@expo-google-fonts/instrument-sans/600SemiBold";
 import { InstrumentSans_700Bold } from "@expo-google-fonts/instrument-sans/700Bold";
-import { RedHatDisplay_600SemiBold } from "@expo-google-fonts/red-hat-display/600SemiBold";
-import { RedHatDisplay_700Bold } from "@expo-google-fonts/red-hat-display/700Bold";
+import { BricolageGrotesque_600SemiBold } from "@expo-google-fonts/bricolage-grotesque/600SemiBold";
+import { BricolageGrotesque_700Bold } from "@expo-google-fonts/bricolage-grotesque/700Bold";
+import { KeyboardHeightProvider } from "../src/hub/keyboard-height";
 import { MotionProvider, useQuietMotion } from "../src/hub/motion";
 import { editorScreen } from "../src/hub/editor-screen";
 import { PopupHost } from "../src/hub/popup";
 import { OverlayHost } from "../src/hub/overlay";
 import { offerExactAlarms, syncExactAlarms } from "../src/hub/exact-alarms";
+import { useTrip } from "../src/hub/scene-trip";
+import { SceneTravel } from "../src/hub/scene-travel";
 import { ToastHost } from "../src/hub/toast";
 import { ScreenSkeleton } from "../src/hub/loading";
 import React, { useEffect, useLayoutEffect, useMemo } from "react";
@@ -58,8 +61,8 @@ export default function Layout() {
     InstrumentSans_500Medium,
     InstrumentSans_600SemiBold,
     InstrumentSans_700Bold,
-    RedHatDisplay_600SemiBold,
-    RedHatDisplay_700Bold,
+    BricolageGrotesque_600SemiBold,
+    BricolageGrotesque_700Bold,
   });
   const theme = useMemo(
     () => ({
@@ -84,15 +87,17 @@ export default function Layout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: c.bg }}>
       <ThemeProvider value={theme}>
         <MotionProvider>
-          <TooltipHost>
-            <PopupHost />
-            {fontsLoaded || fontError ? (
-              <HubNavigation />
-            ) : (
-              <ScreenSkeleton route={pathname} />
-            )}
-            <OverlayHost />
-          </TooltipHost>
+          <KeyboardHeightProvider>
+            <TooltipHost>
+              <PopupHost />
+              {fontsLoaded || fontError ? (
+                <HubNavigation />
+              ) : (
+                <ScreenSkeleton route={pathname} />
+              )}
+              <OverlayHost />
+            </TooltipHost>
+          </KeyboardHeightProvider>
         </MotionProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
@@ -100,6 +105,7 @@ export default function Layout() {
 }
 function HubNavigation() {
   const pathname = usePathname();
+  const travelling = useTrip((s) => s.trip !== null);
   const quiet = useQuietMotion();
   const { ready, error } = useHub(),
     c = useColors();
@@ -182,19 +188,25 @@ function HubNavigation() {
     };
   }, [ready]);
   if (!ready && !error) return <ScreenSkeleton route={pathname} />;
-  if (!ready)
+  if (!ready) {
+    // The cause helps whoever fixes it, and means nothing to anyone else.
+    console.error("Storage did not open: " + error);
     return (
       <Page narrow title="Workspace" eyebrow="Startup">
         <Panel>
           <EmptyState
             icon="settings"
             title="Your workspace couldn’t open"
-            description={String(error)}
+            description="Nothing was deleted. Try again, and restart the app if it still won’t open."
             action={<Btn primary title="Retry" onPress={boot} />}
           />
         </Panel>
       </Page>
     );
+  }
+  // A tool opens on its own sky, so it fades in like the light changing.
+  // One opened from its picture is brought in by the picture instead.
+  const tool = { headerShown: false, animation: quiet || travelling ? "none" : "fade" } as const;
   return (
     <>
       <StatusBar style={c.dark ? "light" : "dark"} />
@@ -213,11 +225,11 @@ function HubNavigation() {
         />
         <Stack.Screen
           name="reminders"
-          options={{ headerShown: false, title: "Reminders" }}
+          options={{ ...tool, title: "Reminders" }}
         />
         <Stack.Screen
           name="notes"
-          options={{ headerShown: false, title: "Notes" }}
+          options={{ ...tool, title: "Notes" }}
         />
         <Stack.Screen
           name="note"
@@ -225,7 +237,7 @@ function HubNavigation() {
         />
         <Stack.Screen
           name="todo"
-          options={{ headerShown: false, title: "To-do" }}
+          options={{ ...tool, title: "To-do" }}
         />
         <Stack.Screen
           name="task"
@@ -233,15 +245,15 @@ function HubNavigation() {
         />
         <Stack.Screen
           name="expenses"
-          options={{ headerShown: false, title: "Finance" }}
+          options={{ ...tool, title: "Finance" }}
         />
         <Stack.Screen
           name="pomodoro"
-          options={{ headerShown: false, title: "Pomodoro" }}
+          options={{ ...tool, title: "Pomodoro" }}
         />
         <Stack.Screen
           name="calendar"
-          options={{ headerShown: false, title: "Calendar" }}
+          options={{ ...tool, title: "Calendar" }}
         />
         <Stack.Screen
           name="event"
@@ -249,15 +261,15 @@ function HubNavigation() {
         />
         <Stack.Screen
           name="water"
-          options={{ headerShown: false, title: "Water Intake Tracker" }}
+          options={{ ...tool, title: "Water Intake Tracker" }}
         />
         <Stack.Screen
           name="steps"
-          options={{ headerShown: false, title: "Step Tracker" }}
+          options={{ ...tool, title: "Step Tracker" }}
         />
         <Stack.Screen
           name="wellbeing"
-          options={{ headerShown: false, title: "Digital Wellbeing" }}
+          options={{ ...tool, title: "Digital Wellbeing" }}
         />
         <Stack.Screen
           name="edit"
@@ -265,6 +277,7 @@ function HubNavigation() {
         />
       </Stack>
       <ToastHost />
+      <SceneTravel />
     </>
   );
 }

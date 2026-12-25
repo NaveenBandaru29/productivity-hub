@@ -12,7 +12,7 @@ import { AccountsSection } from "./accounts/list";
 import { HistorySection } from "./history/screen";
 import type { EntryFilter } from "./history/query";
 import { openEntry, type FinanceSection } from "./navigation";
-import { OverviewSection } from "./overview/screen";
+import { BalanceHero, OverviewSection } from "./overview/screen";
 import { useFinance } from "./use-finance";
 
 const titles: Record<FinanceSection, string> = {
@@ -65,12 +65,19 @@ export function FinanceScreen() {
   return (
     <Page
       compact
+      scene="expenses"
+      hero={section === "overview" && f.entries.length > 0 && <BalanceHero f={f} today={today} />}
       title={titles[section]}
       eyebrow={section === "overview" ? undefined : "Finance"}
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/apps"))}
       scrollRef={scrollRef}
       headerAction={<HeaderControl label="More finance tools" icon="more" expanded={more} onPress={() => setMore(true)} />}
-      footer={<Add label="Add transaction" onPress={() => openEntry()} />}
+      // The first-time panel already holds this button.
+      footer={
+        (section !== "overview" || f.entries.length > 0) && (
+          <Add label="Add transaction" onPress={() => openEntry()} />
+        )
+      }
     >
       <Choices options={sections} value={section} label="Finance sections" onChange={go} sliding main />
       <Reveal key={section} exit={false} style={styles.stack}>

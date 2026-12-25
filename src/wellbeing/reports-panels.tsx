@@ -7,6 +7,7 @@ import { useHub, useTimeFormat } from "../hub/storage";
 import { Label, Row, useColors, useNow } from "../hub/ui";
 import { Reveal, Touch } from "../hub/motion";
 import { Icon } from "../hub/icons";
+import { CountText } from "../hub/count-text";
 import { layout, spacing, typography } from "../hub/design";
 import { Skeleton } from "../hub/loading";
 import {
@@ -122,15 +123,11 @@ export function CoverageNote({ dates }: { dates: string[] }) {
 function Total({ ms }: { ms: number }) {
   const c = useColors();
   return (
-    <Text
-      style={{
-        color: c.fg,
-        ...typography.display,
-        fontVariant: ["tabular-nums"],
-      }}
-    >
-      {duration(ms)}
-    </Text>
+    <CountText
+      value={ms}
+      format={duration}
+      style={[typography.display, { color: c.fg }]}
+    />
   );
 }
 
@@ -432,6 +429,29 @@ export function WeeklyUsage() {
   return <Summary period="week" title="Weekly screen time" chart />;
 }
 
+function ShareBar({ apps }: { apps: UsageDay["apps"] }) {
+  const c = useColors();
+  return (
+    <>
+      <View
+        aria-hidden
+        style={[styles.distribution, { backgroundColor: c.track }]}
+      >
+        {apps.map((app) => (
+          <View
+            key={app.packageName}
+            style={{
+              flex: app.durationMs,
+              backgroundColor: appUsageColor(app.packageName),
+            }}
+          />
+        ))}
+      </View>
+      <Label small>Share of app time. Apps used side by side can overlap.</Label>
+    </>
+  );
+}
+
 function DailyBreakdown({
   day,
   date,
@@ -441,7 +461,6 @@ function DailyBreakdown({
   date: string;
   onSelectApp: (packageName: string) => void;
 }) {
-  const c = useColors();
   const measured = day && day.coverage !== "unavailable" ? day : undefined;
   const apps = [...(measured?.apps ?? [])]
     .filter((app) => app.durationMs > 0)
@@ -468,23 +487,7 @@ function DailyBreakdown({
           </Label>
           {apps.length ? (
             <>
-              <View
-                aria-hidden
-                style={[styles.distribution, { backgroundColor: c.track }]}
-              >
-                {apps.map((app) => (
-                  <View
-                    key={app.packageName}
-                    style={{
-                      flex: app.durationMs,
-                      backgroundColor: appUsageColor(app.packageName),
-                    }}
-                  />
-                ))}
-              </View>
-              <Label small>
-                Share of app time. Apps used side by side can overlap.
-              </Label>
+              <ShareBar apps={apps} />
               {apps.map((app) => {
                 const percent = Math.round((app.durationMs / appTime) * 100);
                 return (
@@ -561,6 +564,8 @@ export function UsagePanel({ wide = false }: { wide?: boolean }) {
       : dates[dates.length - 1];
   const day = days.find((entry) => entry.date === date);
   const detail = apps.find((app) => app.packageName === selected);
+  const single = dates.length === 1;
+  const appTime = report.apps.reduce((sum, app) => sum + app.durationMs, 0);
   const colors = useColors();
   return (
     <>
@@ -602,9 +607,12 @@ export function UsagePanel({ wide = false }: { wide?: boolean }) {
           />
         </Panel>
       )}
-      <Panel>
-        <DailyBreakdown day={day} date={date} onSelectApp={select} />
-      </Panel>
+      {/* One day's breakdown would repeat the Apps list underneath. */}
+      {dates.length > 1 && (
+        <Panel>
+          <DailyBreakdown day={day} date={date} onSelectApp={select} />
+        </Panel>
+      )}
       <View style={[styles.ranking, wide && styles.columns]}>
         {report.observed > 0 && (
           <View style={wide && styles.apps}>
@@ -618,7 +626,12 @@ export function UsagePanel({ wide = false }: { wide?: boolean }) {
               />
               {apps.length ? (
                 <View style={styles.list}>
+                  {single && <ShareBar apps={report.apps.filter((app) => app.durationMs > 0)} />}
                   {apps.map((app) => {
+                    const share =
+                      single && rank === "duration" && appTime > 0
+                        ? Math.round((app.durationMs / appTime) * 100) + "% of app time"
+                        : undefined;
                     const value =
                       rank === "duration"
                         ? duration(app.durationMs)
@@ -629,8 +642,9 @@ export function UsagePanel({ wide = false }: { wide?: boolean }) {
                           packageName={app.packageName}
                           icon="apps"
                           title={app.label}
+                          detail={share}
                           value={value}
-                          label={app.label + " · " + value}
+                          label={app.label + " · " + value + (share ? ", " + share : "")}
                           selected={app.packageName === selected}
                           onPress={() =>
                             select(

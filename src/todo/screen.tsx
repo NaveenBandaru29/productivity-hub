@@ -5,7 +5,9 @@ import { fonts, layout, spacing, typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
 import { mixColor } from "../hub/accent";
 import { ActionSheet, SheetField } from "../hub/action-sheet";
-import { Reveal, Touch, successFeedback } from "../hub/motion";
+import { SceneArt } from "../hub/illustrations";
+import { Reveal, Touch } from "../hub/motion";
+import { successFeedback } from "../hub/haptics";
 import { showToast } from "../hub/toast-store";
 import { usePopup } from "../hub/popup";
 import { useHub } from "../hub/storage";
@@ -64,7 +66,7 @@ function Meta({ icon, text, color }: { icon: Parameters<typeof SymbolIcon>[0]["n
   return (
     <View style={styles.meta}>
       <SymbolIcon name={icon} size={13} color={color} />
-      <Text style={[typography.caption, { fontSize: 12, color }]}>{text}</Text>
+      <Text style={[typography.caption, { fontSize: 12, color, flexShrink: 1 }]}>{text}</Text>
     </View>
   );
 }
@@ -196,7 +198,7 @@ function LongTaskList({ tasks, ...rest }: { tasks: TaskRow[]; today: string; lis
 function Card({ children }: { children: React.ReactNode }) {
   const c = useColors();
   return (
-    <View style={[styles.card, { borderColor: c.border, backgroundColor: c.surface }]}>
+    <View style={[styles.card, { backgroundColor: c.surface }]}>
       {children}
     </View>
   );
@@ -306,6 +308,7 @@ export function TodoScreen() {
   return (
     <Page
       compact
+      scene="todo"
       title="To-do"
       eyebrow={open + " open · " + groups.done.length + " done"}
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/apps"))}
@@ -363,9 +366,12 @@ export function TodoScreen() {
       ) : (
         <>
           {open === 0 && (
-            <Text style={[typography.body, { color: c.muted, paddingHorizontal: spacing.xs }]}>
-              All caught up.
-            </Text>
+            <View style={styles.caughtUp}>
+              <SceneArt scene="check" width={120} />
+              <Text style={[typography.body, { color: c.muted }]}>
+                All caught up.
+              </Text>
+            </View>
           )}
           {sections.map((g) => (
             <View key={g} style={styles.section}>
@@ -472,6 +478,7 @@ export function TodoInsights() {
 }
 
 const styles = StyleSheet.create({
+  caughtUp: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.md },
   row: {
     paddingStart: 4,
     paddingEnd: spacing.lg,
@@ -481,8 +488,8 @@ const styles = StyleSheet.create({
   },
   body: { flex: 1, minWidth: 0, paddingVertical: spacing.md, gap: 2 },
   metaRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 10, rowGap: 4 },
-  meta: { flexDirection: "row", alignItems: "center", gap: 4 },
-  card: { borderWidth: 1, borderRadius: layout.radius, overflow: "hidden" },
+  meta: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "100%" },
+  card: { borderCurve: "continuous", borderRadius: layout.radius, overflow: "hidden" },
   section: { gap: spacing.sm },
   quick: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   listRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44 },

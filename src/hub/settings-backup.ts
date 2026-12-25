@@ -4,7 +4,7 @@ import { Platform } from "react-native";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import * as Documents from "expo-document-picker";
-import { encodeBackup, type Row } from "./backup";
+import { backupSchema, encodeBackup, type Row } from "./backup";
 import { restore } from "./storage";
 import { confirmPopup, notifyPopup } from "./popup-store";
 
@@ -49,6 +49,15 @@ export async function exportBackup(rows: Row[]) {
   });
 }
 
+/** Whether the text can be restored, before anyone is asked to confirm it. */
+export function isBackup(text: string) {
+  try {
+    return backupSchema.safeParse(JSON.parse(text)).success;
+  } catch {
+    return false;
+  }
+}
+
 export async function importBackup() {
   const doc = await Documents.getDocumentAsync({
     type: ["application/json", "text/plain", "application/octet-stream"],
@@ -59,6 +68,19 @@ export async function importBackup() {
     Platform.OS === "web"
       ? await (await fetch(doc.assets[0].uri)).text()
       : await new File(doc.assets[0].uri).text();
+  if (!isBackup(text)) {
+    notifyPopup({
+      tone: "danger",
+      icon: "warning",
+      title: "This file can't be restored",
+      description:
+        "It isn't a backup from this app, it is damaged, or a newer version of the app made it. Nothing on this device was changed.",
+      details: [{ label: "File", value: doc.assets[0].name ?? "Unnamed file" }],
+      confirmLabel: "Close",
+      hideCancel: true,
+    });
+    return;
+  }
   const restored = await confirmPopup({
     tone: "warning",
     icon: "warning",

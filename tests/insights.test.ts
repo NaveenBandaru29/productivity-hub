@@ -5,12 +5,15 @@ import { blankTask } from "../src/todo/model";
 import type { UsageDay } from "../src/wellbeing/usage";
 import { measureTarget, placeInLayer, sameRect } from "../src/insights/measure";
 import {
+  biggestShift,
   busiestDay,
+  dayFullness,
   minutesLabel,
   summarizeMetric,
   weeklyMetrics,
   windowDates,
   type WeeklyInput,
+  withNoun,
 } from "../src/insights/metrics";
 
 const today = "2024-03-06";
@@ -173,4 +176,31 @@ test("measuring copes with web nodes, hidden nodes and platforms that never answ
   assert.equal(await measureTarget(null), null);
   assert.equal(sameRect({ x: 1, y: 2, width: 3, height: 4 }, { x: 1.2, y: 2, width: 3, height: 4 }), true);
   assert.equal(sameRect({ x: 1, y: 2, width: 3, height: 4 }, { x: 1, y: 40, width: 3, height: 4 }), false);
+});
+
+test("the week's line and the biggest change read each tool on its own scale", () => {
+  const week = (values: (number | null)[]) =>
+    values.map((value, i) => ({ date: `2024-03-0${i + 1}`, value }));
+  const metric = (values: (number | null)[], previous: number | null, current: number) => ({
+    current, previous, change: previous === null ? null : current - previous,
+    week: week(values), before: [], goal: null, goalDays: null,
+  });
+  const tasks = { id: "todo", summary: metric([1, 2], 2, 3) };
+  const focus = { id: "pomodoro", summary: metric([50, 0], 100, 50) };
+  const spend = { id: "expenses", summary: metric([0, 900], 890, 900) };
+  assert.deepEqual(dayFullness([tasks, focus, spend]), [
+    { date: "2024-03-01", share: 0.75 },
+    { date: "2024-03-02", share: 0.5 },
+  ]);
+  // Equal shares of 50%: the first wins. A 1% move is noise, a first week has no "before".
+  assert.equal(biggestShift([spend, tasks, focus]), tasks);
+  assert.equal(biggestShift([spend, { id: "new", summary: metric([4], null, 4) }]), null);
+  assert.deepEqual(dayFullness([]), []);
+});
+
+test("one of something is not called several", () => {
+  assert.equal(withNoun("1", "events planned"), "1 event planned");
+  assert.equal(withNoun("1", "steps"), "1 step");
+  assert.equal(withNoun("3", "tasks completed"), "3 tasks completed");
+  assert.equal(withNoun("1 h", "focused"), "1 h focused");
 });

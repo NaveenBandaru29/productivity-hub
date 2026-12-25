@@ -79,6 +79,14 @@ export async function saveReminder(
     }
   return write(rows);
 }
+/** Puts back what `remove(item, "one")` took away. */
+export function restore(item: Item) {
+  return write([
+    item.series.rule.kind === "once"
+      ? seriesRow(item.series)
+      : eventRow(item.event ?? emptyEvent(item.series.id, item.original)),
+  ]);
+}
 export function remove(item: Item, scope: "one" | "future") {
   if (item.series.rule.kind === "once")
     return write([seriesRow(item.series, true)]);

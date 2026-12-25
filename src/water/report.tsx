@@ -2,12 +2,13 @@ import { router } from "expo-router";
 import { InsightCard, ReportLink } from "../hub/insight-card";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { CountText } from "../hub/count-text";
 import { formatDate } from "../hub/format-date";
 import { WaterCard, WaterSelector } from "./water-ui";
 import { fonts, typography } from "../hub/design";
 import { Btn, Label, useColors } from "../hub/ui";
 import { localDay } from "../reminders/model";
-import { reportDays, volume, type Unit } from "./hydration";
+import { countingVolume, reportDays, volume, type Unit } from "./hydration";
 
 export function WaterReport({
   today,
@@ -65,11 +66,14 @@ export function WaterReport({
           !insight && { borderBottomWidth: 1, borderBottomColor: c.border },
         ]}
       >
-        <View>
+        <View style={{ flexShrink: 1 }}>
           <Label small>Total intake</Label>
-          <Text style={[styles.number, { color: c.fg }]}>
-            {volume(total, unit)} {unit}
-          </Text>
+          <CountText
+            value={total}
+            format={countingVolume(total, unit)}
+            unit={unit}
+            style={[styles.number, { color: c.fg }]}
+          />
         </View>
         <View style={{ alignItems: "flex-end" }}>
           <Label small>Days logged</Label>

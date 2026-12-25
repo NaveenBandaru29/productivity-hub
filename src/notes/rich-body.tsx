@@ -141,11 +141,13 @@ const Tasks = Extension.create({
 });
 
 const css = `
-.note-composer{position:relative;isolation:isolate}
+/* Expo lays the page out as a flex row. Without a width of its own the editor is
+   only as wide as its text, so an empty note has nothing to tap. */
+.note-composer{position:relative;isolation:isolate;flex:1 1 100%;width:100%;min-width:0}
 .note-composer .tiptap{outline:none;min-height:220px;line-height:1.6;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere;caret-color:var(--accent);color:var(--ink)}
 .note-composer ::selection{background:color-mix(in srgb,var(--accent) 22%,transparent)}
 .note-composer :is(p,h1,h2,ul,ol){margin:0 0 11px}
-.note-composer :is(h1,h2){font-family:RedHatDisplay_700Bold,system-ui,sans-serif;line-height:1.34;letter-spacing:-.02em}
+.note-composer :is(h1,h2){font-family:BricolageGrotesque_700Bold,system-ui,sans-serif;line-height:1.34;letter-spacing:-.02em}
 .note-composer :is(h1,h2):not(:first-child){margin-top:22px}
 .note-composer h1{font-size:22px}
 .note-composer h2{font-size:18px}

@@ -1,23 +1,27 @@
 import { useMemo, useRef, useState, type ComponentRef } from "react";
-import { Platform, View, useWindowDimensions } from "react-native";
-import { layout, spacing } from "../../src/hub/design";
+import { Platform, StyleSheet, View } from "react-native";
+import { layout } from "../../src/hub/design";
 import { formatDate } from "../../src/hub/format-date";
 import { modules } from "../../src/hub/registry";
 import { useHub } from "../../src/hub/storage";
-import { EmptyState, Page, Panel, Section, useNow } from "../../src/hub/ui";
+import { EmptyState, Page, Panel, Section, useColors, useNow } from "../../src/hub/ui";
 import { dayKey, shiftDay } from "../../src/reminders/model";
 import { useWellbeingUsage } from "../../src/wellbeing/usage-context";
 import {
+  biggestShift,
   busiestDay,
+  dayFullness,
   summarizeMetric,
   type WeeklyInput,
 } from "../../src/insights/metrics";
 import {
-  MetricTile,
+  MetricRow,
+  ShiftCard,
   WeekRhythm,
   type MetricView,
   type TileHandle,
 } from "../../src/insights/overview";
+import { WeekPanel, usePanelInk } from "../../src/insights/week-panel";
 import { ExpandedInsight } from "../../src/insights/expanded-card";
 import { useCloseOnLeave } from "../../src/hub/close-on-leave";
 
@@ -31,9 +35,8 @@ type Expanded = {
 };
 
 export default function Insights() {
-  const { width, fontScale } = useWindowDimensions();
-  const room = width / fontScale;
-  const columns = room >= layout.tablet ? 3 : room >= 340 ? 2 : 1;
+  const c = useColors();
+  const panel = usePanelInk();
   const rows = useHub((s) => s.rows);
   const { days: usage } = useWellbeingUsage();
   const today = dayKey(useNow());
@@ -56,11 +59,14 @@ export default function Insights() {
       ),
     [input],
   );
-  const busiest = useMemo(
-    () =>
-      busiestDay(views.map((v) => ({ id: v.module.id, summary: v.summary }))),
-    [views],
-  );
+  const { days, busiest, shift } = useMemo(() => {
+    const summaries = views.map((v) => ({ id: v.module.id, summary: v.summary }));
+    return {
+      days: dayFullness(summaries),
+      busiest: busiestDay(summaries),
+      shift: biggestShift(views),
+    };
+  }, [views]);
   const tiles = useRef(new Map<string, TileHandle>());
   // Where each card rests. A finger still on a card shrinks the card itself,
   // so the popup measures the frame around it instead.
@@ -86,65 +92,83 @@ export default function Insights() {
     if (id && Platform.OS === "web") tiles.current.get(id)?.focus?.();
   }
 
-  const tileWidth =
-    columns === 1 ? "100%" : columns === 2 ? "47%" : "30%";
   return (
     <Page
       title="Insights"
-      eyebrow={
-        "Last 7 days · " +
-        formatDate(shiftDay(today, -6)).slice(0, 6) +
-        " to " +
-        formatDate(today).slice(0, 6)
+      banner={
+        views.length
+          ? {
+              color: panel.ground,
+              content: (
+                <WeekPanel
+                  views={views}
+                  input={input}
+                  days={days}
+                  busiest={busiest}
+                  range={
+                    formatDate(shiftDay(today, -6)).slice(0, 6) +
+                    " to " +
+                    formatDate(today).slice(0, 6)
+                  }
+                />
+              ),
+            }
+          : undefined
       }
-      description="Compared with the week before. Tap a tool for its report."
     >
       {views.length ? (
-        <Section title="At a glance">
-          <View
-            style={{
-              flexDirection: "row",
-              flexWrap: "wrap",
-              gap: spacing.md,
-            }}
-          >
-            {views.map((view) => (
-              <MetricTile
-                key={view.module.id}
-                ref={(node) => {
-                  if (node) tiles.current.set(view.module.id, node);
-                  else tiles.current.delete(view.module.id);
-                }}
-                frame={(node) => {
-                  if (node) frames.current.set(view.module.id, node);
-                  else frames.current.delete(view.module.id);
-                }}
-                view={view}
+        <>
+          {shift && (
+            <Section title="Biggest change">
+              <ShiftCard
+                view={shift}
                 input={input}
-                width={tileWidth}
-                expanded={expanded?.id === view.module.id}
-                hidden={
-                  expanded?.id === view.module.id &&
-                  expanded.fromTile &&
-                  expanded.covered
-                }
-                onPress={() =>
-                  void open(
-                    view.module.id,
-                    frames.current.get(view.module.id),
-                    true,
-                  )
-                }
+                onPress={(target) => open(shift.module.id, target, false)}
               />
-            ))}
-          </View>
+            </Section>
+          )}
+          <Section title="Every tool this week">
+            <View style={[styles.ledger, { backgroundColor: c.surface }]}>
+              {views.map((view, index) => (
+                <View key={view.module.id}>
+                  {index > 0 && (
+                    <View style={[styles.line, { backgroundColor: c.divider }]} />
+                  )}
+                  <MetricRow
+                    ref={(node) => {
+                      if (node) tiles.current.set(view.module.id, node);
+                      else tiles.current.delete(view.module.id);
+                    }}
+                    frame={(node) => {
+                      if (node) frames.current.set(view.module.id, node);
+                      else frames.current.delete(view.module.id);
+                    }}
+                    view={view}
+                    input={input}
+                    expanded={expanded?.id === view.module.id}
+                    hidden={
+                      expanded?.id === view.module.id &&
+                      expanded.fromTile &&
+                      expanded.covered
+                    }
+                    onPress={() =>
+                      open(
+                        view.module.id,
+                        frames.current.get(view.module.id),
+                        true,
+                      )
+                    }
+                  />
+                </View>
+              ))}
+            </View>
+          </Section>
           <WeekRhythm
             views={views}
             input={input}
-            busiest={busiest}
-            onSelect={(id, target) => void open(id, target, false)}
+            onSelect={(id, target) => open(id, target, false)}
           />
-        </Section>
+        </>
       ) : (
         <Panel>
           <EmptyState
@@ -175,3 +199,8 @@ export default function Insights() {
     </Page>
   );
 }
+
+const styles = StyleSheet.create({
+  ledger: { borderRadius: layout.radius, borderCurve: "continuous", overflow: "hidden" },
+  line: { height: 1, marginStart: 56 },
+});

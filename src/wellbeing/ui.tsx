@@ -8,7 +8,7 @@ import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from "react-native-reanimated";
 import { fonts, layout, spacing, typography } from "../hub/design";
 import { Icon, type IconName } from "../hub/icons";
@@ -16,7 +16,7 @@ import {
   Reveal,
   SlidingHighlight,
   StateIcon,
-  slideTiming,
+  fill,
   Touch,
   useQuietMotion,
 } from "../hub/motion";
@@ -104,7 +104,6 @@ export function Choices<T extends string>({
           styles.choices,
           {
             backgroundColor: main ? (c.dark ? c.surface : c.track) : c.wash,
-            borderColor: c.border,
           },
         ]
       }
@@ -150,8 +149,7 @@ export function Choices<T extends string>({
                 styles.choice,
                 sliding ? styles.tab : styles.chip,
                 !sliding && {
-                  backgroundColor: selected ? c.selected : c.surface,
-                  borderColor: selected ? c.selected : c.border,
+                  backgroundColor: selected ? c.selected : c.track,
                 },
                 sliding && selected && !slot && { backgroundColor: highlight },
               ]}
@@ -314,8 +312,7 @@ export function ActionRow({
         styles.action,
         danger && { minHeight: 44 },
         {
-          backgroundColor: selected || danger ? c.wash : c.surface,
-          borderColor: selected ? c.accent : c.border,
+          backgroundColor: selected ? c.tint : danger ? c.wash : c.surface,
         },
       ]}
     >
@@ -357,9 +354,9 @@ export function ProgressMeter({
   const fraction = Math.min(1, Math.max(0, value));
   const progress = useSharedValue(quiet ? fraction : 0);
   useEffect(() => {
-    progress.set(quiet ? fraction : withTiming(fraction, slideTiming));
+    progress.set(quiet ? fraction : withSpring(fraction, fill));
   }, [fraction, progress, quiet]);
-  const fill = useAnimatedStyle(() => ({
+  const bar = useAnimatedStyle(() => ({
     transform: [{ scaleX: progress.get() }],
   }));
   return (
@@ -377,7 +374,7 @@ export function ProgressMeter({
             backgroundColor: warning ? c.warning : c.accent,
             transformOrigin: "left center",
           },
-          quiet ? { transform: [{ scaleX: fraction }] } : fill,
+          quiet ? { transform: [{ scaleX: fraction }] } : bar,
         ]}
       />
     </View>
@@ -398,7 +395,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  choices: { padding: 3, borderWidth: 1, borderRadius: 28 },
+  choices: { padding: 4, borderRadius: 28 },
   choicesRow: { flexDirection: "row" },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   disclosure: {
@@ -408,7 +405,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   tab: { flex: 1, minWidth: 0, paddingHorizontal: 3 },
-  chip: { borderWidth: 1, paddingHorizontal: 12, flexGrow: 1 },
+  chip: { paddingHorizontal: 14, flexGrow: 1 },
   tabHighlight: {
     position: "absolute",
     start: 0,
@@ -441,8 +438,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.md,
     minHeight: 64,
-    borderWidth: 1,
-    borderRadius: layout.radius,
+    borderCurve: "continuous", borderRadius: layout.radius,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm + 2,
   },

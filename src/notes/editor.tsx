@@ -18,13 +18,19 @@ import {
   KeyboardAvoidingView,
   ScrollView,
 } from "react-native";
+import Animated from "react-native-reanimated";
 import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { useKeyboardPadding } from "../hub/keyboard-height";
 import { KeyboardScroll, useKeyboardField } from "../hub/keyboard-scroll";
 import RichBody from "./rich-body";
-import { useEditorViewport } from "./editor-viewport";
+import {
+  useEditorViewport,
+  useToolbarRoom,
+  type ToolbarRoom,
+} from "./editor-viewport";
 import { Skeleton } from "../hub/loading";
 import { router, useLocalSearchParams, usePreventRemove } from "expo-router";
 import {
@@ -153,8 +159,9 @@ function Editor({
     [status, setStatus] = useState<SaveStatus>(initial ? "Saved" : "Ready");
   const current = useRef(base);
   const [marks, setMarks] = useState<string[]>([]);
-  const { top: safeTop } = useSafeAreaInsets();
-  const { frame, measure, compact, short, bottom } = useEditorViewport(safeTop);
+  const { top: safeTop, bottom: safeBottom } = useSafeAreaInsets();
+  const { frame, measure, bottom, room } = useEditorViewport(safeTop);
+  const keyboardPadding = useKeyboardPadding({ below: safeBottom });
   const [editorReady, setEditorReady] = useState(false);
   const richRef = useRef<{ command: (name: unknown) => void }>(null);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -360,11 +367,11 @@ function Editor({
       onPress={() => showTools("alarm")}
     />
   );
-  const formatting = (
+  const formatting = (compact: boolean) => (
     <View
       style={[
         paper.toolbar,
-        compact ? { flexWrap: "nowrap", flexGrow: 1 } : undefined,
+        compact ? { flexWrap: "nowrap", flexGrow: 1 } : { width: "100%" },
       ]}
     >
       {toolGroups.map((group, i) => (
@@ -392,7 +399,7 @@ function Editor({
       ))}
     </View>
   );
-  const actions = (
+  const actions = (short: boolean) => (
     <View
       style={[
         styles.line,
@@ -433,6 +440,8 @@ function Editor({
     </View>
   );
   const toolbar = (
+    <Toolbar room={room}>
+    {({ compact, short }) => (
     <View
       style={[
         styles.frame,
@@ -453,23 +462,28 @@ function Editor({
             short && { paddingVertical: 0 },
           ]}
           exit={false}
+          glide={false}
         >
-          {compact ? (
-            <ScrollView
-              horizontal
-              keyboardShouldPersistTaps="always"
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.tools}
-            >
-              {formatting}
-            </ScrollView>
-          ) : (
-            formatting
-          )}
+          {/* One tree for both sizes: rebuilding the buttons while the keyboard
+              moves would hold the toolbar still. */}
+          <ScrollView
+            horizontal
+            scrollEnabled={compact}
+            keyboardShouldPersistTaps="always"
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={[
+              styles.tools,
+              !compact && { width: "100%" },
+            ]}
+          >
+            {formatting(compact)}
+          </ScrollView>
         </Reveal>
       )}
-      {actions}
+      {actions(short)}
     </View>
+    )}
+    </Toolbar>
   );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: bg }}>
@@ -599,11 +613,11 @@ function Editor({
           }}
         />
       )}
-      <View
+      <Animated.View
         ref={frame}
         collapsable={false}
         onLayout={measure}
-        style={{ flex: 1, paddingBottom: bottom }}
+        style={[{ flex: 1 }, keyboardPadding ?? { paddingBottom: bottom }]}
       >
         <KeyboardAvoidingView
           style={{ flex: 1 }}
@@ -752,11 +766,20 @@ function Editor({
                 multiline
                 numberOfLines={Platform.OS === "web" ? 1 : undefined}
                 scrollEnabled={false}
-                {...(Platform.OS === "web"
-                  ? { blurOnSubmit: true }
-                  : { submitBehavior: "submit" as const })}
-                returnKeyType="next"
-                onSubmitEditing={() => command("Focus")}
+                {...(Platform.OS === "android"
+                  ? {
+                      // A web view cannot take Android's keyboard from a native
+                      // field, so "Next" would leave the next words in the title.
+                      submitBehavior: "blurAndSubmit" as const,
+                      returnKeyType: "done" as const,
+                    }
+                  : {
+                      ...(Platform.OS === "web"
+                        ? { blurOnSubmit: true }
+                        : { submitBehavior: "submit" as const }),
+                      returnKeyType: "next" as const,
+                      onSubmitEditing: () => command("Focus"),
+                    })}
                 onBlur={() => run(() => writer.flush())}
                 autoFocus={!initial && !selection}
                 value={note.title}
@@ -877,9 +900,18 @@ function Editor({
               toolbar
             ))}
         </KeyboardAvoidingView>
-      </View>
+      </Animated.View>
     </SafeAreaView>
   );
+}
+function Toolbar({
+  room,
+  children,
+}: {
+  room: Parameters<typeof useToolbarRoom>[0];
+  children: (room: ToolbarRoom) => React.ReactNode;
+}) {
+  return children(useToolbarRoom(room));
 }
 // Give KeyboardScroll a line-sized anchor instead of measuring the entire
 // WebView, which can grow to many times the height of the screen.

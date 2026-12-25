@@ -17,7 +17,7 @@ export function updatePreferences(change: Partial<typeof defaults>) {
   }]);
 }
 export async function enableWarnings() {
-  if (!await requestWellbeingAlerts()) return false;
+  if (!await requestWellbeingAlerts("warnings")) return false;
   await updatePreferences({warnings:true});
   return true;
 }

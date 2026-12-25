@@ -2,11 +2,12 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { spacing, typography } from "../../hub/design";
 import { useLeaveGuard } from "../../hub/leave-guard";
-import { Touch, successFeedback } from "../../hub/motion";
+import { Touch } from "../../hub/motion";
+import { successFeedback } from "../../hub/haptics";
 import { usePopup } from "../../hub/popup";
 import { showToast } from "../../hub/toast-store";
 import { ToggleSwitch } from "../../hub/toggle-switch";
-import { Btn, Field, Label, Page, Row, useColors } from "../../hub/ui";
+import { ActionHint, Btn, Field, Label, Page, Row, useColors } from "../../hub/ui";
 import { HeaderControl } from "../../reminders/reminder-controls";
 import { archiveAccount, deleteAccount, newAccountId, saveAccount } from "../actions";
 import { accountUsage } from "../changes";
@@ -168,14 +169,7 @@ export function AccountEditor({ f, account }: { f: Finance; account?: Account })
       headerAction={<HeaderControl label="Close account editor" icon="close" onPress={closeFinanceRoute} />}
       actions={
         <>
-          {problem && (draft.name || opening) ? (
-            <Text
-              accessibilityLiveRegion="polite"
-              style={[typography.caption, { color: c.muted, textAlign: "center" }]}
-            >
-              {problem}
-            </Text>
-          ) : null}
+          {problem && <ActionHint>{problem}</ActionHint>}
           <Btn
             title="Save account"
             icon="check"

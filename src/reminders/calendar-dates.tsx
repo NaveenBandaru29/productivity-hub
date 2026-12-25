@@ -3,8 +3,28 @@ import { fonts, layout, spacing, typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
 import { CalendarSwipe } from "../hub/gestures";
 import { Reveal, Touch } from "../hub/motion";
+import { SymbolIcon } from "../hub/symbols";
 import { useColors } from "../hub/theme";
 import { localDay, shiftDay } from "./model";
+
+/** Back to today, slim enough to share a line with the month on small phones. */
+export function TodayButton({ onPress }: { onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Touch
+      accessibilityRole="button"
+      accessibilityLabel="Today"
+      feedback
+      onPress={onPress}
+      style={styles.todayTouch}
+    >
+      <View style={[styles.today, { backgroundColor: c.track }]}>
+        <SymbolIcon name="today" size={15} color={c.fg} />
+        <Text style={[typography.label, { color: c.fg }]}>Today</Text>
+      </View>
+    </Touch>
+  );
+}
 
 export function CalendarDates({
   start,
@@ -35,7 +55,7 @@ export function CalendarDates({
       style={[
         styles.surface,
         styles.dates,
-        { backgroundColor: c.surface, borderColor: c.border },
+        { backgroundColor: c.surface },
       ]}
     >
       <CalendarSwipe onPage={onPage}>
@@ -150,7 +170,16 @@ export function CalendarDates({
   );
 }
 const styles = StyleSheet.create({
-  surface: { borderWidth: 1, borderRadius: layout.radius, overflow: "hidden" },
+  todayTouch: { minHeight: 44, justifyContent: "center", flexShrink: 1 },
+  today: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: 20,
+  },
+  surface: { borderCurve: "continuous", borderRadius: layout.radius, overflow: "hidden" },
   dates: { padding: spacing.sm },
   week: { flexDirection: "row" },
   weekdays: {

@@ -41,7 +41,7 @@ Use a flat ground behind the signature. The warm sun gives the eye one small poi
 
 The two-line signature pairs **Bricolage Grotesque Bold (700)** for "Minimal" with **Instrument Sans Regular (400)** for "Productivity Hub." The outlined SVG lettering preserves the spacing offline and avoids a font download during startup. Each line and symbol element can be edited as vector paths. The font licenses accompany the sources. [Bricolage Grotesque license](logos/BricolageGrotesque-OFL.txt) · [Instrument Sans license](logos/InstrumentSans-OFL.txt)
 
-App screens use the platform typeface and the hub's existing scale. Display titles use 34/40 at weight 700, or 44/52 on wide layouts. Section titles use 19/25 at 700. Body copy uses 15/22, and captions use 13/19. Values are font size/line height in logical units. Use the shared tokens when adding screens. [Hub design tokens](../../src/hub/design.ts)
+App screens use the same two families. Their sizes and roles are in the [design system](../../DESIGN_SYSTEM.md#3-type).
 
 ## Launch and motion
 

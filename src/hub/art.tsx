@@ -4,6 +4,7 @@ import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { layout, spacing, typography } from "./design";
 import { clockTime, formatTime } from "./format-time";
 import { useTimeFormat } from "./storage";
+import { useSkyInk } from "./scene";
 import { useColors } from "./theme";
 
 function coordinate(angle: number, distance: number) {
@@ -101,6 +102,7 @@ export function greetingFor(hour: number) {
 export function ClockStamp({ now }: { now: Date }) {
   const { width, fontScale } = useWindowDimensions();
   const c = useColors();
+  const sky = useSkyInk();
   const timeFormat = useTimeFormat();
   const hour = now.getHours();
   const minute = now.getMinutes();
@@ -110,19 +112,19 @@ export function ClockStamp({ now }: { now: Date }) {
     <View
       style={[
         styles.stamp,
-        { backgroundColor: c.surface, borderColor: c.border },
+        { backgroundColor: sky?.well ?? c.surface },
       ]}
     >
       <Text
         accessibilityLabel={"Current time " + time}
-        style={[styles.time, { color: c.fg }]}
+        style={[styles.time, { color: sky?.ink ?? c.fg }]}
       >
         {time}
       </Text>
       {roomy && (
         <>
-          <View style={[styles.divider, { backgroundColor: c.border }]} />
-          <Dial hour={hour} minute={minute} ink={c.accent} size={22} />
+          <View style={[styles.divider, { backgroundColor: sky?.soft ?? c.border }]} />
+          <Dial hour={hour} minute={minute} ink={sky?.ink ?? c.accent} size={22} />
         </>
       )}
     </View>
@@ -137,7 +139,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderRadius: 999,
-    borderWidth: 1,
   },
   time: typography.numeric,
   divider: { width: StyleSheet.hairlineWidth, height: 16 },

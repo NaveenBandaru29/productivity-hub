@@ -5,15 +5,15 @@ import { spacing, typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
 import { Picker } from "../hub/picker";
 import { useLeaveGuard } from "../hub/leave-guard";
-import { successFeedback } from "../hub/motion";
+import { removeFeedback, successFeedback } from "../hub/haptics";
 import { showToast } from "../hub/toast-store";
 import { useHub } from "../hub/storage";
-import { Btn, Field, FormActions, Page, useColors, useNow } from "../hub/ui";
+import { ActionHint, Btn, Field, FormActions, Page, run, useColors, useNow } from "../hub/ui";
 import { dateSchema, dayKey } from "../reminders/model";
 import { HeaderControl } from "../reminders/reminder-controls";
 import { groupTasks, selectTodo } from "../todo/model";
-import { deleteEvent, restoreEvent, saveEvent } from "./actions";
-import { enablePlannerPermission } from "./alerts";
+import { askForAlerts } from "../hub/alert-access";
+import { deleteEvent, reconcilePlannerAlerts, restoreEvent, saveEvent } from "./actions";
 import {
   alertLabels,
   alertOffsets,
@@ -97,10 +97,18 @@ export function EventEditor() {
     }
   }
   async function save() {
-    if (draft.alert !== null) await enablePlannerPermission();
     await saveEvent(draft, existing?.id);
     successFeedback();
     showToast((existing ? "Event saved for " : "Event added for ") + formatDate(draft.date));
+    // Never waits for the answer: the event is saved either way.
+    if (draft.alert !== null)
+      run(async () => {
+        const allowed = await askForAlerts({
+          title: "Get event alerts",
+          why: "Without them, no alert appears before this event.",
+        });
+        if (allowed) await reconcilePlannerAlerts();
+      });
   }
 
   const timed = draft.start !== null;
@@ -124,13 +132,16 @@ export function EventEditor() {
       title={existing ? "Edit event" : "New event"}
       headerAction={<HeaderControl label="Close event" icon="close" onPress={close} />}
       actions={
-        <Btn
-          primary
-          title={existing ? "Save event" : "Add event"}
-          disabled={!valid || busy}
-          loading={busy}
-          onPress={() => guarded(save)}
-        />
+        <>
+          {!draft.title.trim() && <ActionHint>Enter a title.</ActionHint>}
+          <Btn
+            primary
+            title={existing ? "Save event" : "Add event"}
+            disabled={!valid || busy}
+            loading={busy}
+            onPress={() => guarded(save)}
+          />
+        </>
       }
     >
       <Field
@@ -264,6 +275,7 @@ export function EventEditor() {
             onPress={() =>
               guarded(async () => {
                 await deleteEvent(existing.id);
+                removeFeedback();
                 showToast("Event deleted", {
                   label: "Undo",
                   onPress: () => restoreEvent(existing.id),

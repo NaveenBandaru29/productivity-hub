@@ -1,7 +1,7 @@
-import { reservoirColors } from "../src/water/reservoir-colors";
+import { dayPhase, scenePaint, skyPosition } from "../src/hub/scene-paint";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { accentColors, contrast, mixColor } from "../src/hub/accent";
+import { accentColors, contrast, hueOf, mixColor } from "../src/hub/accent";
 import { defaultAccent, hues, palette } from "../src/hub/design";
 
 test("accent fills keep the exact choice, with readable labels and surface text in both themes", () => {
@@ -45,16 +45,87 @@ test("changing the accent repaints the dark navigation and card surfaces", () =>
   assert.ok(contrast(indigo.muted, indigo.surface) >= 4.5);
 });
 
-test("hydration gradients follow the chosen accent and keep text readable", () => {
-  for (const hex of ["#316C56", "#5856D6", "#B75234", "#E9B942", "#FFFFFF", "#000000"]) {
+const presets = {
+  Sage: "#2C6B47",
+  Earth: "#7A4B1E",
+  Crimson: "#B3261E",
+  Forest: "#316C56",
+  Indigo: "#5856D6",
+  Plum: "#85496A",
+  Terracotta: "#B75234",
+  Gold: "#E9B942",
+};
+const neutrals = ["bg", "surface", "elevated", "track", "border", "outline", "muted", "fg"] as const;
+
+test("every neutral takes the chosen colour's hue instead of staying blue", () => {
+  for (const [name, hex] of Object.entries(presets)) {
     for (const dark of [false, true]) {
-      const paint = reservoirColors(hex, dark);
-      assert.ok(contrast(paint.light, paint.card) >= 4.5, hex + " secondary text");
-      assert.ok(contrast(paint.text, paint.card) >= 4.5, hex + " heading");
-      assert.notEqual(paint.liquid, reservoirColors("#1278B2", dark).liquid);
+      const colors = accentColors(hex, dark);
+      for (const key of neutrals) {
+        const hue = hueOf(colors[key]);
+        // White paper has no hue to compare.
+        if (hue === null) continue;
+        const gap = Math.abs(((hue - hueOf(hex)! + 540) % 360) - 180);
+        // Near-black and near-white round to whole channels, so allow some drift.
+        assert.ok(gap <= 25, `${name} ${dark ? "dark" : "light"} ${key} ${colors[key]} is ${gap}° off`);
+      }
     }
   }
-  assert.notEqual(reservoirColors("#316C56", true).card, reservoirColors("#316C56", false).card);
+});
+
+test("ink on the accent carries no leftover blue in dark themes", () => {
+  for (const [name, hex] of Object.entries(presets)) {
+    const { accent, onPrimary } = accentColors(hex, true);
+    const gap = Math.abs(((hueOf(onPrimary)! - hueOf(accent)! + 540) % 360) - 180);
+    assert.ok(gap <= 25, name + " " + onPrimary);
+    assert.ok(contrast(onPrimary, accent) >= 3, name + " " + onPrimary);
+  }
+});
+
+test("a grey accent gives grey surfaces", () => {
+  for (const hex of ["#777777", "#000000", "#FFFFFF"])
+    for (const dark of [false, true]) {
+      const colors = accentColors(hex, dark);
+      for (const key of neutrals) assert.equal(hueOf(colors[key]), null, hex + " " + key);
+    }
+});
+
+test("text and control edges stay readable on every surface of every theme", () => {
+  for (const hex of [...Object.values(presets), defaultAccent, "#205593", "#2B313A", "#6E6E73", "#FFFF00", "#00FF00", "#FF00FF"])
+    for (const dark of [false, true]) {
+      const c = accentColors(hex, dark);
+      for (const ground of [c.bg, c.surface, c.elevated, c.wash]) {
+        assert.ok(contrast(c.fg, ground) >= 7, hex + " fg on " + ground);
+        assert.ok(contrast(c.muted, ground) >= 4.5, hex + " muted on " + ground);
+      }
+      for (const ground of [c.bg, c.surface])
+        assert.ok(contrast(c.outline, ground) >= 3, hex + " outline on " + ground);
+    }
+});
+
+test("text on every landscape stays readable, whatever the accent, theme or hour", () => {
+  for (const hex of [defaultAccent, "#1D4E89", "#5856D6", "#B75234", "#E9B942", "#FFFFFF", "#000000", "#FFFF00"])
+    for (const dark of [false, true])
+      for (const hour of [6, 12, 18, 23]) {
+        const paint = scenePaint(hex, dark, hour);
+        const where = [hex, dark ? "dark" : "light", hour].join(" ");
+        for (const ground of [paint.sky, paint.horizon, paint.far]) {
+          assert.ok(contrast(paint.ink, ground) >= 4.5, where + " title on " + ground);
+          assert.ok(contrast(paint.soft, ground) >= 3, where + " detail on " + ground);
+        }
+        assert.ok(contrast(paint.soft, paint.sky) >= 4.5, where + " detail on the sky");
+        assert.notEqual(paint.near, paint.mid);
+      }
+});
+
+test("the sun crosses the sky by day and the moon by night", () => {
+  assert.deepEqual([5, 8, 17, 20, 2].map(dayPhase), ["dawn", "day", "dusk", "night", "night"]);
+  assert.ok(skyPosition(6).x < skyPosition(12).x && skyPosition(12).x < skyPosition(19).x);
+  assert.ok(skyPosition(12).rise > skyPosition(6).rise);
+  for (let hour = 0; hour < 24; hour++) {
+    const { x, rise } = skyPosition(hour);
+    assert.ok(x >= 0 && x <= 1 && rise >= 0 && rise <= 1, String(hour));
+  }
 });
 
 test("every tool hue reads on its own tile and on a card", () => {

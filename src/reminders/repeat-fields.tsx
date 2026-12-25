@@ -39,8 +39,8 @@ function Choice({
         styles.choice,
         day && { marginHorizontal: 1 },
         {
-          backgroundColor: active ? c.wash : c.surface,
-          borderColor: active ? c.accent : day ? "transparent" : c.border,
+          backgroundColor: active ? c.wash : day ? c.surface : c.track,
+          borderColor: active ? c.accent : "transparent",
         },
       ]}
     >

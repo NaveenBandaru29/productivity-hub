@@ -1,4 +1,5 @@
 import { supportsCustomChannels, notificationChannel } from "../hub/notification-channel";
+import { allowNotifications, notificationsAllowed } from "../hub/notification-access";
 import { AndroidImportance } from "expo-notifications";
 import * as Notifications from "expo-notifications";
 import { Linking } from "react-native";
@@ -14,17 +15,11 @@ async function prepareChannel() {
     });
 }
 export async function waterPermission() {
-  const permission = await Notifications.getPermissionsAsync();
-  return permission.granted
-    ? "granted"
-    : permission.canAskAgain
-      ? "default"
-      : "denied";
+  return (await notificationsAllowed()) ? "granted" : "default";
 }
 export async function enableWaterPermission() {
   await prepareChannel();
-  if ((await waterPermission()) === "default")
-    await Notifications.requestPermissionsAsync();
+  if (!(await notificationsAllowed())) await allowNotifications();
   return waterPermission();
 }
 export const openWaterSettings = () => Linking.openSettings();

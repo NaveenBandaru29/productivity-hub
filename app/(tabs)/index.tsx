@@ -1,5 +1,7 @@
 import { TodayAgenda } from "../../src/reminders/today-agenda";
 import { ClockStamp, greetingFor } from "../../src/hub/art";
+import { GoalBurst } from "../../src/hub/illustrations";
+import { SkyDay } from "../../src/hub/sky";
 import { DayOverview, type DayMetric } from "../../src/hub/day-overview";
 import { reconcile } from "../../src/hub/module-notifications";
 import { Reveal } from "../../src/hub/motion";
@@ -73,6 +75,7 @@ export default function Home() {
       icon: "star",
       label: "Completion streak",
       value: streak + " days",
+      streak,
     });
 
   const progress = items.length
@@ -104,24 +107,24 @@ export default function Home() {
   );
   return (
     <Page
+      scene="home"
+      sceneProgress={progress}
       title="Today"
       eyebrow={dateLabel + " · " + greetingFor(now.getHours())}
       titleAction={<ClockStamp now={now} />}
+      hero={
+        <View>
+          <GoalBurst reached={progress !== null && progress >= 1} />
+          <SkyDay progress={progress} headline={headline} detail={detail} />
+        </View>
+      }
       onRefresh={async () => {
         await initialize();
         await reconcile();
       }}
     >
       {start.open && <GettingStarted onDismiss={start.dismiss} />}
-      {/* An empty day has nothing to sum up while the first steps are showing. */}
-      {!(start.open && progress === null && metrics.length === 0) && (
-        <DayOverview
-          progress={progress}
-          headline={headline}
-          detail={detail}
-          metrics={metrics}
-        />
-      )}
+      <DayOverview metrics={metrics} />
       <TodayAgenda.Provider value={{ today, items, open: items.length - done }}>
         {visible.length > 0 ? (
           <View

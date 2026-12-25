@@ -7,6 +7,7 @@ import { ToggleSwitch } from "../hub/toggle-switch";
 import { Btn, Label, Row, run, useColors } from "../hub/ui";
 import { saveStepGoal } from "./actions";
 import { formatSteps, parseGoal } from "./model";
+import { askToCountSteps } from "./access";
 import { startCounting, stopCounting, useStepStatus } from "./tracking";
 
 export function StepSettings({
@@ -38,7 +39,8 @@ export function StepSettings({
     if (switching) return;
     setSwitching(true);
     try {
-      await (on ? startCounting() : stopCounting());
+      if (!on) await stopCounting();
+      else if (await askToCountSteps()) await startCounting();
     } finally {
       setSwitching(false);
     }

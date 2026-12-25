@@ -43,7 +43,7 @@ export function GroupedBars({
         {series.map((name, i) => (
           <View key={name} style={styles.key}>
             <View style={[styles.swatch, { backgroundColor: colors[i] }]} />
-            <Text style={[typography.caption, { color: c.fg }]}>
+            <Text style={[typography.caption, { color: c.fg, flexShrink: 1 }]}>
               {name}
               {active ? ": " + format(active.values[i]) : ""}
             </Text>
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     alignItems: "center",
   },
-  key: { flexDirection: "row", alignItems: "center", gap: 6 },
+  key: { maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: 6 },
   swatch: { width: 10, height: 10, borderRadius: 3 },
   hits: { flexDirection: "row" },
   hit: { flex: 1, justifyContent: "flex-end", alignItems: "center" },

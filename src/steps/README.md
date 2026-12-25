@@ -9,6 +9,7 @@ Google Play services counts through the Recording API on mobile. The subscriptio
 - Android asks for **Physical activity** when the person taps Turn on, never at launch.
 - Counting starts at that moment. Earlier steps are not available.
 - Play services keeps ten days. Totals are copied into the hub when it opens and every 30 seconds while the Steps screen is open, so a gap of more than ten days loses steps.
+- A question closed with Back can be asked again. Android reports it like a final refusal, so `src/hub/ask-permission.ts` always asks and opens Settings only when no question appears. Notifications and the microphone use it too.
 - Withdrawing the permission removes the subscription. Allowing it again starts a new one on the next open.
 - iOS, the web, Expo Go and phones without Play services cannot count. They still show restored history.
 

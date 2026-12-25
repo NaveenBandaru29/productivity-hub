@@ -1,13 +1,13 @@
 import React, { type ComponentRef, type Ref } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { mixColor } from "../hub/accent";
-import { fonts, layout, spacing, typography } from "../hub/design";
+import { fonts, hueColor, layout, spacing, typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
 import { Touch } from "../hub/motion";
 import type { HubModule } from "../hub/registry";
 import { HueTile, useColors } from "../hub/ui";
 import { localDay } from "../reminders/model";
-import type { MetricSummary, WeeklyInput, WeeklyMetric } from "./metrics";
+import { withNoun, type MetricSummary, type WeeklyInput, type WeeklyMetric } from "./metrics";
 
 export interface MetricView {
   module: HubModule;
@@ -41,34 +41,30 @@ export function describeChange({ metric, summary }: MetricView, input: WeeklyInp
   );
 }
 
-/** Seven thin bars. Today is the solid one; unmeasured days are a dot. */
-function Spark({ summary }: { summary: MetricSummary }) {
+/** Seven bars across the row. Today is the solid one; unmeasured days are a dot. */
+function Spark({ view }: { view: MetricView }) {
   const c = useColors();
+  const { summary } = view;
+  const color = hueColor(view.module.hue, c.dark);
   const max = Math.max(1, ...summary.week.map((d) => d.value ?? 0));
   return (
     <View aria-hidden style={styles.spark}>
-      {summary.week.map((d, i) => {
-        const last = i === summary.week.length - 1;
-        const height =
-          d.value === null ? 3 : Math.max(3, Math.round((d.value / max) * 24));
-        return (
-          <View
-            key={d.date}
-            style={[
-              styles.sparkBar,
-              {
-                height,
-                backgroundColor:
-                  d.value === null || d.value === 0
-                    ? c.divider
-                    : last
-                      ? c.accent
-                      : mixColor(c.surface, c.accent, 0.45),
-              },
-            ]}
-          />
-        );
-      })}
+      {summary.week.map((d, i) => (
+        <View
+          key={d.date}
+          style={[
+            styles.sparkBar,
+            {
+              height: d.value === null ? 3 : Math.max(3, Math.round((d.value / max) * 26)),
+              backgroundColor: !d.value
+                ? c.divider
+                : i === summary.week.length - 1
+                  ? color
+                  : mixColor(c.surface, color, 0.42),
+            },
+          ]}
+        />
+      ))}
     </View>
   );
 }
@@ -91,42 +87,34 @@ export function tileLabel(view: MetricView, input: WeeklyInput) {
 export type TileHandle = ComponentRef<typeof Pressable>;
 
 /**
- * A tool's week in one card. The expanded popup draws this same body at the
- * top, so the card it grew from stays recognisable.
+ * A tool's week as one line of the ledger. The expanded popup draws this same
+ * body at the top, so the line it grew from stays recognisable.
  */
-export function MetricTile({
+export function MetricRow({
   view,
   input,
   expanded,
   hidden = false,
   onPress,
-  width,
   ref,
   frame,
 }: {
   view: MetricView;
   input: WeeklyInput;
-  /** The popup is showing this card's report. */
+  /** The popup is showing this row's report. */
   expanded: boolean;
-  /** The popup covers this card, so the card itself steps aside. */
+  /** The popup covers this row, so the row itself steps aside. */
   hidden?: boolean;
   onPress: () => void;
-  width: `${number}%`;
   ref?: Ref<TileHandle>;
-  /** The card's resting place, which the press feedback never shrinks. */
+  /** The row's resting place, which the press feedback never shrinks. */
   frame?: Ref<ComponentRef<typeof View>>;
 }) {
-  const c = useColors();
   const { module } = view;
   return (
-    // The wrapper hides the tile while the popup stands in for it: the press
+    // The wrapper hides the row while the popup stands in for it: the press
     // feedback animates the pressable's own opacity, which would win.
-    // Hidden rather than removed, so the grid keeps its shape.
-    <View
-      ref={frame}
-      collapsable={false}
-      style={{ width, flexGrow: 1, opacity: hidden ? 0 : 1 }}
-    >
+    <View ref={frame} collapsable={false} style={{ opacity: hidden ? 0 : 1 }}>
       <Touch
         ref={ref}
         accessibilityRole="button"
@@ -134,10 +122,7 @@ export function MetricTile({
         accessibilityLabel={tileLabel(view, input)}
         accessibilityHint={"Opens the " + (module.shortName ?? module.name) + " report"}
         onPress={onPress}
-        style={[
-          styles.tile,
-          { backgroundColor: c.surface, borderColor: c.border },
-        ]}
+        style={styles.row}
       >
         <TileBody view={view} input={input} />
       </Touch>
@@ -154,42 +139,86 @@ export function TileBody({
 }) {
   const c = useColors();
   const { module, metric, summary } = view;
-  const value = describeValue(view, input);
-  const detail = tileDetail(view, input);
+  const none = summary.current === null;
   return (
     <>
-      <View style={styles.tileHead}>
+      <View style={styles.rowHead}>
         <HueTile icon={module.icon} hue={module.hue} size={28} />
+        <Text style={[typography.label, { color: c.fg, flex: 1 }]}>{metric.label}</Text>
         <Text
-          numberOfLines={2}
-          style={[typography.label, { color: c.muted, flex: 1 }]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.5}
+          style={[none ? typography.label : styles.value, { color: none ? c.muted : c.fg }]}
         >
-          {metric.label}
+          {describeValue(view, input)}
         </Text>
       </View>
-      <Text
-        style={[
-          summary.current === null ? typography.bodyStrong : typography.metric,
-          { color: summary.current === null ? c.muted : c.fg },
-        ]}
-      >
-        {value}
-      </Text>
-      <View style={styles.tileFoot}>
-        <Spark summary={summary} />
-        {detail ? (
-          <View style={styles.change}>
-            <Text style={[typography.caption, { color: c.muted, flexShrink: 1 }]}>
-              {detail}
-            </Text>
-          </View>
-        ) : (
-          <Text style={[typography.caption, { color: c.muted }]}>
-            {summary.current === null ? "No readings this week" : "New this week"}
-          </Text>
-        )}
+      <View style={styles.rowFoot}>
+        <Spark view={view} />
+        <Text style={[typography.caption, styles.detail, { color: c.muted }]}>
+          {tileDetail(view, input) ?? (none ? "No readings this week" : "New this week")}
+        </Text>
       </View>
     </>
+  );
+}
+
+/** The one number that moved most, day against the same day a week before. */
+export function ShiftCard({
+  view,
+  input,
+  onPress,
+}: {
+  view: MetricView;
+  input: WeeklyInput;
+  onPress: (target: unknown) => void;
+}) {
+  const c = useColors();
+  const { metric, module, summary } = view;
+  const color = hueColor(module.hue, c.dark);
+  const last = mixColor(c.surface, c.fg, c.dark ? 0.34 : 0.24);
+  const max = Math.max(1, ...summary.week.map((d) => d.value ?? 0), ...summary.before.map((d) => d.value ?? 0));
+  const change = describeChange(view, input);
+  const up = (summary.change ?? 0) > 0;
+  const percent = Math.round((Math.abs(summary.change ?? 0) / (summary.previous || 1)) * 100);
+  const bar = (value: number | null) => Math.max(2, ((value ?? 0) / max) * 104);
+  return (
+    <Touch
+      accessibilityRole="button"
+      accessibilityLabel={"Biggest change: " + metric.label + ", " + change}
+      accessibilityHint={"Opens the " + (module.shortName ?? module.name) + " report"}
+      onPress={(e) => onPress(e.currentTarget)}
+      style={[styles.card, { backgroundColor: c.surface }]}
+    >
+      <View style={styles.shiftHead}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[typography.section, { color: c.fg }]}>
+            {metric.label + (up ? " went up " : " went down ") + percent + "%"}
+          </Text>
+          <Text style={[typography.caption, { color: c.muted }]}>{change}</Text>
+        </View>
+        <HueTile icon={module.icon} hue={module.hue} size={40} />
+      </View>
+      <View aria-hidden style={styles.pairs}>
+        {summary.week.map((d, i) => (
+          <View key={d.date} style={styles.pair}>
+            <View style={styles.pairBars}>
+              <View style={[styles.pairBar, { height: bar(summary.before[i]?.value ?? null), backgroundColor: last }]} />
+              <View style={[styles.pairBar, { height: bar(d.value), backgroundColor: color }]} />
+            </View>
+            <Text maxFontSizeMultiplier={1.3} style={[typography.caption, { color: c.muted }]}>
+              {weekday(d.date, "narrow")}
+            </Text>
+          </View>
+        ))}
+      </View>
+      <View aria-hidden style={styles.legend}>
+        <View style={[styles.legendSwatch, { backgroundColor: color }]} />
+        <Text style={[typography.caption, { color: c.muted }]}>This week</Text>
+        <View style={[styles.legendSwatch, styles.legendGap, { backgroundColor: last }]} />
+        <Text style={[typography.caption, { color: c.muted }]}>Week before</Text>
+      </View>
+    </Touch>
   );
 }
 
@@ -200,32 +229,24 @@ export function TileBody({
 export function WeekRhythm({
   views,
   input,
-  busiest,
   onSelect,
 }: {
   views: MetricView[];
   input: WeeklyInput;
-  busiest: string | null;
   onSelect: (id: string, target: unknown) => void;
 }) {
   const c = useColors();
   const dates = views[0]?.summary.week.map((d) => d.date) ?? [];
   return (
     <View
-      style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}
+      style={[styles.card, { backgroundColor: c.surface }]}
     >
       <View style={{ gap: spacing.xs }}>
         <Text accessibilityRole="header" style={[typography.subheading, { color: c.fg }]}>
           Daily rhythm
         </Text>
         <Text style={[typography.caption, { color: c.muted }]}>
-          {busiest
-            ? "Your most active day was " +
-              weekday(busiest, "long") +
-              ", " +
-              formatDate(busiest) +
-              "."
-            : "Compare your activity across the last seven days."}
+          Each tool against its own busiest day of the last seven.
         </Text>
       </View>
       <View style={styles.grid}>
@@ -234,7 +255,7 @@ export function WeekRhythm({
           {dates.map((date) => (
             <View key={date} style={styles.cell} aria-hidden>
               <Text
-                maxFontSizeMultiplier={1.3}
+                maxFontSizeMultiplier={1.15}
                 style={[
                   typography.eyebrow,
                   {
@@ -246,7 +267,7 @@ export function WeekRhythm({
                 {weekday(date, "narrow")}
               </Text>
               <Text
-                maxFontSizeMultiplier={1.3}
+                maxFontSizeMultiplier={1.15}
                 style={[
                   typography.numeric,
                   {
@@ -267,7 +288,8 @@ export function WeekRhythm({
             <View key={module.id} style={styles.gridRow}>
               <Text
                 numberOfLines={1}
-                maxFontSizeMultiplier={1.3}
+                maxFontSizeMultiplier={1.15}
+                adjustsFontSizeToFit
                 style={[typography.label, styles.rowLabel, { color: c.fg }]}
               >
                 {metric.short}
@@ -279,7 +301,7 @@ export function WeekRhythm({
                   ", " +
                   (d.value === null
                     ? "not measured"
-                    : metric.format(d.value, input) + " " + metric.noun);
+                    : withNoun(metric.format(d.value, input), metric.noun));
                 return (
                   <Touch
                     key={d.date}
@@ -332,28 +354,27 @@ export function WeekRhythm({
 }
 
 const styles = StyleSheet.create({
-  tile: {
-    borderWidth: 1,
-    borderRadius: layout.radius,
-    padding: spacing.lg,
-    gap: spacing.sm,
-    minHeight: 148,
-    flexGrow: 1,
-  },
-  tileHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  tileFoot: { gap: spacing.sm, marginTop: "auto" },
-  change: { flexDirection: "row", alignItems: "center", gap: 2 },
-  spark: { flexDirection: "row", alignItems: "flex-end", gap: 3, height: 24 },
-  sparkBar: { width: 6, borderRadius: 2 },
+  row: { paddingHorizontal: spacing.lg, paddingVertical: 14, gap: spacing.sm },
+  rowHead: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  rowFoot: { flexDirection: "row", alignItems: "flex-end", gap: spacing.lg, paddingStart: 40 },
+  detail: { flex: 1.3, textAlign: "right" },
+  // The name beside it wraps instead of cutting the figure.
+  value: { ...typography.metric, flexShrink: 0, fontSize: 21, lineHeight: 26, letterSpacing: -0.4 },
+  spark: { flex: 1, flexDirection: "row", alignItems: "flex-end", gap: 3, height: 26 },
+  sparkBar: { flex: 1, maxWidth: 14, borderRadius: 2 },
+  shiftHead: { flexDirection: "row", gap: spacing.md },
+  pairs: { flexDirection: "row", gap: spacing.sm, paddingTop: spacing.sm },
+  pair: { flex: 1, alignItems: "center", gap: spacing.xs },
+  pairBars: { height: 104, flexDirection: "row", alignItems: "flex-end", gap: 2 },
+  pairBar: { width: 12, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
   card: {
-    borderWidth: 1,
-    borderRadius: layout.radius,
+    borderCurve: "continuous", borderRadius: layout.radius,
     padding: spacing.lg,
     gap: spacing.md,
   },
   grid: { gap: 6 },
   gridRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  rowLabel: { width: 76, fontFamily: fonts.medium },
+  rowLabel: { width: 82, fontFamily: fonts.medium },
   cell: { flex: 1, minWidth: 0, alignItems: "stretch", gap: 2 },
   // A row is one target: every day in it opens the same report.
   dayTarget: { minHeight: layout.touchTarget, justifyContent: "center" },

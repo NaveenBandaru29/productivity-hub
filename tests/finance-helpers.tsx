@@ -16,6 +16,9 @@ export async function confirmPopup(title: string | RegExp) {
 export function cancelPopup() {
   act(() => usePopupStore.getState().complete(false));
 }
+/** Main figures count up to their value, so wait for the amount to arrive. */
+export const findAmounts = (text: string) =>
+  screen.findAllByText(text, {}, { timeout: 3000 });
 let n = 0;
 export function entry(value: Record<string, unknown>, id = "t" + ++n): Row {
   return recordSchema.parse({

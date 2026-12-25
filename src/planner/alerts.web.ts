@@ -7,13 +7,9 @@ const timers = new Map<string, { alert: Pending; handle: ReturnType<typeof setTi
 export async function plannerPermission() {
   return typeof Notification === "undefined" ? "unavailable" : Notification.permission;
 }
-export async function enablePlannerPermission() {
-  if ((await plannerPermission()) === "default") return Notification.requestPermission();
-  return plannerPermission();
-}
 
 /** Keeps in-page timers for the alerts that fire while the tab stays open. */
-export async function updateEventAlerts(pending: Pending[]) {
+export async function updateEventAlerts(pending: Pending[], _current?: ReadonlySet<string>) {
   const wanted =
     typeof Notification !== "undefined" && Notification.permission === "granted" ? pending : [];
   for (const [id, item] of timers) {

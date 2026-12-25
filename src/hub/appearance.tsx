@@ -17,14 +17,15 @@ const modes = [
   ["system", "System", "system"],
 ] as const;
 const presets = [
-  ["Blue", defaultAccent],
+  ["Evergreen", defaultAccent],
+  ["Blue", "#1D4E89"],
   ["Sage", palette.light.success],
   ["Earth", palette.light.tertiary],
   ["Crimson", palette.light.danger],
-  ["Cobalt", "#205593"],
   ["Slate", "#2B313A"],
 ] as const;
 const classics = [
+  ["Cobalt", "#205593"],
   ["Forest", "#316C56"],
   ["Indigo", "#5856D6"],
   ["Plum", "#85496A"],

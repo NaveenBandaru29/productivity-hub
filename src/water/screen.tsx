@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { CountText } from "../hub/count-text";
 import { layout, spacing, typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
 import { clockTime, formatTime } from "../hub/format-time";
 import { Icon } from "../hub/icons";
+import { StreakPlant } from "../hub/illustrations";
 import { Reveal, Touch } from "../hub/motion";
 import { usePopup } from "../hub/popup";
 import { useHub, useTimeFormat } from "../hub/storage";
@@ -83,9 +85,22 @@ export function WaterScreen() {
   return (
     <Page
       compact
+      eyebrow={settings ? undefined : formatDate(today)}
       narrow={settings}
+      scene={settings ? undefined : "water"}
+      sceneProgress={data.goal ? data.todayMl / data.goal : 0.4}
       title={settings ? "Hydration settings" : "Water"}
       onBack={back}
+      hero={
+        !settings && (
+          <Reservoir
+            ml={data.todayMl}
+            goal={data.goal}
+            unit={unit}
+            onEdit={() => setForm("goal")}
+          />
+        )
+      }
       headerAction={
         !settings && (
           <HeaderControl
@@ -141,17 +156,8 @@ export function WaterScreen() {
           <Reveal key={tab} style={styles.stack} exit={false}>
             {tab === "today" && (
               <>
-                <View style={[styles.stack, columns && styles.columns]}>
-                  <View style={[styles.column, columns && styles.col]}>
-                    <Reservoir
-                      ml={data.todayMl}
-                      goal={data.goal}
-                      unit={unit}
-                      date={formatDate(today)}
-                      onEdit={() => setForm("goal")}
-                    />
-                  </View>
-                  <View style={[styles.column, columns && styles.col]}>
+                <View style={styles.stack}>
+                  <View style={styles.column}>
                     <WaterCard
                       title="Log a drink"
                     >
@@ -211,22 +217,18 @@ export function WaterScreen() {
                     </WaterCard>
                   </View>
                   <View style={[styles.column, columns && styles.col]}>
-                    <WaterCard title="Hydration rhythm">
+                    <WaterCard title="Logging streak">
                       <Row>
-                        <Icon name="repeat" color={ink} />
+                        <StreakPlant days={history.streak} />
                         <Label bold>
-                          {history.streak}{" "}
+                          <CountText value={history.streak} />{" "}
                           {history.streak === 1 ? "day" : "days"} in a row
                         </Label>
                       </Row>
-                      {history.dates.length > 0 && (
+                      {history.streak >= 7 && (
                         <Row>
                           <Icon name="star" color={ink} />
-                          <Label>
-                            {history.streak >= 7
-                              ? "7-day logging streak"
-                              : "First drink logged"}
-                          </Label>
+                          <Label>A full week of logging</Label>
                         </Row>
                       )}
                       <Row>
@@ -254,12 +256,6 @@ export function WaterScreen() {
                     </WaterCard>
                   </View>
                 </View>
-                <WaterReport
-                  goal={data.goal}
-                  today={today}
-                  days={history.days}
-                  unit={unit}
-                />
               </>
             )}
             {tab === "analytics" && (

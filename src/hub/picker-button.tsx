@@ -39,9 +39,7 @@ export function PickerButton({
           paddingHorizontal: spacing.lg,
           paddingVertical: spacing.sm,
           borderRadius: 24,
-          backgroundColor: c.wash,
-          borderWidth: 1,
-          borderColor: c.border,
+          backgroundColor: c.track,
         }}
       >
         {expanded !== undefined && (

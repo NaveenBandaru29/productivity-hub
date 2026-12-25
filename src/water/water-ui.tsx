@@ -37,16 +37,14 @@ export function WaterAction({
   icon,
   onPress,
   disabled,
-  inverse = false,
 }: {
   title: string;
   icon: "edit" | "add";
   onPress: () => void;
   disabled?: boolean;
-  inverse?: boolean;
 }) {
   const c = useColors();
-  const color = inverse ? "#FFFFFF" : c.fg;
+  const color = c.fg;
   return (
     <Touch
       accessibilityRole="button"
@@ -60,8 +58,7 @@ export function WaterAction({
         style={[
           styles.pill,
           {
-            backgroundColor: inverse ? "rgba(255,255,255,0.15)" : c.wash,
-            borderColor: inverse ? "transparent" : c.border,
+            backgroundColor: c.track,
           },
         ]}
       >
@@ -100,10 +97,7 @@ export function WaterSelector<T extends string>({
       accessibilityLabel={label}
       style={[
         styles.track,
-        {
-          backgroundColor: tabs ? (c.dark ? c.surface : c.track) : c.wash,
-          borderColor: c.border,
-        },
+        { backgroundColor: tabs ? (c.dark ? c.surface : c.track) : c.wash },
         period && styles.period,
       ]}
     >
@@ -178,11 +172,10 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
-    borderWidth: 1,
     borderRadius: 24,
     alignItems: "center",
   },
-  track: { borderWidth: 1, borderRadius: 32, padding: 3 },
+  track: { borderRadius: 32, padding: 4 },
   period: { width: 164, maxWidth: "100%" },
   options: { flexDirection: "row" },
   thumb: {

@@ -3,6 +3,7 @@ import { layout, spacing, typography } from "../hub/design";
 import { Touch } from "../hub/motion";
 import { SymbolIcon, type SymbolName } from "../hub/symbols";
 import { useColors } from "../hub/theme";
+import { useSkyInk } from "../hub/scene";
 
 export function HeaderControl({
   icon,
@@ -16,6 +17,7 @@ export function HeaderControl({
   expanded?: boolean;
 }) {
   const c = useColors();
+  const sky = useSkyInk();
   return (
     <Touch
       accessibilityRole="button"
@@ -26,7 +28,7 @@ export function HeaderControl({
       onPress={onPress}
       style={styles.header}
     >
-      <SymbolIcon name={icon} size={22} color={c.fg} />
+      <SymbolIcon name={icon} size={22} color={sky?.ink ?? c.fg} />
     </Touch>
   );
 }
@@ -57,8 +59,8 @@ export function OptionButton({
       style={[
         styles.option,
         {
-          borderColor: active ? c.accent : c.border,
-          backgroundColor: active ? c.wash : c.surface,
+          borderColor: active ? c.accent : "transparent",
+          backgroundColor: active ? c.wash : c.track,
         },
       ]}
     >
@@ -89,7 +91,7 @@ export function ScheduleRow({
     <View
       style={[
         styles.schedule,
-        { borderTopWidth: first ? 0 : 1, borderColor: c.border },
+        { borderTopWidth: first ? 0 : 1, borderColor: c.divider },
       ]}
     >
       <View style={styles.label}>

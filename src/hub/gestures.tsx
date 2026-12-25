@@ -8,7 +8,8 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { useQuietMotion, selectionFeedback, rearrange } from "./motion";
+import { useQuietMotion, rearrange, smooth, snappy } from "./motion";
+import { holdFeedback, selectionFeedback } from "./haptics";
 import { calendarPageOffset } from "./gesture-decisions";
 import { fonts } from "./design";
 
@@ -32,7 +33,10 @@ export function CalendarSwipe({
     onDeactivate: (e) => {
       "worklet";
       const page = calendarPageOffset(e.translationX, e.velocityX, e.canceled);
-      if (page) scheduleOnRN(onPage, page);
+      if (page) {
+        scheduleOnRN(selectionFeedback);
+        scheduleOnRN(onPage, page);
+      }
       // Release with the derivative of the same resistance used during drag.
       offset.set(
         quiet
@@ -78,13 +82,15 @@ export function DraggableWidget({
 }) {
   const offset = useSharedValue(0),
     held = useSharedValue(false),
+    lift = useSharedValue(0),
     quiet = useQuietMotion();
   const pan = usePanGesture({
     activeOffsetY: [-5, 5],
     onActivate: () => {
       "worklet";
       held.set(true);
-      if (!quiet) scheduleOnRN(selectionFeedback);
+      lift.set(quiet ? 1 : withSpring(1, snappy));
+      scheduleOnRN(holdFeedback);
     },
     onUpdate: (e) => {
       "worklet";
@@ -92,18 +98,36 @@ export function DraggableWidget({
     },
     onDeactivate: (e) => {
       "worklet";
-      if (!e.canceled) scheduleOnRN(onDrop, e.translationY);
+      if (!e.canceled) {
+        scheduleOnRN(selectionFeedback);
+        scheduleOnRN(onDrop, e.translationY);
+      }
     },
     onFinalize: () => {
       "worklet";
-      offset.set(0);
-      held.set(false);
+      if (quiet) {
+        offset.set(0);
+        lift.set(0);
+        held.set(false);
+        return;
+      }
+      // Settle into the new place from under the finger instead of jumping.
+      // The row stays above its neighbours until it lands.
+      lift.set(withSpring(0, smooth));
+      offset.set(
+        withSpring(0, smooth, (done) => {
+          if (done) held.set(false);
+        }),
+      );
     },
   });
   const animated = useAnimatedStyle(() => ({
     zIndex: held.get() ? 1 : 0,
-    opacity: held.get() ? 0.84 : 1,
-    transform: [{ translateY: offset.get() }],
+    opacity: 1 - lift.get() * 0.1,
+    transform: [
+      { translateY: offset.get() },
+      { scale: 1 + lift.get() * 0.02 },
+    ],
   }));
   return (
     <Animated.View

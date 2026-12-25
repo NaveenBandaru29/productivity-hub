@@ -1,8 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Platform, ScrollView, View, type ScrollViewProps } from "react-native";
+import Animated, { useAnimatedRef, useScrollOffset, type SharedValue } from "react-native-reanimated";
 import { useQuietMotion } from "./motion";
 import { fieldScrollDelta, type VisibleArea } from "./keyboard-geometry";
 import { areaInWindow, observeKeyboard } from "./keyboard-viewport";
+import { useKeyboardPadding } from "./keyboard-height";
 
 export type Measurable = Pick<React.ComponentRef<typeof View>, "measureInWindow">;
 type Anchor = React.RefObject<Measurable | null>;
@@ -22,10 +24,13 @@ export function useKeyboardOpen() {
 
 /**
  * Ends its content above the keyboard, so a bar under the scroller, such as an
- * editor's Save, is never covered. Edge-to-edge Android does not resize the
- * window, so every platform measures the overlap the same way.
+ * editor's Save, is never covered. On Android it follows the keyboard's own
+ * animation, elsewhere it measures the overlap. `children` is told whether the
+ * space under the bar is already taken care of. `rest` is that space on Android
+ * while the keyboard is closed.
  */
-export function KeyboardLift({ children }: { children: (open: boolean) => React.ReactNode }) {
+export function KeyboardLift({ rest, children }: { rest: number; children: (open: boolean) => React.ReactNode }) {
+  const padding = useKeyboardPadding({ rest });
   const frame = useRef<React.ComponentRef<typeof View>>(null);
   const area = useRef<VisibleArea | null>(null);
   const [overlap, setOverlap] = useState(0);
@@ -48,15 +53,18 @@ export function KeyboardLift({ children }: { children: (open: boolean) => React.
   );
   return (
     <View ref={frame} collapsable={false} style={{ flex: 1 }} onLayout={measure}>
-      <View style={{ flex: 1, paddingBottom: overlap }}>{children(overlap > 0)}</View>
+      <Animated.View style={[{ flex: 1 }, padding ?? { paddingBottom: overlap }]}>
+        {children(!!padding || overlap > 0)}
+      </Animated.View>
     </View>
   );
 }
 
 // A writing surface owns its keyboard inset and should keep the last
 // edited line in view on dismissal, including with a hardware keyboard.
-export function KeyboardScroll({ ref, children, writing = false, lifted = false, ...props }: ScrollViewProps & { writing?: boolean; lifted?: boolean; ref?: React.Ref<React.ComponentRef<typeof ScrollView>> }) {
-  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+export function KeyboardScroll({ ref, children, writing = false, lifted = false, travel, ...props }: ScrollViewProps & { writing?: boolean; lifted?: boolean; /** Follows the scroll position on the UI thread, for scenery that moves with the page. */ travel?: SharedValue<number>; ref?: React.Ref<React.ComponentRef<typeof ScrollView>> }) {
+  const scroll = useAnimatedRef<React.ComponentRef<typeof Animated.ScrollView>>();
+  useScrollOffset(travel ? scroll : null, travel);
   const frame = useRef<React.ComponentRef<typeof View>>(null);
   const field = useRef<{ anchor: Anchor; actionSpace: number } | null>(null);
   const viewport = useRef<VisibleArea | null>(null);
@@ -66,7 +74,7 @@ export function KeyboardScroll({ ref, children, writing = false, lifted = false,
   const revision = useRef(0);
   const [overlap, setOverlap] = useState(0);
   const quiet = useQuietMotion();
-  useImperativeHandle(ref, () => scroll.current!, []);
+  useImperativeHandle(ref, () => scroll.current! as unknown as React.ComponentRef<typeof ScrollView>, [scroll]);
 
   const reveal = useCallback(() => {
     const request = ++revision.current;
@@ -92,7 +100,7 @@ export function KeyboardScroll({ ref, children, writing = false, lifted = false,
         }
       });
     });
-  }, [lifted, quiet, writing]);
+  }, [lifted, quiet, scroll, writing]);
 
   useEffect(() => {
     const invalidate = () => { ++revision.current; };
@@ -115,7 +123,7 @@ export function KeyboardScroll({ ref, children, writing = false, lifted = false,
       }
     });
     return () => { invalidate(); stop(); };
-  }, [quiet, reveal, writing]);
+  }, [quiet, reveal, scroll, writing]);
 
   const focus = useCallback((anchor: Anchor, actionSpace: number | null) => {
     if (actionSpace === null) {
@@ -151,7 +159,7 @@ export function KeyboardScroll({ ref, children, writing = false, lifted = false,
   return (
     <FocusField.Provider value={focus}>
       <View ref={frame} collapsable={false} style={{ flex: 1 }} onLayout={reveal} onTouchMove={userScrolled}>
-        <ScrollView {...props} ref={scroll}
+        <Animated.ScrollView {...props} ref={scroll}
           style={[props.style, overlap > 0 && { marginBottom: overlap }]}
           automaticallyAdjustKeyboardInsets={!writing && !lifted && Platform.OS === "ios"}
           keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
@@ -162,7 +170,7 @@ export function KeyboardScroll({ ref, children, writing = false, lifted = false,
           onContentSizeChange={writing ? reveal : props.onContentSizeChange}
           onLayout={reveal}>
           {children}
-        </ScrollView>
+        </Animated.ScrollView>
       </View>
     </FocusField.Provider>
   );

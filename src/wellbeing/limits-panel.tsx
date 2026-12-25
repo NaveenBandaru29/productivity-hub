@@ -31,6 +31,7 @@ import {
   ProgressMeter,
 } from "./ui";
 import { usePopup } from "../hub/popup";
+import { askForBlocking, blockingNeeds } from "./access";
 import { RestrictionAccess } from "./restriction-access";
 
 const categories = [
@@ -219,7 +220,7 @@ export function LimitsPanel() {
     const minutes = Number(draft.minutes);
     if (!/^\d+$/.test(draft.minutes) || minutes < 1 || minutes > 1440)
       throw new Error(
-        `Enter a ${periodLabel(draft.period)} limit from 1 to 1440 minutes.`,
+        `Enter a ${draft.period} limit from 1 to 1440 minutes.`,
       );
     const graceMinutes = Number(draft.graceMinutes);
     if (
@@ -336,7 +337,7 @@ export function LimitsPanel() {
     <>
       <Panel>
         <CardHeading
-          icon="bell"
+          icon="time"
           title="Time allowances"
           detail={
             status?.restrictionSupported
@@ -395,7 +396,7 @@ export function LimitsPanel() {
               <Btn
                 primary
                 icon="plus"
-                title={"Add " + periodLabel(activePeriod) + " limit"}
+                title={"Add " + activePeriod + " limit"}
                 onPress={() => edit()}
               />
             </Row>
@@ -478,7 +479,7 @@ export function LimitsPanel() {
           title={
             entries.some((e) => e.rule.id === draft.id)
               ? "Edit limit"
-              : "New " + periodLabel(draft.period) + " limit"
+              : "New " + draft.period + " limit"
           }
         >
           <Row>
@@ -579,21 +580,18 @@ export function LimitsPanel() {
                   title="Block when limit is reached"
                   icon="system"
                   enabled={draft.block}
-                  onChange={(block) => change({ block })}
+                  onChange={(block) => {
+                    change({ block });
+                    if (block) return askForBlocking(status);
+                  }}
                 />
                 <Label small>
                   {draft.block
                     ? "Blocking applies after measured usage reaches the allowance. A pause or confirmed extension can restore access."
                     : "Advisory mode keeps apps available and shows your usage progress."}
                 </Label>
-                {draft.block && !status.restrictionConnected && (
+                {draft.block && blockingNeeds(status).length > 0 && (
                   <RestrictionAccess status={status} />
-                )}
-                {draft.block && (!status.granted || !status.enabled) && (
-                  <Label small>
-                    Connect and enable Usage Access before Android can enforce
-                    this limit.
-                  </Label>
                 )}
               </>
             )}
@@ -674,14 +672,22 @@ export function LimitsPanel() {
                   {binding.blockWhenReached && status?.restrictionSupported
                     ? !active
                       ? "Blocking paused"
-                      : status?.restrictionConnected &&
-                          status.granted &&
-                          status.enabled
-                        ? "Blocking enabled · at the daily limit"
-                        : "Blocking chosen · device access needed"
+                      : blockingNeeds(status).length
+                        ? "Blocking chosen · setup needed"
+                        : "Blocking enabled · at the daily limit"
                     : "Advisory limit"}
                 </Label>
               )}
+              {active &&
+                binding?.blockWhenReached &&
+                status?.restrictionSupported &&
+                blockingNeeds(status).length > 0 && (
+                  <Btn
+                    title="Set up blocking"
+                    icon="settings"
+                    onPress={() => askForBlocking(status, { review: true })}
+                  />
+                )}
               {!binding ? (
                 <Label small>
                   Choose a target on this device to activate this rule.

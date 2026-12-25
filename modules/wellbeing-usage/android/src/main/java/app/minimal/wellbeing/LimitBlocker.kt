@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 
 /**
@@ -50,6 +51,22 @@ internal object LimitBlocker {
     ACCESSIBILITY -> LimitRestrictionService.connected()
     else -> false
   }
+
+  /**
+   * The app's battery use is unrestricted. Some phones, such as those with HyperOS, otherwise
+   * freeze the app in the background, foreground service included, and blocking stops.
+   */
+  fun batteryUnrestricted(context: Context) =
+    context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+
+  /** Opens the app's own page in Android Settings, where every phone keeps its battery choice. */
+  fun openBatterySettings(context: Context): Boolean = try {
+    context.startActivity(
+      Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
+    true
+  } catch (_: ActivityNotFoundException) { false } catch (_: SecurityException) { false }
 
   fun openSettings(context: Context): Boolean {
     val intents = when (mode(context)) {

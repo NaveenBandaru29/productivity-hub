@@ -209,6 +209,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   sums: { flexDirection: "row", gap: spacing.lg, flexWrap: "wrap" },
-  cell: { flex: 1, minWidth: 96, gap: 2 },
+  cell: { flexGrow: 1, flexShrink: 1, flexBasis: "auto", minWidth: 96, gap: 2 },
   heading: { flexDirection: "row", alignItems: "center", gap: spacing.sm, flexWrap: "wrap" },
 });

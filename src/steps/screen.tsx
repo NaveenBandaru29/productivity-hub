@@ -1,10 +1,11 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, StyleSheet, View, useWindowDimensions } from "react-native";
+import { CountText } from "../hub/count-text";
 import { layout, spacing } from "../hub/design";
-import { Icon } from "../hub/icons";
-import { ProgressRing } from "../hub/progress-ring";
-import { Btn, EmptyState, Label, Page, Panel, Row, useColors, useNow } from "../hub/ui";
+import { GoalBurst, StreakPlant } from "../hub/illustrations";
+import { SkyFigure } from "../hub/sky";
+import { Btn, EmptyState, Label, Page, Panel, Row, useNow } from "../hub/ui";
 import { HeaderControl } from "../reminders/reminder-controls";
 import { StepWeek, useSteps } from "./hub-components";
 import { formatSteps } from "./model";
@@ -30,16 +31,22 @@ function Setup() {
         icon="steps"
         title="Allow physical activity"
         description={
-          canAsk
-            ? "Android needs your permission before this app can count steps."
-            : "Android has stopped asking. In the app’s settings, open Permissions and allow Physical activity."
+          "Android needs your permission before this app can count steps." +
+          (canAsk
+            ? ""
+            : " If it doesn’t ask, open the app’s settings, then Permissions, and allow Physical activity.")
         }
         action={
-          <Btn
-            title={canAsk ? "Allow" : "Open app settings"}
-            primary
-            onPress={canAsk ? startCounting : () => Linking.openSettings()}
-          />
+          <View style={{ gap: spacing.sm }}>
+            <Btn title="Allow" primary onPress={startCounting} />
+            {!canAsk && (
+              <Btn
+                title="Open app settings"
+                quiet
+                onPress={() => Linking.openSettings()}
+              />
+            )}
+          </View>
         }
       />
     );
@@ -80,7 +87,6 @@ function Setup() {
 }
 
 export function StepsScreen() {
-  const c = useColors();
   const now = useNow();
   const data = useSteps();
   const status = useStepStatus((s) => s.status);
@@ -98,9 +104,35 @@ export function StepsScreen() {
   return (
     <Page
       compact
+      scene="steps"
+      sceneProgress={showToday ? share : null}
       title="Steps"
       onBack={() =>
         router.canGoBack() ? router.back() : router.replace("/apps")
+      }
+      hero={
+        showToday && (
+          <>
+            <GoalBurst reached={share >= 1} />
+            <SkyFigure
+              value={data.today}
+              format={formatSteps}
+              unit={"of " + formatSteps(data.goal)}
+              progress={share}
+              label={
+                formatSteps(data.today) +
+                " of " +
+                formatSteps(data.goal) +
+                " steps today"
+              }
+              detail={
+                share >= 1
+                  ? "Goal reached"
+                  : formatSteps(data.goal - data.today) + " steps to go"
+              }
+            />
+          </>
+        )
       }
       headerAction={
         <HeaderControl
@@ -119,35 +151,18 @@ export function StepsScreen() {
       <View style={[styles.stack, columns && styles.columns]}>
         {showToday && (
           <View style={columns && styles.column}>
-            <Panel title="Today">
-              <View style={styles.today}>
-                <ProgressRing
-                  value={share}
-                  size={176}
-                  stroke={12}
-                  label={formatSteps(data.today)}
-                  accessibilityLabel={
-                    formatSteps(data.today) +
-                    " of " +
-                    formatSteps(data.goal) +
-                    " steps today"
-                  }
-                />
-                <Label bold>
-                  {share >= 1
-                    ? "Goal reached"
-                    : formatSteps(data.goal - data.today) + " steps to go"}
-                </Label>
-                <Label small>{formatSteps(data.goal)} daily goal</Label>
-              </View>
+            <Panel>
               <Row>
-                <Icon name="repeat" color={c.accent} />
+                <StreakPlant days={data.streak} />
                 <Label>
-                  {data.streak
-                    ? data.streak +
-                      (data.streak === 1 ? " day" : " days") +
-                      " in a row at your goal"
-                    : "Reach your goal to start a streak"}
+                  {data.streak ? (
+                    <>
+                      <CountText value={data.streak} />
+                      {data.streak === 1 ? " day" : " days"} in a row at your goal
+                    </>
+                  ) : (
+                    "Reach your goal to start a streak"
+                  )}
                 </Label>
               </Row>
             </Panel>
@@ -171,5 +186,4 @@ const styles = StyleSheet.create({
   stack: { gap: layout.gutter },
   columns: { flexDirection: "row", alignItems: "flex-start" },
   column: { flex: 1, minWidth: 0 },
-  today: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.sm },
 });

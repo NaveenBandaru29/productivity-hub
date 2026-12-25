@@ -5,7 +5,7 @@ import { spacing, typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
 import { formatTime } from "../hub/format-time";
 import { useLeaveGuard } from "../hub/leave-guard";
-import { successFeedback } from "../hub/motion";
+import { errorFeedback, successFeedback } from "../hub/haptics";
 import { Picker } from "../hub/picker";
 import { showToast } from "../hub/toast-store";
 import { useTimeFormat } from "../hub/storage";
@@ -205,6 +205,7 @@ export function EntryEditor({
       showToast(label[0].toUpperCase() + label.slice(1) + " saved");
       leave(closeFinanceRoute);
     } catch (e) {
+      errorFeedback();
       setError(e instanceof Error ? e.message : "Couldn't save this transaction. Try again.");
     } finally {
       setBusy(false);

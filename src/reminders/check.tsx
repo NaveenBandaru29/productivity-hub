@@ -5,15 +5,15 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSequence,
+  withSpring,
   withTiming,
 } from "react-native-reanimated";
 import { SymbolIcon } from "../hub/symbols";
-import { StateIcon, Touch, colorTransition, useQuietMotion } from "../hub/motion";
+import { StateIcon, Touch, bouncy, colorTransition, useQuietMotion } from "../hub/motion";
 import { run, useColors } from "../hub/ui";
 
 const settle = Easing.bezier(0.23, 1, 0.32, 1);
 const popUp = { duration: 90, easing: settle, reduceMotion: ReduceMotion.System };
-const popDown = { duration: 180, easing: settle, reduceMotion: ReduceMotion.System };
 
 /** The completion control: an empty ring that fills and settles on completion. */
 export function TaskCheck({
@@ -34,7 +34,7 @@ export function TaskCheck({
   useEffect(() => {
     // A small overshoot only when a task is completed, never on first render or when unchecked.
     if (checked && !previous.current && !quiet)
-      scale.set(withSequence(withTiming(1.14, popUp), withTiming(1, popDown)));
+      scale.set(withSequence(withTiming(1.14, popUp), withSpring(1, bouncy)));
     previous.current = checked;
   }, [checked, quiet, scale]);
   const pop = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));

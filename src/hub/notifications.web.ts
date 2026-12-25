@@ -2,6 +2,8 @@ import { settings, useHub } from "./storage";
 import { selectReminders } from "../reminders/records";
 import { pendingAlerts } from "../reminders/alerts";
 import { router } from "expo-router";
+import { askForAlerts } from "./alert-access";
+import { run } from "./ui";
 let timer: ReturnType<typeof setTimeout> | undefined;
 export async function configureAlerts() {}
 export async function offerNotificationPermission() {}
@@ -45,10 +47,12 @@ export async function reconcile() {
   );
 }
 export async function requestAlerts() {
-  if (
-    typeof Notification !== "undefined" &&
-    Notification.permission === "default"
-  )
-    await Notification.requestPermission();
-  await reconcile();
+  // Never waits for the answer: the reminder is saved either way.
+  run(async () => {
+    await askForAlerts({
+      title: "Get your reminders",
+      why: "Without them, no alert appears at the time you chose.",
+    });
+    await reconcile();
+  });
 }

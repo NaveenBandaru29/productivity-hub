@@ -1,23 +1,25 @@
 import { router } from "expo-router";
 import { InsightCard, ReportIcon } from "../hub/insight-card";
 import React, { useEffect } from "react";
+import { CountText } from "../hub/count-text";
 import { spacing, typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withTiming,
+  withSpring,
 } from "react-native-reanimated";
 import { Label, useColors } from "../hub/ui";
-import { slideTiming, Touch, useQuietMotion } from "../hub/motion";
+import { fill, Touch, useQuietMotion } from "../hub/motion";
+import { withNoun } from "../insights/metrics";
 import { localDay } from "./model";
 function Bar({ fraction }: { fraction: number }) {
   const c = useColors();
   const quiet = useQuietMotion();
   const value = useSharedValue(quiet ? fraction : 0);
   useEffect(() => {
-    value.set(quiet ? fraction : withTiming(fraction, slideTiming));
+    value.set(quiet ? fraction : withSpring(fraction, fill));
   }, [fraction, quiet, value]);
   const style = useAnimatedStyle(() => ({
     transform: [{ translateY: 56 - Math.max(4, value.get() * 56) }],
@@ -73,7 +75,7 @@ export function WeekChart({
             {title}
           </Text>
           <View style={styles.summary}>
-            <Text style={[typography.metric, { color: c.fg }]}>{sum}</Text>
+            <CountText value={sum} style={[typography.metric, { color: c.fg }]} />
             <Label small>in the last 7 days</Label>
           </View>
         </View>
@@ -88,7 +90,7 @@ export function WeekChart({
               key={date}
               accessible
               accessibilityLabel={
-                formatDate(date) + ", " + count + " " + noun
+                formatDate(date) + ", " + withNoun(String(count), noun)
               }
               style={styles.column}
             >

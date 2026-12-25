@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { encodeBackup } from "../src/hub/backup";
@@ -7,7 +7,7 @@ import { handleResponse } from "../src/hub/module-notifications";
 import { initialize, onDataChange, restore, useHub } from "../src/hub/storage";
 import { usePopupStore } from "../src/hub/popup-store";
 import { selectPomodoro } from "../src/pomodoro/model";
-import { reconcilePomodoro, resetPomodoro } from "../src/pomodoro/actions";
+import { reconcilePomodoro, resetPomodoro, savePomodoroSettings } from "../src/pomodoro/actions";
 import { PomodoroInsights, PomodoroScreen, PomodoroWidget } from "../src/pomodoro/screen";
 import { quickAddTask } from "../src/todo/actions";
 import { selectTodo } from "../src/todo/model";
@@ -50,6 +50,8 @@ jest.mock("expo-notifications", () => ({
   getAllScheduledNotificationsAsync: jest.fn(async () => []),
   scheduleNotificationAsync: jest.fn(),
   cancelScheduledNotificationAsync: jest.fn(),
+  getPresentedNotificationsAsync: jest.fn(async () => []),
+  dismissNotificationAsync: jest.fn(),
   SchedulableTriggerInputTypes: { DATE: "date", DAILY: "daily" },
   AndroidImportance: { HIGH: 4, DEFAULT: 3 },
 }));
@@ -227,4 +229,16 @@ test("Home widget, Insights, notification taps, history and restore", async () =
   expect(state().sessions).toHaveLength(0);
   expect(state().settings.focusMinutes).toBe(50);
   expect(state().timer).toEqual(timer);
+});
+
+test("phase alerts ask for notifications, and a refusal says where to allow them", async () => {
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ granted: false, canAskAgain: true } as never);
+  await savePomodoroSettings({ alerts: false });
+  await render(<PomodoroScreen />);
+  await press("Timer settings");
+  await fireEvent.press(screen.getByLabelText("Phase alerts"));
+  await waitFor(() => expect(usePopupStore.getState().current?.title).toBe("Get phase alerts"));
+  await act(async () => usePopupStore.getState().complete(false));
+  expect(await screen.findByText(/Notifications are off for this app/)).toBeTruthy();
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ granted: true, canAskAgain: true } as never);
 });

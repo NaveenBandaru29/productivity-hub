@@ -2,19 +2,25 @@ import React from "react";
 import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { allowExactAlarms, useExactAlarms } from "../../src/hub/exact-alarms";
-import { formatTime } from "../../src/hub/format-time";
+import { formatTime, timeFormats } from "../../src/hub/format-time";
 import { exportBackup, importBackup } from "../../src/hub/settings-backup";
 import {
-  SettingsGroup,
+  SettingsChoice,
+  SettingsList,
   SettingsPage,
   SettingsRow,
 } from "../../src/hub/settings-ui";
-import { settings, useHub } from "../../src/hub/storage";
+import { setSetting, settings, useHub } from "../../src/hub/storage";
 import { spacing, typography } from "../../src/hub/design";
 import Constants from "expo-constants";
 import { useColors } from "../../src/hub/ui";
 
-const themeLabels = { light: "Light", dark: "Dark", system: "System" } as const;
+const themes = [
+  { value: "light", label: "Light", name: "Light theme" },
+  { value: "dark", label: "Dark", name: "Dark theme" },
+  { value: "system", label: "System", name: "System theme" },
+] as const;
+const clocks = timeFormats.map((format) => ({ value: format, label: format, name: format }));
 
 export default function Settings() {
   const rows = useHub((state) => state.rows);
@@ -24,80 +30,91 @@ export default function Settings() {
 
   return (
     <SettingsPage title="Settings">
-      <SettingsGroup title="General">
-        <SettingsRow
-          title="Home dashboard"
-          icon="dashboard"
-          onPress={() => router.push("/settings/dashboard")}
-        />
-      </SettingsGroup>
-      <SettingsGroup title="Preferences">
-        <SettingsRow
-          title="Appearance"
-          icon="palette"
-          value={themeLabels[appearance.mode]}
-          onPress={() => router.push("/settings/appearance")}
-        />
-        <SettingsRow
-          title="Time format"
-          icon="clock"
-          value={timeFormat}
-          onPress={() => router.push("/settings/time-format")}
-        />
-      </SettingsGroup>
-      <SettingsGroup title="Notifications">
-        <SettingsRow
-          title="All-day reminder time"
-          icon="bell"
-          numeric
-          value={formatTime(morning, timeFormat)}
-          onPress={() => router.push("/settings/reminder-time")}
-        />
-        {exactAlarms === false && (
+      <View style={styles.lists}>
+        <SettingsList title="Look">
+          <SettingsChoice
+            title="Theme"
+            icon={appearance.mode === "light" ? "sun" : appearance.mode === "dark" ? "moon" : "system"}
+            value={appearance.mode}
+            options={themes}
+            onChange={(mode) => setSetting({ ...appearance, mode })}
+          />
           <SettingsRow
-            title="On-time reminders"
+            plain
+            title="Appearance"
+            icon="palette"
+            swatch={c.accentFill}
+            value="Accent colour"
+            onPress={() => router.push("/settings/appearance")}
+          />
+          <SettingsRow
+            plain
+            title="Home dashboard"
+            icon="dashboard"
+            onPress={() => router.push("/settings/dashboard")}
+          />
+        </SettingsList>
+        <SettingsList title="Time and reminders">
+          <SettingsChoice
+            title="Time format"
             icon="clock"
-            value="Off"
-            onPress={allowExactAlarms}
+            value={timeFormat}
+            options={clocks}
+            onChange={(format) => setSetting({ key: "timeFormat", format })}
           />
-        )}
-        {Platform.OS !== "web" && (
           <SettingsRow
-            title="Open device settings"
-            icon="system"
-            onPress={() => Linking.openSettings()}
+            plain
+            title="All-day reminder time"
+            icon="bell"
+            numeric
+            value={formatTime(morning, timeFormat)}
+            onPress={() => router.push("/settings/reminder-time")}
           />
-        )}
-      </SettingsGroup>
-      <SettingsGroup title="Data & privacy">
-        <SettingsRow
-          title="Export backup"
-          icon="download"
-          onPress={() => exportBackup(rows)}
-        />
-        <SettingsRow
-          title="Restore and merge"
-          icon="upload"
-          onPress={importBackup}
-        />
-      </SettingsGroup>
-      <View style={styles.privacy}>
-        <Text
-          style={[typography.caption, { color: c.muted, textAlign: "center" }]}
-        >
-          Data stays on this device unless you export a backup.
-        </Text>
+          {exactAlarms === false && (
+            <SettingsRow
+              plain
+              title="On-time reminders"
+              icon="clock"
+              value="Off"
+              onPress={allowExactAlarms}
+            />
+          )}
+          {Platform.OS !== "web" && (
+            <SettingsRow
+              plain
+              title="Open device settings"
+              icon="system"
+              onPress={() => Linking.openSettings()}
+            />
+          )}
+        </SettingsList>
+        <SettingsList title="Your data">
+          <SettingsRow
+            plain
+            opens={false}
+            title="Export backup"
+            icon="download"
+            onPress={() => exportBackup(rows)}
+          />
+          <SettingsRow
+            plain
+            opens={false}
+            title="Restore and merge"
+            icon="upload"
+            onPress={importBackup}
+          />
+          <Text style={[typography.caption, styles.privacy, { color: c.muted }]}>
+            Data stays on this device unless you export a backup.
+          </Text>
+        </SettingsList>
         <Text style={[typography.caption, { color: c.muted }]}>
-          Productivity Hub · Version {Constants.expoConfig?.version ?? "1.0.0"}
+          Productivity Hub, version {Constants.expoConfig?.version ?? "1.0.0"}
         </Text>
       </View>
     </SettingsPage>
   );
 }
 const styles = StyleSheet.create({
-  privacy: {
-    gap: spacing.xs,
-    alignItems: "center",
-    paddingHorizontal: spacing.lg,
-  },
+  lists: { gap: spacing.xxl, paddingTop: spacing.sm },
+  privacy: { paddingTop: spacing.lg },
 });

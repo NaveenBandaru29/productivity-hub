@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { AppState } from "react-native";
 import { create } from "zustand";
+import { askPermission } from "../hub/ask-permission";
 import { readFlag, writeFlag } from "../hub/device-flags";
 import { mutateRows, useHub } from "../hub/storage";
 import { mergeReading, readFrom } from "./model";
@@ -23,7 +24,7 @@ export type StepStatus =
 
 export const useStepStatus = create<{
   status: StepStatus;
-  /** False once Android will no longer show its question. */
+  /** False when Android may no longer show its question. It can still be asked. */
   canAsk: boolean;
 }>(() => ({ status: "loading", canAsk: true }));
 const set = (status: StepStatus, canAsk = true) => {
@@ -72,11 +73,11 @@ export function syncSteps() {
 /** Asks for Android's permission and starts counting. */
 export function startCounting() {
   return queued(async () => {
-    if (!stepCounter) return;
+    const counter = stepCounter;
+    if (!counter) return;
     // Remembered first, so allowing it later in Android's settings is enough.
     await writeFlag(flag, "1");
-    const permission = await stepCounter.requestPermission();
-    if (!permission.granted) return set("denied", permission.canAskAgain);
+    await askPermission(() => counter.requestPermission());
     await sync();
   });
 }

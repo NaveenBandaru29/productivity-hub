@@ -72,7 +72,6 @@ export function HomeShortcuts({
               styles.action,
               {
                 backgroundColor: c.surface,
-                borderColor: c.border,
                 flexBasis: width / fontScale < 350 ? "46%" : 72,
               },
             ]}
@@ -97,8 +96,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.xs,
-    borderRadius: layout.radius,
-    borderWidth: 1,
+    borderCurve: "continuous", borderRadius: layout.radius,
   },
   label: { textAlign: "center" },
 });

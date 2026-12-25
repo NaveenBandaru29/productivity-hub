@@ -39,7 +39,7 @@ import { summarizeWater } from "../src/water/model";
 import Home from "../app/(tabs)/index";
 import Insights from "../app/(tabs)/insights";
 import { OverlayHost } from "../src/hub/overlay";
-import { BackHandler, Platform } from "react-native";
+import { BackHandler, Linking, Platform } from "react-native";
 import Apps from "../app/(tabs)/apps";
 import Settings from "../app/(tabs)/settings";
 import { DashboardSettings } from "../src/hub/settings-dashboard";
@@ -105,6 +105,8 @@ jest.mock("expo-notifications", () => ({
   getAllScheduledNotificationsAsync: jest.fn(),
   scheduleNotificationAsync: jest.fn(),
   cancelScheduledNotificationAsync: jest.fn(),
+  getPresentedNotificationsAsync: jest.fn(async () => []),
+  dismissNotificationAsync: jest.fn(),
   SchedulableTriggerInputTypes: { DATE: "date", DAILY: "daily" },
   AndroidImportance: { HIGH: 4 },
 }));
@@ -209,6 +211,8 @@ test("Water launches from Apps, logs drinks, saves a goal and keeps deletions af
   expect(router.push).toHaveBeenCalledWith("/water");
   await screen.unmount();
   await render(<WaterScreen />);
+  // The week lives in Analytics only.
+  expect(screen.queryByText("Last 7 days")).toBeNull();
   const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
   await press("Log 250 mL");
   await press("Custom amount");
@@ -331,29 +335,50 @@ test("SQLite restore merges by timestamp, retains ties and deletions, and surviv
   expect(merged.find((r) => r.id === id)?.deleted).toBe(true);
   expect(merged.some((r) => r.id === unique.id)).toBe(true);
 });
-test("launch asks once when permission is available, including across overlapping requests", async () => {
+/** Answers the popup on screen, the way its host would. */
+async function answer(allow: boolean) {
+  const popup = usePopupStore.getState().current;
+  if (allow) await popup?.onConfirm?.();
+  usePopupStore.getState().complete(allow);
+}
+const popupTitle = () => usePopupStore.getState().current?.title;
+
+test("launch explains notifications before the system question, and asks only once", async () => {
   const denied = { granted: false, canAskAgain: true };
-  usePopupStore.setState({ current: null, queue: [], busy: false, error: null });
   (N.getPermissionsAsync as jest.Mock).mockResolvedValue(denied);
   (N.requestPermissionsAsync as jest.Mock).mockResolvedValue(denied);
-  await Promise.all([offerNotificationPermission(), offerNotificationPermission()]);
+  const launches = Promise.all([offerNotificationPermission(), offerNotificationPermission()]);
+  await waitFor(() => expect(popupTitle()).toBe("Get your reminders"));
+  expect(N.requestPermissionsAsync).not.toHaveBeenCalled();
+  await answer(true);
+  await launches;
   expect(N.requestPermissionsAsync).toHaveBeenCalledTimes(1);
-  expect(usePopupStore.getState().current).toBeNull();
-
+  expect(popupTitle()).toBeUndefined();
   await offerNotificationPermission();
-  await requestAlerts();
-  expect(N.requestPermissionsAsync).toHaveBeenCalledTimes(1);
-  const popup = usePopupStore.getState().current;
-  expect(popup?.title).toBe("Reminder saved");
-  expect(popup?.confirmLabel).toBe("Open settings");
-  expect(popup?.tone).toBe("warning");
+  expect(popupTitle()).toBeUndefined();
 });
 
-test("launch skips the system prompt when notifications are granted or managed in Settings", async () => {
+test("saving a reminder asks for notifications without waiting, and launch does not repeat it", async () => {
+  const open = jest.spyOn(Linking, "openSettings").mockResolvedValue();
+  const refused = { granted: false, canAskAgain: false };
+  (N.getPermissionsAsync as jest.Mock).mockResolvedValue(refused);
+  (N.requestPermissionsAsync as jest.Mock).mockResolvedValue(refused);
+  // Resolves while the popup is still open, so the editor can close.
+  await requestAlerts();
+  await waitFor(() => expect(popupTitle()).toBe("Get your reminders"));
+  await answer(true);
+  // Android answers at once without showing its question, so Settings opens.
+  expect(N.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+  expect(open).toHaveBeenCalledTimes(1);
   await offerNotificationPermission();
-  (N.getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false, canAskAgain: false });
+  expect(popupTitle()).toBeUndefined();
+});
+
+test("nothing is asked when notifications are already allowed", async () => {
   await offerNotificationPermission();
-  expect(N.requestPermissionsAsync).not.toHaveBeenCalled();
+  await requestAlerts();
+  await act(async () => {});
+  expect(popupTitle()).toBeUndefined();
 });
 
 test("Android is asked once for on-time alerts, only when an alert could come late", async () => {
@@ -376,12 +401,11 @@ test("Android is asked once for on-time alerts, only when an alert could come la
     exact(false);
     await syncExactAlarms();
     expect(cancelled).not.toHaveBeenCalled();
-    await offerExactAlarms();
-    const popup = usePopupStore.getState().current;
-    expect(popup?.title).toBe("Get reminders on time");
-    await popup!.onConfirm!();
+    const offered = offerExactAlarms();
+    await waitFor(() => expect(popupTitle()).toBe("Get reminders on time"));
+    await answer(true);
+    await offered;
     expect(N.requestExactAlarmPermissionsAsync).toHaveBeenCalledTimes(1);
-    usePopupStore.setState({ current: null, queue: [] });
     await offerExactAlarms();
     expect(usePopupStore.getState().current).toBeNull();
 
@@ -423,7 +447,8 @@ test("denial preserves the reminder, recovery schedules it once, completion canc
     canAskAgain: false,
   });
   await requestAlerts();
-  expect(usePopupStore.getState().current?.title).toBe("Reminder saved");
+  await waitFor(() => expect(popupTitle()).toBe("Get your reminders"));
+  await answer(false);
   expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
   expect(
     selectReminders(useHub.getState().rows).series.some((s) => s.id === id),
@@ -439,13 +464,26 @@ test("denial preserves the reminder, recovery schedules it once, completion canc
     scheduled,
   );
   (N.scheduleNotificationAsync as jest.Mock).mockClear();
+  // Its alert is showing by now, beside one that belongs to another tool.
+  (N.getPresentedNotificationsAsync as jest.Mock).mockResolvedValue([
+    { request: { ...target, content: { data: { ...target.content.data } } } },
+    { request: { identifier: "water/1", content: { data: {} } } },
+  ]);
+  (N.getAllScheduledNotificationsAsync as jest.Mock).mockResolvedValue([]);
+  jest.useFakeTimers({ now: target.trigger.date.getTime() + 1000, doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
   await reconcile();
-  expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
+  jest.useRealTimers();
+  expect(N.dismissNotificationAsync).not.toHaveBeenCalled();
+  (N.getAllScheduledNotificationsAsync as jest.Mock).mockResolvedValue(scheduled);
+  (N.scheduleNotificationAsync as jest.Mock).mockClear();
   await handleResponse({
     actionIdentifier: "complete",
     notification: { request: target },
   } as N.NotificationResponse);
   await reconcile();
+  expect(N.dismissNotificationAsync).toHaveBeenCalledTimes(1);
+  expect(N.dismissNotificationAsync).toHaveBeenCalledWith(target.identifier);
+  (N.getPresentedNotificationsAsync as jest.Mock).mockResolvedValue([]);
   expect(N.cancelScheduledNotificationAsync).toHaveBeenCalledWith(
     target.identifier,
   );

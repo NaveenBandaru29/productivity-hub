@@ -31,6 +31,8 @@ export interface UsageStatus {
   restrictionMode?: "overlay" | "accessibility" | null;
   restrictionEnabled?: boolean;
   restrictionConnected?: boolean;
+  /** False while Android may freeze the app in the background. Missing on older builds. */
+  batteryUnrestricted?: boolean;
 }
 
 export interface UsagePolicy {
@@ -59,6 +61,7 @@ interface NativeUsage {
   status(): Promise<UsageStatus>;
   openSettings(): Promise<boolean>;
   openRestrictionSettings?(): Promise<boolean>;
+  openBatterySettings?(): Promise<boolean>;
   openNotificationSettings?(): Promise<boolean>;
   setEnabled(enabled: boolean): Promise<void>;
   readDays(days: number): Promise<UsageDay[]>;
@@ -90,6 +93,10 @@ export async function openUsageNotificationSettings(): Promise<boolean> {
 
 export async function openRestrictionSettings(): Promise<boolean> {
   return native?.openRestrictionSettings?.() ?? false;
+}
+
+export async function openBatterySettings(): Promise<boolean> {
+  return native?.openBatterySettings?.() ?? false;
 }
 
 export async function setUsageEnabled(enabled: boolean): Promise<void> {

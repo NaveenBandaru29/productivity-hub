@@ -2,10 +2,12 @@ import React, { useRef, useState } from "react";
 import { Platform, Text } from "react-native";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { Icon } from "../hub/icons";
+import { removeFeedback } from "../hub/haptics";
+import { showToast } from "../hub/toast-store";
 import { Touch } from "../hub/motion";
 import { run, useColors } from "../hub/ui";
 import { fonts } from "../hub/design";
-import { remove } from "./actions";
+import { remove, restore } from "./actions";
 import type { Item } from "./model";
 
 export function SwipeToDelete({
@@ -30,7 +32,6 @@ export function SwipeToDelete({
       childrenContainerStyle={{ backgroundColor: c.surface }}
       renderRightActions={() => (
         <Touch
-          feedback
           accessibilityRole="button"
           accessibilityLabel={label + ": " + item.details.title}
           disabled={!open}
@@ -39,7 +40,16 @@ export function SwipeToDelete({
           importantForAccessibility={open ? "yes" : "no-hide-descendants"}
           onPress={() => {
             // Deleting unmounts this row. A closing animation can outlive its gesture handler.
-            run(() => remove(item, "one"));
+            run(async () => {
+              await remove(item, "one");
+              removeFeedback();
+              showToast(
+                item.series.rule.kind === "once"
+                  ? "Reminder deleted"
+                  : "This occurrence was deleted",
+                { label: "Undo", onPress: () => restore(item) },
+              );
+            });
           }}
           style={{
             width: 80,

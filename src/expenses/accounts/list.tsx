@@ -17,7 +17,7 @@ export function NetWorthCard({ f, today }: { f: Finance; today: string }) {
   return (
     <Panel tinted>
       <Text style={[typography.label, { color: c.muted }]}>Net worth</Text>
-      <Amount minor={worth.net} style={typography.metric} />
+      <Amount count minor={worth.net} style={typography.metric} />
       <View style={styles.split}>
         <View style={styles.cell}>
           <Text style={[typography.caption, { color: c.muted }]}>Assets</Text>

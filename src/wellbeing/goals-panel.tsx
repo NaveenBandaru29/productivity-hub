@@ -1,3 +1,4 @@
+import { CountText } from "../hub/count-text";
 import { ActionSheet, SheetField } from "../hub/action-sheet";
 import React, { useState } from "react";
 import { Text, View } from "react-native";
@@ -120,7 +121,7 @@ function GoalBudget({ period }: { period: Goal["period"] }) {
           )}
           {current.observed > 0 && <CoverageNote dates={dates} />}
           <Label>
-            {streak} consecutive {daily ? "completed days" : "completed weeks"}{" "}
+            <CountText value={streak} /> consecutive {daily ? "completed days" : "completed weeks"}{" "}
             within budget
           </Label>
         </>

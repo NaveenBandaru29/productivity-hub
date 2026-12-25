@@ -29,7 +29,7 @@
 | Navigation | Expo Router (file-based) |
 | Database | Expo SQLite (local-first, sync via backup) |
 | Styling | Custom design system (`src/hub/design.ts`, `src/hub/theme.ts`) |
-| Icons | Lucide React Native |
+| Icons | Material Symbols (`src/hub/symbols.tsx`) and Lucide React Native (`src/hub/icons.tsx`) |
 | Gestures | React Native Gesture Handler + Reanimated |
 | Testing | Jest + React Native Testing Library + Node test runner |
 | Backup | Custom JSON schema with versioning |
@@ -158,59 +158,7 @@ nativeLimitPolicy(rows) → Android-compatible policy array
 
 ## 6. Design System
 
-### 6.1 Layout Constants (`src/hub/design.ts`)
-```typescript
-layout = {
-  gutter: 20,
-  wideGutter: 40,
-  radius: 22,           // Panel/card radius
-  controlRadius: 14,    // Button/input radius
-  maxWidth: 1024,
-  formWidth: 760,
-  tablet: 700,
-  rail: 900
-}
-```
-
-### 6.2 Color Palette (`src/hub/design.ts`)
-```typescript
-palette = {
-  light: {
-    bg: "#F2F5F2",       // Screen background
-    surface: "#FFFFFF",  // Panel/card background
-    fg: "#182C28",       // Primary text
-    muted: "#50645E",    // Secondary text
-    border: "#CEDBD3",   // Dividers, borders
-    danger: "#923F3C"    // Destructive actions
-  },
-  dark: {
-    bg: "#121214",
-    surface: "#202023",
-    fg: "#F5F5F6",
-    muted: "#BFC0C5",
-    border: "#404046",
-    danger: "#FFB5A8"
-  }
-}
-```
-
-### 6.3 Accent System (`src/hub/accent.ts`)
-- User-selectable accent color (default `#31649B`; presets include a neutral graphite gray)
-- Automatic contrast adjustment for accessibility
-- Generates: `accentFill`, `accent`, `onAccent`, `wash`, `bg`, `surface`, `border`
-
-### 6.4 Core UI Components (`src/hub/ui.tsx`)
-| Component | Purpose |
-|-----------|---------|
-| `Page` | Scrollable screen with title, optional refresh |
-| `Panel` | Rounded card with optional title, gap: 14 |
-| `Btn` | Toggleable, icon, primary, selected states |
-| `Row` | Flex row with gap: 8, wrap |
-| `Label` | Text with small/bold variants |
-| `Field` | Labeled TextInput with focus ring |
-| `Picker` | Native date/time picker wrapper |
-| `AppearancePanel` | Theme + accent picker |
-| `DraggableWidget` | Drag-to-reorder dashboard widget |
+See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) for colour, type, spacing, motion, haptics, illustrations, each page's style, shared components and accessibility rules. Update that file when the design changes.
 
 ---
 
@@ -324,11 +272,8 @@ npx tsc --noEmit      # TypeScript check
 - Updated `nativeLimitPolicy()` for Android evaluation
 - Fixed `calculatePeriodUsage()` to sum all matching apps (not just first)
 
-### 11.2 Settings Redesign (v2.1)
-- Reorganized into clear sections: Appearance, Apps, Home Dashboard, Time Format, Notifications, Manual Backup
-- Added `SettingsSectionHeader` for visual hierarchy
-- Added `ButtonRow` for segmented controls
-- Consistent spacing, typography, dark/light support
+### 11.2 Redesign (25-Dec-2026)
+- New look for Home, Apps, Insights, Settings and every tool, described in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). It replaces the v2.1 Settings layout.
 
 ---
 
@@ -421,7 +366,7 @@ npm test -- --testNamePattern "limit"  # Filter tests
 | Add reminder feature | `src/reminders/` |
 | Change limit logic | `src/wellbeing/limits.ts` |
 | Modify wellbeing UI | `src/wellbeing/limits-panel.tsx`, `src/wellbeing/reports-panels.tsx` |
-| Adjust design tokens | `src/hub/design.ts`, `src/hub/accent.ts` |
+| Follow or change the design | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md), `src/hub/design.ts`, `src/hub/accent.ts` |
 | Add UI component | `src/hub/ui.tsx` |
 | Debug notifications | `src/hub/notifications.ts`, `src/hub/module-notifications.ts` |
 | Understand backup format | `src/hub/backup.ts` → `encodeBackup()`, `backupSchema` |

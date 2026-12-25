@@ -5,11 +5,13 @@ import Animated, {
   Easing,
   ReduceMotion,
   useAnimatedProps,
+  useAnimatedStyle,
   useSharedValue,
+  withSpring,
   withTiming,
 } from "react-native-reanimated";
 import { fonts } from "./design";
-import { slideTiming, useQuietMotion } from "./motion";
+import { fill, useQuietMotion } from "./motion";
 import { useColors } from "./theme";
 
 const Ring = Animated.createAnimatedComponent(Circle);
@@ -20,6 +22,27 @@ const tickTiming = {
   easing: Easing.linear,
   reduceMotion: ReduceMotion.System,
 };
+
+/** A slim track that fills on the UI thread. Its row carries the accessible value. */
+export function FillBar({ value }: { value: number }) {
+  const c = useColors();
+  const quiet = useQuietMotion();
+  const share = Math.max(0, Math.min(1, value));
+  const progress = useSharedValue(share);
+  useEffect(() => {
+    progress.set(quiet ? share : withSpring(share, fill));
+  }, [progress, quiet, share]);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ scaleX: progress.get() }],
+  }));
+  return (
+    <View style={[styles.track, { backgroundColor: c.track }]}>
+      <Animated.View
+        style={[styles.bar, { backgroundColor: c.accent }, style]}
+      />
+    </View>
+  );
+}
 
 /**
  * A single-value instrument: one ring, one number. The sweep starts from the
@@ -55,7 +78,7 @@ export function ProgressRing({
     const step = clamped - progress.get();
     const tick = continuous && step > 0 && step < 0.05;
     progress.set(
-      quiet ? clamped : withTiming(clamped, tick ? tickTiming : slideTiming),
+      quiet ? clamped : tick ? withTiming(clamped, tickTiming) : withSpring(clamped, fill),
     );
   }, [clamped, quiet, progress, continuous]);
   const animated = useAnimatedProps(() => ({
@@ -124,3 +147,8 @@ export function ProgressRing({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  track: { height: 6, borderRadius: 3, overflow: "hidden" },
+  bar: { height: 6, borderRadius: 3, transformOrigin: "left center" },
+});

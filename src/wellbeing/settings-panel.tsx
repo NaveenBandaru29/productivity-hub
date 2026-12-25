@@ -22,20 +22,11 @@ import {
 } from "./notification-access";
 import { purgeFocusHistory } from "./focus-model";
 import { updatePreferences, usePreferences } from "./preferences";
-import { clearUsageHistory, openUsageSettings, setUsageEnabled } from "./usage";
+import { clearUsageHistory, setUsageEnabled } from "./usage";
+import { connectUsage } from "./access";
 import { refreshUsage, useWellbeingUsage } from "./usage-context";
 import { Panel, ActionRow, CardHeading } from "./ui";
 import { RestrictionAccess } from "./restriction-access";
-
-export async function connectUsage() {
-  await setUsageEnabled(true);
-  if (!(await openUsageSettings())) {
-    throw new Error(
-      "Open Android Settings, then Special app access and Usage access, and select Minimal Productivity Hub.",
-    );
-  }
-  await refreshUsage();
-}
 
 export function SettingsPanel({ wide = false }: { wide?: boolean }) {
   const { status, error } = useWellbeingUsage();
@@ -79,7 +70,7 @@ export function SettingsPanel({ wide = false }: { wide?: boolean }) {
 
   async function toggle(key: "warnings" | "sessionAlerts", enabled: boolean) {
     if (enabled) {
-      const granted = await requestWellbeingAlerts();
+      const granted = await requestWellbeingAlerts(key);
       setAllowed(granted);
       setDenied(!granted);
       if (!granted) return;

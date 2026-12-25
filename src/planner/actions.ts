@@ -9,6 +9,7 @@ import {
   defaultEnd,
   eventRow,
   formatDuration,
+  eventAlerts,
   plannedEventAlerts,
   selectPlanner,
   type PlannerEvent,
@@ -106,6 +107,7 @@ export function reconcilePlannerAlerts() {
           formatTime(a.start, format) +
           (a.offset === 0 ? "" : ", in " + formatDuration(a.offset)),
       })),
+      new Set(eventAlerts(rows).map((a) => a.id)),
     );
   });
   queue = work.catch(() => {});

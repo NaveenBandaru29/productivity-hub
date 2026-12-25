@@ -50,7 +50,7 @@ Press **w** in the Expo terminal to open the web app. To try the mobile UI, use 
 
 For a native debug build, run `npx expo run:android` with the Android SDK and a device or emulator, or `npx expo run:ios` on macOS with Xcode.
 
-The [Android build profiles](eas.json) separate advisory limits from blocking. A maintainer with EAS access can build a standalone preview APK with `eas build --platform android --profile preview`. The preview supports usage tracking and advisory alerts. Production profiles include an optional blocking service that requires explicit Accessibility access. Play distribution requires review. See the [Wellbeing guide](src/wellbeing/README.md) for the permission and device checks.
+The [Android build profiles](eas.json) separate advisory limits from blocking. A maintainer with EAS access can build a standalone preview APK with `eas build --platform android --profile preview`. The preview supports usage tracking and advisory alerts. Production profiles include optional blocking, which asks for Usage access, Display over other apps and unrestricted battery use when it is turned on. Play distribution requires review. See the [Wellbeing guide](src/wellbeing/README.md) for the permission and device checks.
 
 ## Data and backups
 
@@ -62,7 +62,7 @@ The hub stores records in SQLite on mobile and IndexedDB on the web. Changes sta
 
 ## Architecture
 
-Each mini-app owns its screens and domain logic. The hub supplies navigation, storage, design components, backup, and notification routing. Follow a change from the interface to storage using the links below.
+The look, motion and haptics follow the [design system](DESIGN_SYSTEM.md). Each mini-app owns its screens and domain logic. The hub supplies navigation, storage, design components, backup, and notification routing. Follow a change from the interface to storage using the links below.
 
 | Maintenance question | Where to look |
 | --- | --- |

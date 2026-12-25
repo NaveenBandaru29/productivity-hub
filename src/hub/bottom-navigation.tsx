@@ -1,14 +1,15 @@
 import { useState, type ComponentProps } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import type { Tabs } from "expo-router";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { fonts, layout, shadow, spacing, typography } from "./design";
+import { tone } from "./accent";
 import { SymbolIcon } from "./symbols";
 import { SlidingHighlight, Touch } from "./motion";
 import { useColors } from "./theme";
 
 const dockMaxWidth = 358;
 const dockPadding = 6;
-const dockBorder = 1;
 
 export const routes = [
   ["index", "Home", "home"],
@@ -21,10 +22,14 @@ type BarProps = Parameters<
   NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 >[0];
 
+/** The dock's own height and the gap under it, for screens to leave free. */
+export const dockSpace = (safeBottom: number) =>
+  layout.dock + Math.max(safeBottom, spacing.md) + spacing.sm;
+
 /**
- * A floating dock rather than a wall-to-wall bar. It detaches from the screen
- * edge into one soft surface, so the page keeps its air and the active tab
- * travels in a single capsule. On wide screens the same idea becomes a rail.
+ * A dark stone the page passes under, not a wall across the screen. The active
+ * tab travels in one capsule that stretches with its speed. On wide screens
+ * the same idea becomes a rail.
  */
 export function BottomNavigation({
   state,
@@ -34,12 +39,20 @@ export function BottomNavigation({
   wide = false,
 }: BarProps & { wide?: boolean }) {
   const c = useColors();
+  const ink = c.dark
+    ? { stone: c.elevated, capsule: c.track, on: c.fg, off: c.muted }
+    : {
+        stone: tone(c.accentFill, 0.27, 0.045),
+        capsule: tone(c.accentFill, 0.4, 0.062),
+        on: tone(c.accentFill, 0.985, 0.012),
+        off: tone(c.accentFill, 0.84, 0.03),
+      };
   // Derive the track on the first frame, including when the rail becomes a dock.
   const { width } = useWindowDimensions();
   const paddingLeft = Math.max(insets.left, spacing.lg);
   const paddingRight = Math.max(insets.right, spacing.lg);
   const dockWidth = Math.min(dockMaxWidth, width - paddingLeft - paddingRight);
-  const slot = (dockWidth - 2 * (dockPadding + dockBorder)) / state.routes.length;
+  const slot = (dockWidth - 2 * dockPadding) / state.routes.length;
   const capsule = Math.max(0, slot - 4);
   const [railHeight, setRailHeight] = useState(0);
 
@@ -143,22 +156,39 @@ export function BottomNavigation({
 
   return (
     <View
+      pointerEvents="box-none"
       style={[
         styles.dockArea,
         {
-          backgroundColor: c.bg,
           paddingLeft,
           paddingRight,
-          paddingBottom: Math.max(insets.bottom, spacing.lg),
+          paddingBottom: Math.max(insets.bottom, spacing.md),
         },
       ]}
     >
+      {/* The dock area is padded, and Android sizes a percentage inside that padding. */}
+      <View pointerEvents="none" style={styles.fade}>
+        <Svg
+          width="100%"
+          height="100%"
+          viewBox="0 0 10 100"
+          preserveAspectRatio="none"
+        >
+          <Defs>
+            <LinearGradient id="dock-fade" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={c.bg} stopOpacity="0" />
+              <Stop offset="0.62" stopColor={c.bg} stopOpacity="0.94" />
+              <Stop offset="0.9" stopColor={c.bg} stopOpacity="1" />
+            </LinearGradient>
+          </Defs>
+          <Rect width={10} height={100} fill="url(#dock-fade)" />
+        </Svg>
+      </View>
       <View
         style={[
           styles.dock,
           {
-            backgroundColor: c.surface,
-            borderColor: c.border,
+            backgroundColor: ink.stone,
             boxShadow: c.dark ? shadow.floatingDark : shadow.floating,
           },
         ]}
@@ -166,6 +196,7 @@ export function BottomNavigation({
         <View accessibilityRole="tablist" style={styles.track}>
           {slot > 0 && (
             <SlidingHighlight
+              stretch
               index={state.index}
               slot={slot}
               testID="bottom-tab-highlight"
@@ -174,7 +205,7 @@ export function BottomNavigation({
                 {
                   start: (slot - capsule) / 2,
                   width: capsule,
-                  backgroundColor: c.wash,
+                  backgroundColor: ink.capsule,
                 },
               ]}
             />
@@ -183,7 +214,7 @@ export function BottomNavigation({
             const entry = routes.find(([name]) => name === route.name);
             if (!entry) return null;
             const active = state.index === index;
-            const color = active ? c.accent : c.muted;
+            const color = active ? ink.on : ink.off;
             return (
               <Touch
                 key={route.key}
@@ -281,13 +312,21 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
   },
   railFootDot: { width: 6, height: 6, borderRadius: 3 },
-  dockArea: { paddingTop: spacing.sm, alignItems: "center" },
+  dockArea: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: spacing.xxl,
+    alignItems: "center",
+  },
+  fade: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 },
   dock: {
     width: "100%",
     maxWidth: dockMaxWidth,
     padding: dockPadding,
-    borderWidth: dockBorder,
-    borderRadius: 999,
+    borderRadius: layout.dock / 2,
+    borderCurve: "continuous",
   },
   track: { flexDirection: "row", width: "100%" },
   highlight: {
@@ -298,7 +337,7 @@ const styles = StyleSheet.create({
   },
   tab: {
     flex: 1,
-    minHeight: 48,
+    minHeight: layout.dock - 2 * dockPadding,
     alignItems: "center",
     justifyContent: "center",
     gap: 2,

@@ -10,12 +10,13 @@ import { layout, spacing } from "../hub/design";
 import { Reveal } from "../hub/motion";
 import { Label, Page, Row } from "../hub/ui";
 import { HeaderControl } from "../reminders/reminder-controls";
+import { connectUsage } from "./access";
 import { FocusPanel, FocusSummary } from "./focus";
 import { GoalsPanel } from "./goals-panel";
 import { LimitsPanel } from "./limits-panel";
 import { updatePreferences, usePreferences } from "./preferences";
 import { OverviewUsage, UsagePanel } from "./reports-panels";
-import { connectUsage, SettingsPanel } from "./settings-panel";
+import { SettingsPanel } from "./settings-panel";
 import { useWellbeingUsage } from "./usage-context";
 import { Btn, Panel, ActionRow, CardHeading, Choices } from "./ui";
 
@@ -70,6 +71,7 @@ export function WellbeingScreen() {
   return (
     <Page
       compact
+      scene={section === mainSection ? "wellbeing" : undefined}
       title={titles[section]}
       onBack={() => {
         if (
@@ -150,7 +152,7 @@ export function WellbeingScreen() {
                 <FocusSummary onOpenFocus={() => go("focus")} />
                 <View style={styles.links}>
                   <ActionRow
-                    icon="bell"
+                    icon="time"
                     title="App limits"
                     detail="Set an allowance for an app or category"
                     onPress={() => go("limits")}

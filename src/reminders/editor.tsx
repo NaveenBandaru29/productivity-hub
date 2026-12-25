@@ -1,7 +1,8 @@
 import { ActionSheet, SheetField } from "../hub/action-sheet";
 import { useKeyboardField } from "../hub/keyboard-scroll";
 import { useLeaveGuard } from "../hub/leave-guard";
-import { Reveal, Touch, successFeedback } from "../hub/motion";
+import { Reveal, Touch } from "../hub/motion";
+import { successFeedback } from "../hub/haptics";
 import { showToast } from "../hub/toast-store";
 import { RepeatFields, repeatLabels } from "./repeat-fields";
 import { quickAdd } from "./quick-add";
@@ -16,7 +17,7 @@ import { requestAlerts } from "../hub/notifications";
 import { Page, Panel, Btn, FormActions, Row, Label, useColors } from "../hub/ui";
 import { usePopup } from "../hub/popup";
 import { formatDate } from "../hub/format-date";
-import { formatTime } from "../hub/format-time";
+import { clockTime, formatTime } from "../hub/format-time";
 import { SymbolIcon } from "../hub/symbols";
 import { HeaderControl, OptionButton, ScheduleRow } from "./reminder-controls";
 import { PickerButton } from "../hub/picker-button";
@@ -56,6 +57,12 @@ function ReminderTitleInput(props: React.ComponentProps<typeof TextInput>) {
   );
 }
 
+/** Nine in the morning, or the next full hour once that has gone by today. */
+export function suggestedTime(date: string, now: Date) {
+  const hour = now.getHours();
+  if (date !== dayKey(now) || hour < 9) return "09:00";
+  return hour < 23 ? clockTime(hour + 1, 0) : "23:59";
+}
 export function Editor() {
   const p = useLocalSearchParams<{
     date?: string;
@@ -171,13 +178,19 @@ export function Editor() {
     }
     await saveReminder(parsed.data, ruleSchema.parse(rule), item, scope, extra);
     successFeedback();
+    const { date, time } = parsed.data;
+    const missed =
+      rule.kind === "once" && time && new Date(date + "T" + time).getTime() <= Date.now();
     showToast(
-      "Reminder set for " +
-        formatDate(parsed.data.date) +
-        (parsed.data.time ? " · " + formatTime(parsed.data.time, timeFormat) : ""),
+      missed
+        ? "Reminder saved. That time has passed, so there will be no alert."
+        : "Reminder set for " +
+            formatDate(date) +
+            (time ? " · " + formatTime(time, timeFormat) : ""),
     );
     close(true);
-    await requestAlerts();
+    // Asking to allow alerts would hide the message, for a reminder with none.
+    if (!missed) await requestAlerts();
   }
   if (p.series && !item)
     return (
@@ -290,7 +303,7 @@ export function Editor() {
           style={[
             styles.card,
             styles.details,
-            { backgroundColor: c.surface, borderColor: c.border },
+            { backgroundColor: c.surface },
           ]}
         >
           {quick && (
@@ -355,7 +368,7 @@ export function Editor() {
             }}
           />
           {titleError && (
-            <Text accessibilityRole="alert" style={{ color: c.danger }}>
+            <Text accessibilityRole="alert" style={[typography.label, { color: c.danger }]}>
               Give this reminder a title before saving.
             </Text>
           )}
@@ -487,7 +500,7 @@ export function Editor() {
         <View
           style={[
             styles.card,
-            { backgroundColor: c.surface, borderColor: c.border },
+            { backgroundColor: c.surface },
           ]}
         >
           <ScheduleRow first icon="calendar" label="Date">
@@ -502,7 +515,9 @@ export function Editor() {
             <ToggleSwitch
               label="All day"
               value={!details.time}
-              onValueChange={(allDay) => field("time", allDay ? null : "09:00")}
+              onValueChange={(allDay) =>
+                field("time", allDay ? null : suggestedTime(details.date, new Date()))
+              }
             />
           </ScheduleRow>
           {details.time && (
@@ -627,6 +642,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  card: { borderWidth: 1, borderRadius: layout.radius, overflow: "hidden" },
+  card: { borderCurve: "continuous", borderRadius: layout.radius, overflow: "hidden" },
   details: { padding: spacing.lg, gap: spacing.md },
 });

@@ -39,7 +39,7 @@ Unfinished one-time reminders remain active after their date. When overdue occur
 
 ## Alerts
 
-Timed alerts use their scheduled local time. All-day alerts default to 09:00 and can be changed in Settings. Saving a reminder stores it before asking for permission. Native notification actions can open or complete a reminder or open the 5-, 10-, or 15-minute snooze picker. Snooze applies to one occurrence.
+Timed alerts use their scheduled local time. All-day alerts default to 09:00 and can be changed in Settings. Saving a reminder stores it before asking for notifications and, once, for Android’s Alarms & reminders access. Native notification actions can open or complete a reminder or open the 5-, 10-, or 15-minute snooze picker. Snooze applies to one occurrence.
 
 The planner selects the earliest 60 future alerts. Native reconciliation cancels obsolete alerts and schedules missing ones on startup, foregrounding, and data changes. The browser uses an open-tab timer and the browser Notification API.
 
