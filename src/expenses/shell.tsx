@@ -66,7 +66,7 @@ export function FinanceScreen() {
     <Page
       compact
       title={titles[section]}
-      eyebrow={"Finance · " + f.prefs.currency}
+      eyebrow={section === "overview" ? undefined : "Finance"}
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/apps"))}
       scrollRef={scrollRef}
       headerAction={<HeaderControl label="More finance tools" icon="more" expanded={more} onPress={() => setMore(true)} />}

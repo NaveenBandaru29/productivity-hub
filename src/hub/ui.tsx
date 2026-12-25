@@ -15,10 +15,18 @@ import {
   TextStyle,
   useWindowDimensions,
 } from "react-native";
-import { KeyboardScroll, useKeyboardField } from "./keyboard-scroll";
-import { fonts, layout, shadow, spacing, typography } from "./design";
-import { contrast } from "./accent";
-import { SymbolIcon } from "./symbols";
+import { KeyboardLift, KeyboardScroll, useKeyboardField, useKeyboardOpen } from "./keyboard-scroll";
+import {
+  fonts,
+  hueColor,
+  layout,
+  shadow,
+  spacing,
+  typography,
+  type Hue,
+} from "./design";
+import { contrast, mixColor } from "./accent";
+import { SymbolIcon, type SymbolName } from "./symbols";
 import { Icon, type IconName } from "./icons";
 import { Touch, colorTransition, useQuietMotion } from "./motion";
 import {
@@ -90,10 +98,7 @@ export function Label({
   );
 }
 
-/**
- * The small marker that names a group of content. It sits on a hairline so it
- * reads as a section rule, not as a floating label.
- */
+/** The heading that names a group of content. */
 export function GroupLabel({
   children,
   style,
@@ -103,33 +108,53 @@ export function GroupLabel({
 }) {
   const c = useColors();
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.sm,
-      }}
+    <Text
+      accessibilityRole="header"
+      style={[
+        styles.groupLabel,
+        { color: c.muted },
+        style,
+      ]}
     >
+      {children}
+    </Text>
+  );
+}
+
+/** A Home widget's heading: what it is, how much is left, and the way in. */
+export function WidgetHeading({
+  title,
+  count,
+  link = "See all",
+  label,
+  onPress,
+}: {
+  title: string;
+  count?: string;
+  link?: string;
+  label: string;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  return (
+    <View style={styles.widgetHeading}>
       <Text
         accessibilityRole="header"
-        style={[
-          {
-            ...typography.eyebrow,
-            textTransform: "uppercase",
-            color: c.muted,
-          },
-          style,
-        ]}
+        style={[typography.section, { color: c.fg, flexShrink: 1 }]}
       >
-        {children}
+        {title}
       </Text>
-      <View
-        style={{
-          flex: 1,
-          height: StyleSheet.hairlineWidth,
-          backgroundColor: c.border,
-        }}
-      />
+      {count && (
+        <Text style={[typography.numeric, { color: c.muted }]}>{count}</Text>
+      )}
+      <Touch
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        style={styles.widgetLink}
+      >
+        <Text style={[typography.button, { color: c.accent }]}>{link}</Text>
+      </Touch>
     </View>
   );
 }
@@ -143,7 +168,7 @@ export function Section({
   children: React.ReactNode;
 }) {
   return (
-    <View style={{ gap: spacing.lg }}>
+    <View style={{ gap: spacing.md }}>
       <GroupLabel>{title}</GroupLabel>
       <View style={{ gap: spacing.lg }}>{children}</View>
     </View>
@@ -151,8 +176,8 @@ export function Section({
 }
 
 /**
- * The page frame. One header rhythm for the whole product: a quiet back
- * control, an accent-led eyebrow, a large title and actions at the far edge.
+ * The page frame. Top-level tabs open with a large title that scrolls away.
+ * Everything deeper keeps a fixed bar, so Back or Close is always in reach.
  */
 export function Page({
   title,
@@ -163,6 +188,7 @@ export function Page({
   onBack,
   backLabel = "Back",
   children,
+  actions,
   footer,
   narrow = false,
   compact = false,
@@ -178,6 +204,8 @@ export function Page({
   onBack?: () => void;
   backLabel?: string;
   children: React.ReactNode;
+  /** An editor's Save. It stays in view, above the keyboard. */
+  actions?: React.ReactNode;
   footer?: React.ReactNode;
   narrow?: boolean;
   compact?: boolean;
@@ -189,7 +217,13 @@ export function Page({
   const { width } = useWindowDimensions();
   const safeBottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   const wide = width >= layout.tablet;
-  const compactHeader = !!titleAction || (!!description && !onBack && !headerAction);
+  const bar = !!onBack || !!headerAction;
+  const frame = {
+    alignSelf: "center" as const,
+    width: "100%" as const,
+    maxWidth: narrow ? layout.formWidth : layout.maxWidth,
+    paddingHorizontal: wide ? layout.wideGutter : layout.gutter,
+  };
   const [refreshing, setRefreshing] = useState(false);
   async function refresh() {
     if (refreshing || !onRefresh) return;
@@ -202,13 +236,10 @@ export function Page({
       setRefreshing(false);
     }
   }
-  return (
-    <SafeAreaView
-      edges={["top", "left", "right"]}
-      style={{ flex: 1, backgroundColor: c.bg }}
-    >
+  const body = (
       <KeyboardScroll
         ref={scrollRef}
+        lifted={!!actions}
         refreshControl={
           onRefresh ? (
             <RefreshControl
@@ -220,96 +251,21 @@ export function Page({
           ) : undefined
         }
         contentContainerStyle={{
-          alignSelf: "center",
-          width: "100%",
+          ...frame,
           flexGrow: fillScroll ? 1 : undefined,
-          maxWidth: narrow ? layout.formWidth : layout.maxWidth,
-          paddingHorizontal: wide ? layout.wideGutter : layout.gutter,
-          paddingTop: wide ? spacing.xxl : spacing.lg,
-          gap: compact || compactHeader ? spacing.lg : spacing.xl + 4,
-          paddingBottom: (footer ? 104 : fillScroll ? spacing.xxxl : spacing.xxl) + safeBottom,
+          paddingTop: bar ? spacing.sm : wide ? spacing.xxl : spacing.lg,
+          gap: compact ? spacing.lg : spacing.xl,
+          paddingBottom: (footer ? 104 : fillScroll ? spacing.xl : spacing.xxl) + (actions ? 0 : safeBottom),
         }}
       >
-        <View style={{ gap: compactHeader ? spacing.xs : spacing.md }}>
-          {(onBack || eyebrow || headerAction) && (
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: compact ? spacing.md : spacing.sm,
-                minHeight: compact ? 36 : onBack || headerAction ? 44 : undefined,
-              }}
-            >
-              {onBack && (
-                <Touch
-                  accessibilityRole="button"
-                  tooltip
-                  accessibilityLabel={backLabel}
-                  onPress={onBack}
-                  hitSlop={compact ? 4 : undefined}
-                  style={{
-                    width: compact ? 36 : 44,
-                    height: compact ? 36 : 44,
-                    borderRadius: 22,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: c.surface,
-                    borderWidth: compact ? 1 : StyleSheet.hairlineWidth,
-                    borderColor: c.border,
-                    flexShrink: 0,
-                  }}
-                >
-                  {compact ? <SymbolIcon name="previous" size={18} color={c.fg} /> : <Icon name="previous" size={20} color={c.fg} />}
-                </Touch>
+        {!bar && (
+          <View style={styles.masthead}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              {eyebrow && (
+                <Text style={[typography.label, { color: c.muted }]}>
+                  {eyebrow}
+                </Text>
               )}
-              <View
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                }}
-              >
-                {eyebrow && (
-                  <>
-                    <View
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: 3,
-                        backgroundColor: c.accent,
-                        flexShrink: 0,
-                      }}
-                    />
-                    <Text
-                      style={{
-                        ...typography.eyebrow,
-                        textTransform: "uppercase",
-                        color: c.muted,
-                        flexShrink: 1,
-                      }}
-                    >
-                      {eyebrow}
-                    </Text>
-                  </>
-                )}
-              </View>
-              {headerAction && (
-                <View style={{ flexShrink: 0 }}>{headerAction}</View>
-              )}
-            </View>
-          )}
-          <View style={{ gap: compactHeader ? spacing.xs : 6 }}>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                flexWrap: "wrap",
-                gap: spacing.sm,
-              }}
-            >
               <Text
                 accessibilityRole="header"
                 // The title is already display-sized; past 1.5x a single long word
@@ -317,30 +273,94 @@ export function Page({
                 maxFontSizeMultiplier={1.5}
                 style={{
                   color: c.fg,
-                  flexShrink: 1,
                   ...(wide ? typography.displayWide : typography.display),
                 }}
               >
                 {title}
               </Text>
-              {titleAction}
             </View>
-            {description && (
-              <Text
-                style={{
-                  ...(compactHeader ? typography.caption : typography.body),
-                  color: c.muted,
-                  maxWidth: 620,
-                  marginTop: compactHeader ? 0 : 2,
-                }}
-              >
-                {description}
+            {titleAction}
+          </View>
+        )}
+        {description && (
+          <Text
+            style={[
+              typography.body,
+              styles.description,
+              { color: c.muted, marginTop: compact ? -spacing.sm : -spacing.lg },
+            ]}
+          >
+            {description}
+          </Text>
+        )}
+        {children}
+      </KeyboardScroll>
+  );
+  return (
+    <SafeAreaView
+      edges={["top", "left", "right"]}
+      style={{ flex: 1, backgroundColor: c.bg }}
+    >
+      {bar && (
+        <View style={[frame, styles.bar]}>
+          {onBack && (
+            <Touch
+              accessibilityRole="button"
+              tooltip
+              accessibilityLabel={backLabel}
+              onPress={onBack}
+              style={styles.back}
+            >
+              <SymbolIcon name="previous" size={26} color={c.fg} />
+            </Touch>
+          )}
+          <View style={styles.barTitle}>
+            <Text
+              accessibilityRole="header"
+              // Two controls share this row, so a long word needs a lower cap
+              // than a large title to stay inside a 320 pt phone.
+              maxFontSizeMultiplier={1.3}
+              style={[typography.bar, { color: c.fg }]}
+            >
+              {title}
+            </Text>
+            {eyebrow && (
+              <Text style={[typography.caption, { color: c.muted }]}>
+                {eyebrow}
               </Text>
             )}
           </View>
+          {headerAction}
         </View>
-        {children}
-      </KeyboardScroll>
+      )}
+      {actions ? (
+        <KeyboardLift>
+          {(open) => (
+            <>
+              {body}
+              <View
+                style={{
+                  backgroundColor: c.bg,
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: c.border,
+                }}
+              >
+                <View
+                  style={[
+                    frame,
+                    styles.actions,
+                    { paddingBottom: spacing.md + (open ? 0 : safeBottom) },
+                  ]}
+                >
+                  {actions}
+                </View>
+              </View>
+            </>
+          )}
+        </KeyboardLift>
+      ) : (
+        body
+      )}
       {footer}
     </SafeAreaView>
   );
@@ -381,8 +401,7 @@ export function Btn({
   const filledDanger = danger && !quiet;
   const onDanger = contrast(c.danger, "#FFFFFF") >= 4.5 ? "#FFFFFF" : "#000000";
   const filled = primary || (pill && selected);
-  const color = pill && filled ? c.onSelected : primary
-    ? c.onAccent
+  const color = filled ? c.onSelected
     : filledDanger
       ? onDanger
       : danger
@@ -390,17 +409,16 @@ export function Btn({
         : selected
           ? c.accent
           : c.fg;
-  const background = pill && filled ? c.selected : primary
-    ? c.accentFill
+  const background = filled ? c.selected
     : filledDanger
       ? c.danger
       : quiet
         ? "transparent"
         : selected
           ? c.wash
-          : pill ? c.wash : c.surface;
-  const border = primary
-    ? c.accentFill
+          : c.surface;
+  const border = filled
+    ? c.selected
     : filledDanger
       ? c.danger
       : quiet
@@ -418,20 +436,19 @@ export function Btn({
       disabled={inactive}
       onPress={() => run(onPress)}
       style={[{
-        minHeight: iconOnly || pill ? layout.touchTarget : 49,
+        minHeight: iconOnly || pill ? layout.touchTarget : 48,
         justifyContent: "center",
         alignItems: "center",
         flexDirection: "row",
         gap: 8,
         minWidth: layout.touchTarget,
         maxWidth: "100%",
-        paddingHorizontal: iconOnly ? 0 : pill ? (primary ? 16 : 11) : quiet ? 12 : 18,
+        paddingHorizontal: iconOnly ? 0 : pill ? (primary ? 18 : 14) : quiet ? 12 : 20,
         paddingVertical: quiet ? 6 : 10,
-        borderRadius: pill ? 24 : iconOnly ? layout.touchTarget / 2 : layout.controlRadius,
-        borderWidth: pill ? 1 : filled || filledDanger ? 0 : 1,
-        borderColor: pill && filled ? background : border,
+        borderRadius: 24,
+        borderWidth: 1,
+        borderColor: border,
         backgroundColor: background,
-        boxShadow: primary && !pill && !disabled ? shadow.control : shadow.none,
       }, !still && colorTransition]}
     >
       {loading ? (
@@ -481,8 +498,10 @@ export function Field({
   label,
   hideLabel = false,
   actionSpace,
+  inputRef,
   ...props
 }: TextInputProps & {
+  inputRef?: React.Ref<React.ComponentRef<typeof TextInput>>;
   label: string;
   hideLabel?: boolean;
   actionSpace?: number;
@@ -500,6 +519,7 @@ export function Field({
         <Text style={{ ...typography.label, color: c.muted }}>{label}</Text>
       )}
       <TextInput
+        ref={inputRef}
         accessibilityLabel={label}
         placeholderTextColor={c.muted}
         {...props}
@@ -516,16 +536,16 @@ export function Field({
         style={[
           {
             color: c.fg,
-            backgroundColor: c.bg,
-            borderColor: focused ? c.accent : c.border,
+            backgroundColor: c.surface,
+            borderColor: focused ? c.accent : c.outline,
             borderWidth: 1,
             borderRadius: layout.controlRadius,
             minHeight: props.multiline ? 112 : 50,
             paddingHorizontal: 14,
             paddingVertical: spacing.md,
             textAlignVertical: props.multiline ? "top" : "center",
-            outlineWidth: focused ? 2 : 0,
-            outlineOffset: 2,
+            // The border marks focus on native; the outline thickens it on web.
+            outlineWidth: focused ? 1 : 0,
             outlineStyle: "solid",
             outlineColor: c.accent,
             ...typography.body,
@@ -547,6 +567,8 @@ export function Add({
   const c = useColors();
   const safeBottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   const { width } = useWindowDimensions();
+  // The keyboard pushes the button up over whatever is being typed.
+  if (useKeyboardOpen()) return null;
   return (
     <Touch
       accessibilityRole="button"
@@ -562,11 +584,11 @@ export function Add({
         ),
         paddingHorizontal: spacing.lg,
         maxWidth: "90%",
-        minHeight: layout.touchTarget,
+        minHeight: 52,
         paddingVertical: spacing.sm,
         flexDirection: "row",
         gap: spacing.sm,
-        borderRadius: 27,
+        borderRadius: 26,
         backgroundColor: c.selected,
         alignItems: "center",
         justifyContent: "center",
@@ -598,11 +620,10 @@ export function Panel({
       style={{
         backgroundColor: plain ? "transparent" : tinted ? c.wash : c.surface,
         borderRadius: plain ? 0 : layout.radius,
-        borderWidth: plain ? 0 : StyleSheet.hairlineWidth,
+        borderWidth: plain ? 0 : 1,
         borderColor: c.border,
         padding: plain ? 0 : layout.cardPadding,
-        gap: spacing.md + 2,
-        boxShadow: plain ? shadow.none : shadow.card,
+        gap: spacing.md,
       }}
     >
       {title && (
@@ -660,7 +681,7 @@ export function EmptyState({
       </Text>
       <Text
         style={{
-          ...typography.caption,
+          ...typography.body,
           color: c.muted,
           textAlign: "center",
           maxWidth: 320,
@@ -688,8 +709,6 @@ export function IconTile({
         height: size,
         borderRadius: Math.round(size * 0.32),
         backgroundColor: c.wash,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: c.border,
         alignItems: "center",
         justifyContent: "center",
       }}
@@ -698,3 +717,124 @@ export function IconTile({
     </View>
   );
 }
+
+/** A tool's own icon and hue, the same wherever that tool appears. */
+export function HueTile({
+  icon,
+  hue,
+  size = 40,
+}: {
+  icon: SymbolName;
+  hue: Hue;
+  size?: number;
+}) {
+  const c = useColors();
+  const color = hueColor(hue, c.dark);
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: Math.round(size * 0.3),
+        backgroundColor: mixColor(c.surface, color, c.dark ? 0.18 : 0.12),
+        alignItems: "center",
+        justifyContent: "center",
+        flexShrink: 0,
+      }}
+    >
+      <SymbolIcon name={icon} size={Math.round(size * 0.52)} color={color} />
+    </View>
+  );
+}
+
+/**
+ * Filters for the content below. One line that scrolls to the screen edge on
+ * a phone, so a long set never pushes the content down; tablets have room to wrap.
+ */
+export function ChipRow({
+  label,
+  radio = false,
+  children,
+}: {
+  label: string;
+  radio?: boolean;
+  children: React.ReactNode;
+}) {
+  const { width } = useWindowDimensions();
+  const role = radio ? "radiogroup" : "group";
+  if (width >= layout.tablet)
+    return (
+      <View role={role} accessibilityLabel={label} style={styles.chipsWrap}>
+        {children}
+      </View>
+    );
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={styles.chipsScroll}
+      contentContainerStyle={styles.chipsLine}
+    >
+      <View role={role} accessibilityLabel={label} style={styles.chips}>
+        {children}
+      </View>
+    </ScrollView>
+  );
+}
+
+/**
+ * The end of an editor's form: deleting and other rare actions. Save lives in
+ * the page's `actions` bar, and Close in the bar is the way out.
+ */
+export function FormActions({ children }: { children: React.ReactNode }) {
+  return <View style={styles.formActions}>{children}</View>;
+}
+
+const styles = StyleSheet.create({
+  groupLabel: {
+    ...typography.label,
+    fontFamily: fonts.semibold,
+    paddingHorizontal: spacing.xs,
+  },
+  widgetHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xs,
+  },
+  widgetLink: {
+    minHeight: layout.touchTarget,
+    justifyContent: "center",
+    marginStart: "auto",
+  },
+  bar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    minHeight: 56,
+    paddingVertical: spacing.xs,
+  },
+  back: {
+    width: layout.touchTarget,
+    height: layout.touchTarget,
+    marginStart: -spacing.md,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: layout.touchTarget / 2,
+    flexShrink: 0,
+  },
+  barTitle: { flex: 1, minWidth: 0 },
+  masthead: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: spacing.md,
+  },
+  description: { maxWidth: 620 },
+  chips: { flexDirection: "row", gap: spacing.sm },
+  chipsWrap: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  chipsScroll: { flexGrow: 0, marginHorizontal: -layout.gutter },
+  chipsLine: { paddingHorizontal: layout.gutter },
+  actions: { paddingTop: spacing.md, gap: spacing.sm },
+  formActions: { marginTop: "auto", paddingTop: spacing.sm, gap: spacing.sm },
+});

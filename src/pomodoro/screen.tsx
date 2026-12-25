@@ -5,12 +5,12 @@ import { router } from "expo-router";
 import { layout, spacing, typography } from "../hub/design";
 import { clockTime, formatTime } from "../hub/format-time";
 import { ActionSheet } from "../hub/action-sheet";
-import { Reveal, Touch } from "../hub/motion";
+import { Reveal } from "../hub/motion";
 import { usePopup } from "../hub/popup";
 import { ProgressRing } from "../hub/progress-ring";
 import { useHub, useTimeFormat } from "../hub/storage";
 import { ToggleSwitch } from "../hub/toggle-switch";
-import { Btn, GroupLabel, Label, Page, Panel, Row, run, useColors, useNow } from "../hub/ui";
+import { Btn, GroupLabel, Label, Page, Panel, Row, WidgetHeading, run, useColors, useNow } from "../hub/ui";
 import { dayKey } from "../reminders/model";
 import { HeaderControl } from "../reminders/reminder-controls";
 import { WeekChart } from "../reminders/week-chart";
@@ -398,17 +398,13 @@ export function PomodoroWidget() {
   const count = useMemo(() => dayStats(sessions, today, dayOf).count, [sessions, today]);
   return (
     <View style={{ gap: spacing.sm }}>
-      <View style={styles.widgetHead}>
-        <Text style={[typography.eyebrow, { color: c.muted }]}>POMODORO</Text>
-        <Touch
-          accessibilityRole="button"
-          accessibilityLabel="Open Pomodoro"
-          onPress={() => router.push("/pomodoro")}
-          hitSlop={{ top: 12, bottom: 8, left: 8, right: 4 }}
-        >
-          <Text style={[typography.label, { color: c.accent }]}>Open</Text>
-        </Touch>
-      </View>
+      <WidgetHeading
+        title="Pomodoro"
+        count={count + " of " + settings.dailyGoal}
+        label="Open Pomodoro"
+        link="Open"
+        onPress={() => router.push("/pomodoro")}
+      />
       <View style={[styles.card, { borderColor: c.border, backgroundColor: c.surface }]}>
         <ProgressRing
           value={progress(timer, now)}
@@ -418,7 +414,7 @@ export function PomodoroWidget() {
           accessibilityLabel={phaseTitles[timer.phase] + ", " + spokenClock(remainingMs(timer, now))}
         />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text accessibilityRole="header" style={[typography.subheading, { color: c.fg }]}>
+          <Text style={[typography.subheading, { color: c.fg }]}>
             {phaseTitles[timer.phase] + (timer.status === "paused" ? " · paused" : "")}
           </Text>
           <Label small>{count + " of " + settings.dailyGoal + " rounds today"}</Label>
@@ -456,12 +452,6 @@ const styles = StyleSheet.create({
   toggle: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   goal: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   session: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingTop: spacing.sm },
-  widgetHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.xs,
-  },
   card: {
     borderWidth: 1,
     borderRadius: layout.radius,

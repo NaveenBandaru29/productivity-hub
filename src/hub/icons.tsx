@@ -1,6 +1,7 @@
 import Wallet from "lucide-react-native/icons/wallet";
 import React from "react";
 import { View } from "react-native";
+import Footprints from "lucide-react-native/icons/footprints";
 import House from "lucide-react-native/icons/house";
 import Droplet from "lucide-react-native/icons/droplet";
 import Leaf from "lucide-react-native/icons/leaf";
@@ -94,6 +95,7 @@ const icons = {
   more: Ellipsis,
   pin:Pin, archive:Archive, search:Search, tag:Tag, pen:PenLine, bold:Bold, italic:Italic, heading:Heading, checklist:ListChecks,
   water: Droplet,
+  steps: Footprints,
   wellbeing: Leaf,
   home: House,
   apps: LayoutGrid,

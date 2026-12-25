@@ -1,15 +1,19 @@
-import { preferences, type Preferences } from "./hydration";
+import { successFeedback } from "../hub/motion";
+import { showToast } from "../hub/toast-store";
+import { preferences, volume, type Preferences } from "./hydration";
+import { summarizeWater } from "./model";
 import { randomUUID } from "expo-crypto";
 import { clockTime } from "../hub/format-time";
-import { mutateRows, write } from "../hub/storage";
+import { mutateRows, useHub, write } from "../hub/storage";
 import { dayKey } from "../reminders/model";
 
 export function logWater(ml: number) {
   const now = new Date();
+  const id = randomUUID();
   return write([
     {
       kind: "water.drink",
-      id: randomUUID(),
+      id,
       updated: 0,
       deleted: false,
       value: {
@@ -19,7 +23,24 @@ export function logWater(ml: number) {
         ml,
       },
     },
-  ]);
+  ]).then(() => id);
+}
+
+/** Logs a drink, says so, and offers a way back from a mistaken tap. */
+export async function logDrink(ml: number) {
+  const today = dayKey(new Date());
+  const before = summarizeWater(useHub.getState().rows, today);
+  const id = await logWater(ml);
+  const { unit } = preferences(useHub.getState().rows);
+  const reached =
+    !!before.goal && before.todayMl < before.goal && before.todayMl + ml >= before.goal;
+  if (reached) successFeedback();
+  showToast(
+    reached
+      ? "Daily water goal reached"
+      : volume(ml, unit) + " " + unit + " added",
+    { label: "Undo", onPress: () => removeWaterRecord("water.drink", id) },
+  );
 }
 
 export function saveGoal(ml: number) {

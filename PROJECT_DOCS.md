@@ -10,6 +10,7 @@
 - **Reminders** — Full-featured reminders with recurrences, lists, stars, completion tracking
 - **Wellbeing** — Screen time tracking, app limits (daily/weekly/monthly), focus modes, goals
 - [Water Intake Tracker](src/water/README.md) — Daily drink logs, personal goals and seven-day intake history
+- [Step Tracker](src/steps/README.md) — Daily steps on Android, a goal and seven-day history
 - [Notes](src/notes/README.md) — Offline notebook, quick capture, checklists and linked reminders
 - **Apps Launcher** — Customizable app grid/card launcher with shortcuts
 - **Dashboard** — Drag-and-drop widget home screen

@@ -6,7 +6,6 @@ import * as SQLite from "expo-sqlite";
 import { router, useLocalSearchParams } from "expo-router";
 import { encodeBackup, type Row } from "../src/hub/backup";
 import { initialize, restore, setSetting, settings, useHub, write } from "../src/hub/storage";
-import { usePopupStore } from "../src/hub/popup-store";
 import { DashboardSettings } from "../src/hub/settings-dashboard";
 import { dayKey, shiftDay } from "../src/reminders/model";
 import { formatDate } from "../src/hub/format-date";
@@ -65,6 +64,7 @@ jest.mock("expo-notifications", () => ({
   AndroidImportance: { HIGH: 4 },
 }));
 jest.mock("expo-router", () => ({
+  usePreventRemove: jest.fn(() => () => {}),
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
@@ -82,14 +82,6 @@ const press = (name: string | RegExp) => fireEvent.press(screen.getByRole("butto
 async function reload() {
   useHub.setState({ rows: [] });
   await initialize();
-}
-async function confirmPopup(title: string) {
-  const popup = usePopupStore.getState().current;
-  expect(popup?.title).toBe(title);
-  await act(async () => {
-    await popup?.onConfirm?.();
-    usePopupStore.getState().complete(true);
-  });
 }
 /** Wipes every table, like installing on a new device. */
 function wipe() {
@@ -181,7 +173,6 @@ test("the editor keeps a completion made elsewhere and handles stale params", as
   expect(task(id)?.value).toMatchObject({ title: "Edited", list: null });
   expect(task(id)?.value.completed).not.toBeNull();
   await press("Delete task");
-  await confirmPopup("Delete this task?");
   expect(screen.queryByText("Task unavailable")).toBeNull();
   await screen.unmount();
 

@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { ActionSheet } from "./action-sheet";
-import { spacing, typography, fonts } from "./design";
+import { fonts, hueColor, spacing, typography } from "./design";
 import { widgetDropIndex } from "./gesture-decisions";
 import { DraggableWidget } from "./gestures";
 import { Icon, type IconName } from "./icons";
@@ -190,7 +190,7 @@ export function DashboardSettings({ dashboard }: { dashboard: Dashboard }) {
               <SymbolIcon
                 name={id === "wellbeing.focus" ? "timer" : module.icon}
                 size={18}
-                color={c[module.iconTone ?? "accent"]}
+                color={hueColor(module.hue, c.dark)}
               />
               <Text style={[styles.label, { color: c.fg }]}>{title}</Text>
               <ToggleSwitch

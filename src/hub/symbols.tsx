@@ -1,3 +1,4 @@
+import Footprints from "lucide-react-native/icons/footprints";
 import Wallet from "lucide-react-native/icons/wallet";
 import Svg, { Path } from "react-native-svg";
 
@@ -66,7 +67,7 @@ const paths = {
     "M222-214 80-356l42-42 100 99 179-179 42 43-221 221Zm0-320L80-676l42-42 100 99 179-179 42 43-221 221Zm298 244v-60h360v60H520Zm0-320v-60h360v60H520Z",
 } as const;
 
-export type SymbolName = keyof typeof paths | "wallet";
+export type SymbolName = keyof typeof paths | "wallet" | "steps";
 export function SymbolIcon({
   name,
   size,
@@ -77,6 +78,7 @@ export function SymbolIcon({
   color: string;
 }) {
   if (name === "wallet") return <Wallet size={size} color={color} aria-hidden />;
+  if (name === "steps") return <Footprints size={size} color={color} aria-hidden />;
   return (
     <Svg
       width={size}

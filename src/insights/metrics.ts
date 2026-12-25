@@ -7,6 +7,7 @@ import { selectTodo } from "../todo/model";
 import { selectPomodoro } from "../pomodoro/model";
 import { selectPlanner } from "../planner/model";
 import { preferences, volume } from "../water/hydration";
+import { formatSteps, selectSteps } from "../steps/model";
 import type { UsageDay } from "../wellbeing/usage";
 
 /** What a module's weekly metric reads from. */
@@ -206,6 +207,23 @@ export const weeklyMetrics = {
       return volume(Math.round(ml), unit) + " " + unit;
     },
   },
+  steps: {
+    short: "Steps",
+    label: "Steps a day",
+    noun: "steps",
+    summary: "average",
+    // A day without a total was not counted, so the average leaves it out.
+    daily: ({ rows, today }) => {
+      const { days } = selectSteps(rows);
+      return windowDates(today).map((date) => ({
+        date,
+        value: days.get(date) ?? null,
+      }));
+    },
+    goal: ({ rows }) => selectSteps(rows).goal,
+    unmeasured: "Nothing counted",
+    format: formatSteps,
+  },
 } satisfies Record<string, WeeklyMetric>;
 
 export interface MetricSummary {
@@ -253,14 +271,14 @@ export function summarizeMetric(
 /**
  * The day this week with the most done, weighing each metric against its own
  * best day so a long focus session and a short task count alike.
- * Spending and screen time do not count toward productivity.
+ * Spending, screen time and steps do not count toward productivity.
  */
 export function busiestDay(
   summaries: readonly { id: string; summary: MetricSummary }[],
 ) {
   const scores = new Map<string, number>();
   for (const { id, summary } of summaries) {
-    if (id === "wellbeing" || id === "expenses") continue;
+    if (id === "wellbeing" || id === "expenses" || id === "steps") continue;
     const max = Math.max(0, ...summary.week.map((d) => d.value ?? 0));
     if (max <= 0) continue;
     for (const d of summary.week)

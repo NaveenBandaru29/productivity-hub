@@ -70,6 +70,16 @@ export function toggleTask(id: string, now = Date.now()) {
   });
 }
 
+/** Reopens a task checked by mistake. Does nothing if it is already open. */
+export function reopenTask(id: string) {
+  return mutateRows((rows) => {
+    const task = findTask(rows, id);
+    return task && task.value.completed !== null
+      ? [{ ...task, value: { ...task.value, completed: null } }]
+      : [];
+  });
+}
+
 export function toggleSubtask(id: string, subtask: string) {
   return mutateRows((rows) => {
     const task = findTask(rows, id);
@@ -93,6 +103,13 @@ export function deleteTask(id: string) {
     const task = findTask(rows, id);
     return task ? [{ ...task, deleted: true }] : [];
   });
+}
+
+/** Brings back a task that was just deleted. */
+export function restoreTask(id: string) {
+  return mutateRows((rows) =>
+    rows.flatMap((r) => (r.kind === "todo.task" && r.id === id && r.deleted ? [{ ...r, deleted: false }] : [])),
+  );
 }
 
 /** Tombstones the completed tasks that the list filter shows. */

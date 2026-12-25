@@ -1,0 +1,16 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.minimal.steps'
+version = '1.0.0'
+
+android {
+  namespace "app.minimal.steps"
+}
+
+dependencies {
+  implementation 'com.google.android.gms:play-services-base:18.5.0'
+  implementation 'com.google.android.gms:play-services-fitness:21.3.0'
+}

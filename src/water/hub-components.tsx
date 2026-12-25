@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { useHub } from "../hub/storage";
 import { Btn, Label, Panel, Row, useNow } from "../hub/ui";
 import { dayKey } from "../reminders/model";
-import { logWater } from "./actions";
+import { logDrink } from "./actions";
 import { hydrationHistory, preferences, volume } from "./hydration";
 import { summarizeWater } from "./model";
 import { WaterReport } from "./report";
@@ -49,7 +49,7 @@ export function WaterWidget() {
         <Btn
           title={"Log " + volume(250, unit) + " " + unit}
           icon="plus"
-          onPress={() => logWater(250)}
+          onPress={() => logDrink(250)}
         />
         <Btn title="Open tracker" quiet onPress={() => router.push("/water")} />
       </Row>

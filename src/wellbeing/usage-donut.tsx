@@ -63,7 +63,7 @@ export function UsageDonut({ total, apps, openUsage, openApp }: {
                 <Circle key={segment.id} cx={104} cy={104} r={91} fill="none"
                   stroke={segment.color} strokeWidth={15}
                   strokeDasharray={[segment.length, circumference]} strokeDashoffset={-segment.start}
-                  rotation={-90} originX={104} originY={104} />
+                  transform="rotate(-90 104 104)" />
             ))}
           </Svg>
         </View>

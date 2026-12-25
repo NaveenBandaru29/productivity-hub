@@ -66,6 +66,13 @@ export function deleteEvent(id: string) {
   });
 }
 
+/** Brings back an event that was just deleted. */
+export function restoreEvent(id: string) {
+  return mutateRows((rows) =>
+    rows.flatMap((r) => (r.kind === "planner.event" && r.id === id && r.deleted ? [{ ...r, deleted: false }] : [])),
+  );
+}
+
 /** Adds or removes a To-do task among the day's top three. */
 export function setPriority(date: string, task: string, on: boolean) {
   return mutateRows((rows) => {

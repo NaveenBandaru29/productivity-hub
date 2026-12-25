@@ -27,7 +27,7 @@ function TimePicker({
     borderRadius: 12,
     minHeight: 44,
     padding: "0 8px",
-    fontFamily: fonts.mono,
+    fontFamily: fonts.medium,
     fontSize: 15,
     flex: 1,
   };
@@ -39,7 +39,7 @@ function TimePicker({
         display: "flex",
         alignItems: "center",
         gap: 8,
-        fontFamily: fonts.mono,
+        fontFamily: fonts.medium,
         color: c.fg,
         maxWidth: 320,
         flexWrap: "wrap",

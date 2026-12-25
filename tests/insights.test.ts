@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { Row } from "../src/hub/backup";
 import { blankTask } from "../src/todo/model";
 import type { UsageDay } from "../src/wellbeing/usage";
+import { measureTarget, placeInLayer, sameRect } from "../src/insights/measure";
 import {
   busiestDay,
   minutesLabel,
@@ -136,4 +137,40 @@ test("the busiest day weighs each tool by its own best day and ignores screen ti
   // 5 Mar: half the best task day plus the only focus day beats 4 Mar.
   assert.equal(busiestDay(summaries), "2024-03-05");
   assert.equal(busiestDay([]), null);
+});
+
+// The expanded card returns to its tile. Positions come from two windows on
+// Android, so the landing spot must be read in the popup layer's own frame.
+
+const statusBar = 32;
+// Android without edge to edge: positions start below the status bar, for the
+// page and for the popup layer alike, while the popup draws from the top.
+const androidNode = (x: number, y: number, width: number, height: number) => ({
+  measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) =>
+    setTimeout(() => cb(x, y - statusBar, width, height), 1),
+});
+
+test("the card lands on its tile in the popup's frame, status bar or not", async () => {
+  const tileOnScreen = { x: 16, y: 350, width: 173, height: 162 };
+  const tile = await measureTarget(
+    androidNode(tileOnScreen.x, tileOnScreen.y, tileOnScreen.width, tileOnScreen.height),
+  );
+  const layer = await measureTarget(androidNode(0, 0, 390, 844));
+  assert.deepEqual(tile, { ...tileOnScreen, y: tileOnScreen.y - statusBar });
+  // Without the layer the card would land a status bar too high.
+  assert.deepEqual(placeInLayer(tile!, layer), tileOnScreen);
+  // Edge to edge: both start at the top, and nothing moves.
+  assert.deepEqual(placeInLayer(tileOnScreen, { x: 0, y: 0, width: 390, height: 844 }), tileOnScreen);
+  assert.deepEqual(placeInLayer(tileOnScreen, null), tileOnScreen);
+});
+
+test("measuring copes with web nodes, hidden nodes and platforms that never answer", async () => {
+  const web = { getBoundingClientRect: () => ({ left: 24, top: 176, width: 232, height: 162 }) };
+  assert.deepEqual(await measureTarget(web), { x: 24, y: 176, width: 232, height: 162 });
+  const collapsed = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }) };
+  assert.equal(await measureTarget(collapsed), null);
+  assert.equal(await measureTarget({ measureInWindow: () => {} }), null);
+  assert.equal(await measureTarget(null), null);
+  assert.equal(sameRect({ x: 1, y: 2, width: 3, height: 4 }, { x: 1.2, y: 2, width: 3, height: 4 }), true);
+  assert.equal(sameRect({ x: 1, y: 2, width: 3, height: 4 }, { x: 1, y: 40, width: 3, height: 4 }), false);
 });

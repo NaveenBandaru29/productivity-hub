@@ -1,12 +1,11 @@
-import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React, { type ComponentRef, type Ref } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { mixColor } from "../hub/accent";
 import { fonts, layout, spacing, typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
 import { Touch } from "../hub/motion";
 import type { HubModule } from "../hub/registry";
-import { SymbolIcon } from "../hub/symbols";
-import { useColors } from "../hub/theme";
+import { HueTile, useColors } from "../hub/ui";
 import { localDay } from "../reminders/model";
 import type { MetricSummary, WeeklyInput, WeeklyMetric } from "./metrics";
 
@@ -74,50 +73,93 @@ function Spark({ summary }: { summary: MetricSummary }) {
   );
 }
 
-export function MetricTile({
-  view,
-  input,
-  selected,
-  onPress,
-  width,
-}: {
-  view: MetricView;
-  input: WeeklyInput;
-  selected: boolean;
-  onPress: () => void;
-  width: `${number}%`;
-}) {
-  const c = useColors();
-  const { module, metric, summary } = view;
-  const value = describeValue(view, input);
-  const change = describeChange(view, input);
+function tileDetail(view: MetricView, input: WeeklyInput) {
+  const { summary } = view;
   const goalLine =
     summary.goalDays !== null && summary.current !== null
       ? "Goal met " + summary.goalDays + " of 7 days"
       : null;
-  const detail = goalLine ?? change;
+  return goalLine ?? describeChange(view, input);
+}
+
+export function tileLabel(view: MetricView, input: WeeklyInput) {
+  return [view.metric.label, describeValue(view, input), tileDetail(view, input)]
+    .filter(Boolean)
+    .join(", ");
+}
+
+export type TileHandle = ComponentRef<typeof Pressable>;
+
+/**
+ * A tool's week in one card. The expanded popup draws this same body at the
+ * top, so the card it grew from stays recognisable.
+ */
+export function MetricTile({
+  view,
+  input,
+  expanded,
+  hidden = false,
+  onPress,
+  width,
+  ref,
+  frame,
+}: {
+  view: MetricView;
+  input: WeeklyInput;
+  /** The popup is showing this card's report. */
+  expanded: boolean;
+  /** The popup covers this card, so the card itself steps aside. */
+  hidden?: boolean;
+  onPress: () => void;
+  width: `${number}%`;
+  ref?: Ref<TileHandle>;
+  /** The card's resting place, which the press feedback never shrinks. */
+  frame?: Ref<ComponentRef<typeof View>>;
+}) {
+  const c = useColors();
+  const { module } = view;
   return (
-    <Touch
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      accessibilityLabel={[metric.label, value, detail].filter(Boolean).join(", ")}
-      accessibilityHint={"Shows the " + (module.shortName ?? module.name) + " report"}
-      onPress={onPress}
-      style={[
-        styles.tile,
-        {
-          width,
-          backgroundColor: selected ? c.wash : c.surface,
-          borderColor: selected ? c.accent : c.border,
-        },
-      ]}
+    // The wrapper hides the tile while the popup stands in for it: the press
+    // feedback animates the pressable's own opacity, which would win.
+    // Hidden rather than removed, so the grid keeps its shape.
+    <View
+      ref={frame}
+      collapsable={false}
+      style={{ width, flexGrow: 1, opacity: hidden ? 0 : 1 }}
     >
+      <Touch
+        ref={ref}
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        accessibilityLabel={tileLabel(view, input)}
+        accessibilityHint={"Opens the " + (module.shortName ?? module.name) + " report"}
+        onPress={onPress}
+        style={[
+          styles.tile,
+          { backgroundColor: c.surface, borderColor: c.border },
+        ]}
+      >
+        <TileBody view={view} input={input} />
+      </Touch>
+    </View>
+  );
+}
+
+export function TileBody({
+  view,
+  input,
+}: {
+  view: MetricView;
+  input: WeeklyInput;
+}) {
+  const c = useColors();
+  const { module, metric, summary } = view;
+  const value = describeValue(view, input);
+  const detail = tileDetail(view, input);
+  return (
+    <>
       <View style={styles.tileHead}>
-        <SymbolIcon
-          name={module.icon}
-          size={18}
-          color={c[module.iconTone ?? "accent"]}
-        />
+        <HueTile icon={module.icon} hue={module.hue} size={28} />
         <Text
           numberOfLines={2}
           style={[typography.label, { color: c.muted, flex: 1 }]}
@@ -147,7 +189,7 @@ export function MetricTile({
           </Text>
         )}
       </View>
-    </Touch>
+    </>
   );
 }
 
@@ -164,7 +206,7 @@ export function WeekRhythm({
   views: MetricView[];
   input: WeeklyInput;
   busiest: string | null;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, target: unknown) => void;
 }) {
   const c = useColors();
   const dates = views[0]?.summary.week.map((d) => d.date) ?? [];
@@ -244,8 +286,8 @@ export function WeekRhythm({
                     accessibilityRole="button"
                     accessibilityLabel={label}
                     tooltip
-                    onPress={() => onSelect(module.id)}
-                    style={styles.cell}
+                    onPress={(e) => onSelect(module.id, e.currentTarget)}
+                    style={[styles.cell, styles.dayTarget]}
                   >
                     <View
                       style={[
@@ -313,6 +355,8 @@ const styles = StyleSheet.create({
   gridRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   rowLabel: { width: 76, fontFamily: fonts.medium },
   cell: { flex: 1, minWidth: 0, alignItems: "stretch", gap: 2 },
+  // A row is one target: every day in it opens the same report.
+  dayTarget: { minHeight: layout.touchTarget, justifyContent: "center" },
   swatch: { height: 28, borderRadius: 6 },
   legend: {
     flexDirection: "row",

@@ -1,7 +1,8 @@
 import { reservoirColors } from "../src/water/reservoir-colors";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { accentColors, contrast } from "../src/hub/accent";
+import { accentColors, contrast, mixColor } from "../src/hub/accent";
+import { defaultAccent, hues, palette } from "../src/hub/design";
 
 test("accent fills keep the exact choice, with readable labels and surface text in both themes", () => {
   for (const dark of [false, true]) {
@@ -48,12 +49,29 @@ test("hydration gradients follow the chosen accent and keep text readable", () =
   for (const hex of ["#316C56", "#5856D6", "#B75234", "#E9B942", "#FFFFFF", "#000000"]) {
     for (const dark of [false, true]) {
       const paint = reservoirColors(hex, dark);
-      for (const bg of [paint.deep, paint.shallow]) {
-        assert.ok(contrast(paint.light, bg) >= 4.5, hex + " secondary text on " + bg);
-        assert.ok(contrast(paint.text, bg) >= 4.5, hex + " heading on " + bg);
-      }
+      assert.ok(contrast(paint.light, paint.card) >= 4.5, hex + " secondary text");
+      assert.ok(contrast(paint.text, paint.card) >= 4.5, hex + " heading");
       assert.notEqual(paint.liquid, reservoirColors("#1278B2", dark).liquid);
     }
   }
-  assert.notEqual(reservoirColors("#316C56", true).deep, reservoirColors("#316C56", false).deep);
+  assert.notEqual(reservoirColors("#316C56", true).card, reservoirColors("#316C56", false).card);
+});
+
+test("every tool hue reads on its own tile and on a card", () => {
+  for (const [name, tones] of Object.entries(hues)) {
+    for (const dark of [false, true]) {
+      const color = tones[dark ? 1 : 0];
+      const { surface } = accentColors(defaultAccent, dark);
+      const tile = mixColor(surface, color, dark ? 0.18 : 0.12);
+      assert.ok(contrast(color, surface) >= 4.5, name + " on a card");
+      assert.ok(contrast(color, tile) >= 3, name + " on its tile");
+    }
+  }
+});
+
+test("control edges stay visible against the page and cards", () => {
+  for (const { outline, surface, bg } of [palette.light, palette.dark]) {
+    assert.ok(contrast(outline, surface) >= 3);
+    assert.ok(contrast(outline, bg) >= 3);
+  }
 });

@@ -10,6 +10,7 @@ import { type Row, recordSchema } from "./backup";
 import { reminderMigration, reminderTables } from "../reminders/migration";
 import { wellbeingMigration, wellbeingTables } from "../wellbeing/records";
 import { waterMigration, waterTables } from "../water/model";
+import { stepMigration, stepTables } from "../steps/model";
 import { todoMigration, todoTables } from "../todo/model";
 import { pomodoroMigration, pomodoroTables } from "../pomodoro/model";
 import { plannerMigration, plannerTables } from "../planner/model";
@@ -23,6 +24,7 @@ async function openDatabase() {
         reminderMigration +
         wellbeingMigration +
         waterMigration +
+        stepMigration +
         todoMigration +
         pomodoroMigration +
         plannerMigration +
@@ -49,6 +51,7 @@ const tables = {
   ...reminderTables,
   ...wellbeingTables,
   ...waterTables,
+  ...stepTables,
   ...todoTables,
   ...pomodoroTables,
   ...plannerTables,

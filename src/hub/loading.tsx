@@ -39,7 +39,7 @@ export function Skeleton({
               height,
               width: index === 0 ? "38%" : "100%",
               borderRadius: index === 0 ? layout.controlRadius : layout.radius,
-              backgroundColor: c.border,
+              backgroundColor: c.track,
             }}
           />
         ))}
@@ -58,6 +58,7 @@ const shapes: Record<string, [string, number[]]> = {
   reminders: ["Reminders", [36, 108, 68, 68, 68]],
   edit: ["Reminder", [36, 126, 166, 48]],
   water: ["Water", [36, 48, 196, 192]],
+  steps: ["Steps", [36, 320, 280]],
   expenses: ["Finance", [36, 48, 168, 162, 172]],
   entry: ["Transaction", [36, 48, 80, 120, 48]],
   account: ["Account", [36, 160, 172]],

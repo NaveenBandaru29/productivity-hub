@@ -1,6 +1,7 @@
 import React from "react";
 import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
+import { allowExactAlarms, useExactAlarms } from "../../src/hub/exact-alarms";
 import { formatTime } from "../../src/hub/format-time";
 import { exportBackup, importBackup } from "../../src/hub/settings-backup";
 import {
@@ -9,15 +10,8 @@ import {
   SettingsRow,
 } from "../../src/hub/settings-ui";
 import { settings, useHub } from "../../src/hub/storage";
-import {
-  defaultAccent,
-  layout,
-  spacing,
-  typography,
-} from "../../src/hub/design";
-import { SymbolIcon } from "../../src/hub/symbols";
+import { spacing, typography } from "../../src/hub/design";
 import Constants from "expo-constants";
-import { Touch } from "../../src/hub/motion";
 import { useColors } from "../../src/hub/ui";
 
 const themeLabels = { light: "Light", dark: "Dark", system: "System" } as const;
@@ -26,62 +20,10 @@ export default function Settings() {
   const rows = useHub((state) => state.rows);
   const { appearance, morning, timeFormat } = settings(rows);
   const c = useColors();
-  const standard = appearance.accent === defaultAccent;
+  const exactAlarms = useExactAlarms();
 
   return (
     <SettingsPage title="Settings">
-      <Touch
-        accessibilityRole="button"
-        accessibilityLabel={
-          "Appearance, " + themeLabels[appearance.mode] + " theme"
-        }
-        onPress={() => router.push("/settings/appearance")}
-        style={[
-          styles.hero,
-          {
-            backgroundColor: c.surface,
-            borderColor: c.border,
-          },
-        ]}
-      >
-        <View
-          style={[
-            styles.swatch,
-            {
-              backgroundColor: standard
-                ? c.dark
-                  ? c.wash
-                  : "#2B313A"
-                : c.accentFill,
-            },
-          ]}
-        >
-          <SymbolIcon
-            name={
-              appearance.mode === "dark"
-                ? "moon"
-                : appearance.mode === "light"
-                  ? "sun"
-                  : "system"
-            }
-            size={20}
-            color={standard ? (c.dark ? c.accent : "#FFFFFF") : c.onAccent}
-          />
-        </View>
-        <View style={styles.grow}>
-          <Text style={[typography.eyebrow, styles.kicker, { color: c.muted }]}>
-            Your workspace
-          </Text>
-          <Text style={[typography.subheading, { color: c.fg }]}>
-            {themeLabels[appearance.mode]} theme
-          </Text>
-          <Text style={[typography.caption, { color: c.muted }]}>
-            Accent colour, theme and background preview
-          </Text>
-        </View>
-        <SymbolIcon name="next" size={20} color={c.muted} />
-      </Touch>
-
       <SettingsGroup title="General">
         <SettingsRow
           title="Home dashboard"
@@ -111,6 +53,14 @@ export default function Settings() {
           value={formatTime(morning, timeFormat)}
           onPress={() => router.push("/settings/reminder-time")}
         />
+        {exactAlarms === false && (
+          <SettingsRow
+            title="On-time reminders"
+            icon="clock"
+            value="Off"
+            onPress={allowExactAlarms}
+          />
+        )}
         {Platform.OS !== "web" && (
           <SettingsRow
             title="Open device settings"
@@ -145,23 +95,6 @@ export default function Settings() {
   );
 }
 const styles = StyleSheet.create({
-  hero: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: layout.radius,
-    borderWidth: 1,
-  },
-  swatch: {
-    width: 44,
-    height: 44,
-    borderRadius: layout.controlRadius,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  kicker: { textTransform: "uppercase" },
-  grow: { flex: 1, minWidth: 0 },
   privacy: {
     gap: spacing.xs,
     alignItems: "center",

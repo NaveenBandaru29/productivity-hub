@@ -48,7 +48,8 @@ internal object UsageRepository {
 
   @Synchronized fun status(context: Context): Map<String, Any?> {
     val supported = supported(context)
-    val restrictionSupported = supported && LimitRestrictionService.supported(context)
+    val restrictionMode = if (supported) LimitBlocker.mode(context) else null
+    val restrictionSupported = restrictionMode != null
     val unlockedStorage = context.getSystemService(UserManager::class.java).isUserUnlocked
     val storage = if (supported && unlockedStorage) db(context) else null
     val allowed = supported && granted(context)
@@ -62,8 +63,9 @@ internal object UsageRepository {
       "notificationsGranted" to UsageAdvisories.notificationsEnabled(context),
       "locked" to locked(context), "lastRefresh" to storage?.timestamp("lastRefresh")?.takeIf { it > 0 },
       "restrictionSupported" to restrictionSupported,
-      "restrictionEnabled" to (restrictionSupported && LimitRestrictionService.enabled(context)),
-      "restrictionConnected" to (restrictionSupported && LimitRestrictionService.connected()))
+      "restrictionMode" to restrictionMode,
+      "restrictionEnabled" to (restrictionSupported && LimitBlocker.enabled(context)),
+      "restrictionConnected" to (restrictionSupported && LimitBlocker.connected(context)))
   }
 
   @Synchronized fun setEnabled(context: Context, enabled: Boolean, schedule: (Context, Boolean) -> Unit) {
@@ -76,13 +78,13 @@ internal object UsageRepository {
       }
     }
     schedule(context, enabled)
-    LimitRestrictionService.reconcile()
+    LimitBlocker.reconcile(context)
   }
 
   @Synchronized fun clear(context: Context) {
     if (supported(context)) db(context).clear(System.currentTimeMillis())
     UsageAdvisories.dismiss(context)
-    LimitRestrictionService.reconcile()
+    LimitBlocker.reconcile(context)
   }
 
   @Synchronized fun policy(context: Context, json: String) {
@@ -91,7 +93,7 @@ internal object UsageRepository {
     val storage = db(context)
     if (storage.value("policy") == json) return
     storage.set("policy", json)
-    LimitRestrictionService.reconcile()
+    LimitBlocker.reconcile(context)
     refresh(context)
   }
 
@@ -169,6 +171,15 @@ internal object UsageRepository {
     val policy = db(context).value("policy")?.let(::JSONObject) ?: return null
     if (dailyLimits(policy, LocalDate.now()).none { it.block }) return null
     return refresh(context)?.visible
+  }
+
+  /** Cheap check: tracking is on, Usage Access is granted and today has a blocking rule. */
+  @Synchronized fun blockingActive(context: Context): Boolean {
+    if (!supported(context) || !context.getSystemService(UserManager::class.java).isUserUnlocked || !granted(context)) return false
+    val storage = db(context)
+    if (storage.value("enabled") != "true") return false
+    val policy = storage.value("policy")?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return false
+    return dailyLimits(policy, LocalDate.now()).any { it.block }
   }
 
   @Synchronized fun restrictions(context: Context, pkg: String): LimitReading? {

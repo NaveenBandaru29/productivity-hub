@@ -16,7 +16,7 @@ export function NetWorthCard({ f, today }: { f: Finance; today: string }) {
   const worth = netWorth(f, today);
   return (
     <Panel tinted>
-      <Text style={[typography.eyebrow, { color: c.muted }]}>NET WORTH</Text>
+      <Text style={[typography.label, { color: c.muted }]}>Net worth</Text>
       <Amount minor={worth.net} style={typography.metric} />
       <View style={styles.split}>
         <View style={styles.cell}>
@@ -150,7 +150,8 @@ export function AccountsSection({ f, today }: { f: Finance; today: string }) {
           <Btn title="Add account" icon="plus" primary onPress={() => openAccount()} />
         </View>
         <Btn
-          title={reordering ? "Done reordering" : "Reorder accounts"}
+          title={reordering ? "Done" : "Reorder"}
+          hint={reordering ? "Done reordering" : "Reorder accounts"}
           icon={reordering ? "check" : "grip"}
           selected={reordering}
           onPress={() => setReordering(!reordering)}

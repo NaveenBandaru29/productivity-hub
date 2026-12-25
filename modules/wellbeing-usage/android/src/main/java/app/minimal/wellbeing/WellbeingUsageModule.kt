@@ -18,7 +18,12 @@ class WellbeingUsageModule : Module() {
   private val context: Context get() = requireNotNull(appContext.reactContext).applicationContext
   override fun definition() = ModuleDefinition {
     Name("WellbeingUsage")
-    AsyncFunction("status") { UsageRepository.status(context) }
+    AsyncFunction("status") {
+      UsageRepository.status(context).also {
+        // The app is visible here, so Android allows the overlay monitor to start.
+        LimitBlocker.reconcile(context)
+      }
+    }
     AsyncFunction("openSettings") {
       val intents = listOf(
         Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:" + context.packageName)),
@@ -32,12 +37,16 @@ class WellbeingUsageModule : Module() {
       }
     }
     AsyncFunction("openNotificationSettings") { UsageAdvisories.openSettings(context) }
+    // Opens "Display over other apps" for the overlay blocker, or Accessibility for the legacy one.
+    AsyncFunction("openRestrictionSettings") { LimitBlocker.openSettings(context) }
+    /* Legacy Accessibility-only version, kept for reference:
     AsyncFunction("openRestrictionSettings") {
       LimitRestrictionService.supported(context) && try {
         context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
       } catch (_: ActivityNotFoundException) { false } catch (_: SecurityException) { false }
     }
+    */
     AsyncFunction("setEnabled") { enabled: Boolean -> UsageRepository.setEnabled(context, enabled, UsageWorker::schedule) }
     AsyncFunction("readDays") { days: Int -> UsageRepository.read(context, days) }
     AsyncFunction("appIcons") { packages: List<String> -> AppIcons.read(context, packages) }

@@ -1,14 +1,19 @@
-import { mixColor } from "../hub/accent";
+import { contrast, mixColor } from "../hub/accent";
 
-// Darken both ends enough to keep the light type legible for any custom accent.
+/** The accent itself, darkened only as far as its small print needs. */
+function card(accent: string, ink: string, dark: boolean) {
+  let shade = dark ? 0.45 : 0.2;
+  while (contrast(mixColor(accent, "#000000", shade), ink) < 5.5) shade += 0.05;
+  return mixColor(accent, "#000000", shade);
+}
+
+// Built from the accent, so any custom choice keeps its type legible.
 export function reservoirColors(accent: string, dark: boolean) {
+  const light = mixColor(accent, "#FFFFFF", 0.83);
   return {
-    // In dark mode the card sits just above the page, while staying dark
-    // enough for white text on every accent, including white itself.
-    deep: mixColor(accent, "#000000", dark ? 0.58 : 0.66),
-    shallow: mixColor(accent, "#000000", dark ? 0.66 : 0.56),
+    card: card(accent, light, dark),
     liquid: mixColor(accent, "#FFFFFF", dark ? 0.38 : 0.29),
-    light: mixColor(accent, "#FFFFFF", 0.83),
+    light,
     text: "#FFFFFF",
   };
 }

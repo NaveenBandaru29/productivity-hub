@@ -103,7 +103,7 @@ export function WaterReport({
               <Text
                 style={[
                   typography.numeric,
-                  { color: c.fg, fontFamily: fonts.monoStrong },
+                  { color: c.fg, fontFamily: fonts.semibold },
                 ]}
               >
                 {volume(ml, unit)} {unit}

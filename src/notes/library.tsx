@@ -25,7 +25,7 @@ import {
 import { setSetting, settings, useHub } from "../hub/storage";
 import { Icon, type IconName } from "../hub/icons";
 import { Reveal, Touch } from "../hub/motion";
-import { layout, shadow, spacing, typography } from "../hub/design";
+import { layout, spacing, typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
 import { addSamples, linkedReminders } from "./actions";
 import { NoteActions } from "./note-actions";
@@ -243,6 +243,9 @@ function Chip({
   );
 }
 
+/** Cards drawn at a time, so a large notebook still opens quickly. */
+const pageSize = 40;
+
 export default function Library() {
   const c = useColors(),
     { width, fontScale } = useWindowDimensions(),
@@ -301,21 +304,27 @@ export default function Library() {
       ),
     [notes, collection, search, label, order, reminded],
   );
+  const [shown, setShown] = useState(pageSize);
   const sections = useMemo(() => {
+    // Pinned notes sort first here, so they are never the ones held back.
+    const drawn = [
+      ...found.filter((item) => item.value.pinned),
+      ...found.filter((item) => !item.value.pinned),
+    ].slice(0, shown);
     if (
       collection !== "All notes" ||
       !found.some((item) => item.value.pinned)
     ) {
-      return [{ heading: "", items: found }];
+      return [{ heading: "", items: found.slice(0, shown) }];
     }
     return [
-      { heading: "Pinned", items: found.filter((item) => item.value.pinned) },
+      { heading: "Pinned", items: drawn.filter((item) => item.value.pinned) },
       {
         heading: "Other notes",
-        items: found.filter((item) => !item.value.pinned),
+        items: drawn.filter((item) => !item.value.pinned),
       },
     ].filter((section) => section.items.length > 0);
-  }, [collection, found]);
+  }, [collection, found, shown]);
   const [measured, setMeasured] = useState(0);
   const columns =
     view === "list"
@@ -330,6 +339,7 @@ export default function Library() {
   const change = (next: Collection) => {
     setActionNote(null);
     setCollection(next);
+    setShown(pageSize);
     setLabel("");
     setMenu(false);
   };
@@ -375,10 +385,9 @@ export default function Library() {
       {wide && (
         <Text
           style={[
-            typography.eyebrow,
+            typography.label,
             {
               color: c.muted,
-              textTransform: "uppercase",
               paddingHorizontal: spacing.sm,
               paddingVertical: spacing.sm,
             },
@@ -554,8 +563,8 @@ export default function Library() {
                     <Text
                       accessibilityRole="header"
                       style={[
-                        typography.eyebrow,
-                        { textTransform: "uppercase", color: c.muted },
+                        typography.label,
+                        { color: c.muted },
                       ]}
                     >
                       {heading === "Other notes"
@@ -602,6 +611,14 @@ export default function Library() {
                 </View>
               ))}
             </View>
+            {found.length > shown && (
+              <Btn
+                quiet
+                title="Show more notes"
+                icon="down"
+                onPress={() => setShown(shown + pageSize)}
+              />
+            )}
             {!found.length && (
               <Reveal>
                 <Panel>
@@ -828,7 +845,6 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     borderRadius: layout.radius,
     borderWidth: StyleSheet.hairlineWidth,
-    boxShadow: shadow.card,
   },
   navFoot: {
     borderTopWidth: StyleSheet.hairlineWidth,

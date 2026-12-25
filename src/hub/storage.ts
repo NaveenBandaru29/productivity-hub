@@ -41,8 +41,8 @@ export function mutateRows(changes: (rows: Row[]) => Row[], importing = false) {
     if (valid.length === 0) return;
     await saveRecords(valid, importing);
     await refresh();
-    // Notes, to-dos, expenses and day plans schedule no alerts, so their edits skip reconciliation.
-    if (valid.some(r => r.kind !== "notes.note" && !r.kind.startsWith("todo.") && r.kind !== "planner.day" && r.kind !== "expenses.entry" && !(r.kind === "hub.setting" && r.value.key === "notesLayout"))) onChange();
+    // Notes, to-dos, expenses, steps and day plans schedule no alerts, so their edits skip reconciliation.
+    if (valid.some(r => r.kind !== "notes.note" && !r.kind.startsWith("todo.") && !r.kind.startsWith("steps.") && r.kind !== "planner.day" && r.kind !== "expenses.entry" && !(r.kind === "hub.setting" && r.value.key === "notesLayout"))) onChange();
   });
 }
 export function write(rows: Row[], importing = false) {

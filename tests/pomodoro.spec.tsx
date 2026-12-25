@@ -54,6 +54,7 @@ jest.mock("expo-notifications", () => ({
   AndroidImportance: { HIGH: 4, DEFAULT: 3 },
 }));
 jest.mock("expo-router", () => ({
+  usePreventRemove: jest.fn(() => () => {}),
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: jest.fn(() => ({})),
 }));

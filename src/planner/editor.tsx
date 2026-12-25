@@ -4,13 +4,15 @@ import { router, useLocalSearchParams } from "expo-router";
 import { spacing, typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
 import { Picker } from "../hub/picker";
-import { usePopup } from "../hub/popup";
+import { useLeaveGuard } from "../hub/leave-guard";
+import { successFeedback } from "../hub/motion";
+import { showToast } from "../hub/toast-store";
 import { useHub } from "../hub/storage";
-import { Btn, Field, Page, Row, useColors, useNow } from "../hub/ui";
+import { Btn, Field, FormActions, Page, useColors, useNow } from "../hub/ui";
 import { dateSchema, dayKey } from "../reminders/model";
 import { HeaderControl } from "../reminders/reminder-controls";
 import { groupTasks, selectTodo } from "../todo/model";
-import { deleteEvent, saveEvent } from "./actions";
+import { deleteEvent, restoreEvent, saveEvent } from "./actions";
 import { enablePlannerPermission } from "./alerts";
 import {
   alertLabels,
@@ -55,7 +57,6 @@ export function EventEditor() {
   const today = dayKey(now);
   const params = useLocalSearchParams<{ id?: string; date?: string }>();
   const rows = useHub((s) => s.rows);
-  const { confirm } = usePopup();
   const { events } = useMemo(() => selectPlanner(rows), [rows]);
   const existing = params.id ? events.find((e) => e.id === params.id) : undefined;
   const [draft, setDraft] = useState<PlannerEvent>(() =>
@@ -73,6 +74,8 @@ export function EventEditor() {
     return [...groups.overdue, ...groups.today, ...groups.upcoming, ...groups.someday];
   }, [rows, today]);
   const linked = draft.task ? selectTodo(rows).tasks.find((t) => t.id === draft.task) : undefined;
+  const [initial] = useState(() => JSON.stringify(draft));
+  const leave = useLeaveGuard(!closing && JSON.stringify(draft) !== initial, "event");
   const update = (patch: Partial<PlannerEvent>) => setDraft((d) => ({ ...d, ...patch }));
 
   if (params.id && !existing)
@@ -88,7 +91,7 @@ export function EventEditor() {
     try {
       await work();
       setClosing(true);
-      close();
+      leave(close);
     } finally {
       setBusy(false);
     }
@@ -96,6 +99,8 @@ export function EventEditor() {
   async function save() {
     if (draft.alert !== null) await enablePlannerPermission();
     await saveEvent(draft, existing?.id);
+    successFeedback();
+    showToast((existing ? "Event saved for " : "Event added for ") + formatDate(draft.date));
   }
 
   const timed = draft.start !== null;
@@ -116,9 +121,17 @@ export function EventEditor() {
       compact
       narrow
       fillScroll
-      eyebrow={existing ? "Calendar · Edit" : "Calendar · New"}
       title={existing ? "Edit event" : "New event"}
       headerAction={<HeaderControl label="Close event" icon="close" onPress={close} />}
+      actions={
+        <Btn
+          primary
+          title={existing ? "Save event" : "Add event"}
+          disabled={!valid || busy}
+          loading={busy}
+          onPress={() => guarded(save)}
+        />
+      }
     >
       <Field
         label="Title"
@@ -240,16 +253,8 @@ export function EventEditor() {
         maxLength={2000}
         multiline
       />
-      <Row>
-        <Btn
-          primary
-          title={existing ? "Save event" : "Add event"}
-          disabled={!valid || busy}
-          loading={busy}
-          onPress={() => guarded(save)}
-        />
-        <Btn quiet title="Cancel" disabled={busy} onPress={close} />
-        {existing && (
+      {existing && (
+        <FormActions>
           <Btn
             quiet
             danger
@@ -257,22 +262,17 @@ export function EventEditor() {
             icon="delete"
             disabled={busy}
             onPress={() =>
-              void confirm({
-                tone: "danger",
-                icon: "delete",
-                title: "Delete this event?",
-                details: [
-                  { label: "Event", value: existing.value.title },
-                  { label: "Date", value: formatDate(existing.value.date) },
-                ],
-                confirmLabel: "Delete event",
-                destructive: true,
-                onConfirm: () => guarded(() => deleteEvent(existing.id)),
+              guarded(async () => {
+                await deleteEvent(existing.id);
+                showToast("Event deleted", {
+                  label: "Undo",
+                  onPress: () => restoreEvent(existing.id),
+                });
               })
             }
           />
-        )}
-      </Row>
+        </FormActions>
+      )}
     </Page>
   );
 }

@@ -18,6 +18,7 @@ Create “Draft the project proposal” in **To-do**, choose it as a priority in
 | [Pomodoro](src/pomodoro/README.md) | Link a focus round to a task, follow the animated hourglass, and alternate work with short and long breaks. Track completed rounds against a daily goal. |
 | [Notes](src/notes/README.md) | Capture a quick thought, write a formatted checklist, attach media, and find a note later by text or label. Add a reminder directly to a note. |
 | [Water Intake Tracker](src/water/README.md) | Set a daily goal, log a drink in one tap, schedule hydration reminders, and review the last seven days. |
+| [Step Tracker](src/steps/README.md) | Count daily steps on Android, set a goal, and compare the last seven days. |
 | [Digital Wellbeing](src/wellbeing/README.md) | Start a voluntary focus session or schedule one for weekdays. On supported Android builds, review foreground app time and set app or category limits. |
 | [Finance](src/expenses/README.md) | Record income, expenses, and transfers between accounts. Review balances and spending by category. Only the fee on a transfer counts as spending. |
 

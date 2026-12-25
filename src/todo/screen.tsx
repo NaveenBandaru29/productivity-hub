@@ -5,18 +5,21 @@ import { fonts, layout, spacing, typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
 import { mixColor } from "../hub/accent";
 import { ActionSheet, SheetField } from "../hub/action-sheet";
-import { Reveal, Touch } from "../hub/motion";
+import { Reveal, Touch, successFeedback } from "../hub/motion";
+import { showToast } from "../hub/toast-store";
 import { usePopup } from "../hub/popup";
 import { useHub } from "../hub/storage";
 import { SymbolIcon } from "../hub/symbols";
 import {
   Add,
   Btn,
+  ChipRow,
   EmptyState,
   Field,
   GroupLabel,
   Page,
   Row,
+  WidgetHeading,
   run,
   useColors,
   useNow,
@@ -30,7 +33,7 @@ import {
   clearCompleted,
   deleteList,
   quickAddTask,
-  toggleTask,
+  reopenTask, toggleTask,
 } from "./actions";
 import {
   completionWeek,
@@ -65,6 +68,20 @@ function Meta({ icon, text, color }: { icon: Parameters<typeof SymbolIcon>[0]["n
     </View>
   );
 }
+
+/** Finishing a task moves it out of sight, so say so and offer the way back. */
+async function check(task: TaskRow) {
+  await toggleTask(task.id);
+  if (task.value.completed !== null) return;
+  successFeedback();
+  showToast("Task completed", {
+    label: "Undo",
+    onPress: () => reopenTask(task.id),
+  });
+}
+
+/** Tasks drawn at a time in each group, so a very long list still opens quickly. */
+const pageSize = 30;
 
 export function TaskList({
   tasks,
@@ -106,7 +123,7 @@ export function TaskList({
               compact
               checked={done}
               label={value.title}
-              onPress={() => toggleTask(task.id)}
+              onPress={() => check(task)}
             />
             <Touch
               accessibilityRole="button"
@@ -155,6 +172,24 @@ export function TaskList({
         );
       })}
     </View>
+  );
+}
+
+/** A task group that draws a page at a time. */
+function LongTaskList({ tasks, ...rest }: { tasks: TaskRow[]; today: string; lists?: ListRow[] }) {
+  const [shown, setShown] = useState(pageSize);
+  return (
+    <>
+      <TaskList tasks={tasks.slice(0, shown)} {...rest} />
+      {tasks.length > shown && (
+        <Btn
+          quiet
+          title={"Show more · " + (tasks.length - shown)}
+          icon="down"
+          onPress={() => setShown(shown + pageSize)}
+        />
+      )}
+    </>
   );
 }
 
@@ -301,7 +336,7 @@ export function TodoScreen() {
         </View>
         <Btn title="Add" primary disabled={!title.trim()} onPress={add} />
       </View>
-      <View role="group" accessibilityLabel="Task lists" style={styles.filters}>
+      <ChipRow label="Task lists">
         {[
           { id: "all", name: "All" },
           { id: "inbox", name: "Inbox" },
@@ -315,7 +350,7 @@ export function TodoScreen() {
             onPress={() => setFilter(f.id)}
           />
         ))}
-      </View>
+      </ChipRow>
       {open === 0 && groups.done.length === 0 ? (
         <Card>
           <EmptyState
@@ -338,7 +373,7 @@ export function TodoScreen() {
                 {groupTitles[g] + " · " + groups[g].length}
               </GroupLabel>
               <Card>
-                <TaskList tasks={groups[g]} today={today} lists={active === "all" ? lists : undefined} />
+                <LongTaskList tasks={groups[g]} today={today} lists={active === "all" ? lists : undefined} />
               </Card>
             </View>
           ))}
@@ -372,7 +407,7 @@ export function TodoScreen() {
               {showDone && (
                 <Reveal>
                   <Card>
-                    <TaskList tasks={groups.done} today={today} lists={active === "all" ? lists : undefined} />
+                    <LongTaskList tasks={groups.done} today={today} lists={active === "all" ? lists : undefined} />
                   </Card>
                 </Reveal>
               )}
@@ -398,26 +433,13 @@ export function TodoWidget() {
   const items = useMemo(() => dueNow(selectTodo(rows).tasks, today), [rows, today]);
   return (
     <View style={{ gap: spacing.sm }}>
-      <View style={styles.widgetHead}>
-        <Text style={[typography.eyebrow, { color: c.muted }]}>TO-DO</Text>
-        <Touch
-          accessibilityRole="button"
-          accessibilityLabel="See all tasks"
-          onPress={() => router.push("/todo")}
-          hitSlop={{ top: 12, bottom: 8, left: 8, right: 4 }}
-        >
-          <Text style={[typography.label, { color: c.accent }]}>See all</Text>
-        </Touch>
-      </View>
+      <WidgetHeading
+        title="Tasks due today"
+        count={items.length + " open"}
+        label="See all tasks"
+        onPress={() => router.push("/todo")}
+      />
       <Card>
-        <View style={[styles.widgetTitle, { borderColor: c.divider }]}>
-          <Text accessibilityRole="header" style={[typography.subheading, { color: c.fg }]}>
-            Tasks due today
-          </Text>
-          <View style={[styles.pill, { backgroundColor: c.wash }]}>
-            <Text style={[typography.label, { color: c.muted }]}>{items.length} open</Text>
-          </View>
-        </View>
         {items.length ? (
           <TaskList tasks={items.slice(0, 5)} today={today} compact />
         ) : (
@@ -463,23 +485,5 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: layout.radius, overflow: "hidden" },
   section: { gap: spacing.sm },
   quick: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  filters: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   listRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 44 },
-  widgetHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.xs,
-  },
-  widgetTitle: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-    flexWrap: "wrap",
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-  },
-  pill: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: 999 },
 });

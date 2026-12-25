@@ -76,6 +76,7 @@ export function PopupHost({ animate = true }: { animate?: boolean }) {
 
   const tone: PopupTone =
     current.tone ?? (current.destructive ? "danger" : "default");
+  const destructive = current.destructive ?? tone === "danger";
   const toneColor =
     tone === "danger" || tone === "error"
       ? c.danger
@@ -84,7 +85,8 @@ export function PopupHost({ animate = true }: { animate?: boolean }) {
         : tone === "success"
           ? c.success
           : c.accent;
-  const badge = mixColor(c.elevated, toneColor, c.dark ? 0.24 : 0.12);
+  const ground = c.dark ? c.elevated : c.surface;
+  const badge = mixColor(ground, toneColor, c.dark ? 0.24 : 0.12);
   const icon = current.icon ?? defaultIcons[tone];
   const dismissible = current.dismissible !== false;
   const details = (current.details ?? []).filter((item) => item.value);
@@ -173,7 +175,7 @@ export function PopupHost({ animate = true }: { animate?: boolean }) {
                 styles.sheet,
                 sheet ? styles.sheetPhone : styles.sheetWide,
                 {
-                  backgroundColor: c.elevated,
+                  backgroundColor: ground,
                   borderColor: c.border,
                 },
                 overlay.panel,
@@ -181,7 +183,7 @@ export function PopupHost({ animate = true }: { animate?: boolean }) {
             >
               {sheet && (
                 <View style={styles.grabberWrap}>
-                  <View style={[styles.grabber, { backgroundColor: c.border }]} />
+                  <View style={[styles.grabber, { backgroundColor: c.outline }]} />
                 </View>
               )}
               {dismissible && (
@@ -272,11 +274,11 @@ export function PopupHost({ animate = true }: { animate?: boolean }) {
                       styles.error,
                       {
                         backgroundColor: mixColor(
-                          c.elevated,
+                          ground,
                           c.danger,
                           c.dark ? 0.22 : 0.1,
                         ),
-                        borderColor: mixColor(c.elevated, c.danger, 0.4),
+                        borderColor: mixColor(ground, c.danger, 0.4),
                       },
                     ]}
                   >
@@ -295,7 +297,7 @@ export function PopupHost({ animate = true }: { animate?: boolean }) {
                   styles.footer,
                   {
                     borderTopColor: c.border,
-                    backgroundColor: c.elevated,
+                    backgroundColor: ground,
                     paddingBottom:
                       spacing.lg +
                       (sheet ? Math.max(insets.bottom, spacing.sm) : 0),
@@ -316,8 +318,8 @@ export function PopupHost({ animate = true }: { animate?: boolean }) {
                 <View style={sheet ? styles.grow : undefined}>
                   <Btn
                     title={current.confirmLabel ?? "Confirm"}
-                    primary={!current.destructive}
-                    danger={current.destructive}
+                    primary={!destructive}
+                    danger={destructive}
                     loading={busy}
                     disabled={busy}
                     onPress={confirm}

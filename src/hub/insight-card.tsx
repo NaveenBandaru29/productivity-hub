@@ -1,18 +1,26 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { layout, spacing, typography } from "./design";
 import { SymbolIcon, type SymbolName } from "./symbols";
 import { Touch } from "./motion";
 import { useColors } from "./theme";
 
+/**
+ * Set inside a surface that already draws the card, such as the expanded
+ * Insights popup, so a report does not draw a second card inside it.
+ */
+export const InsightFrame = createContext<"card" | "flat">("card");
+
 export function InsightCard({ children }: { children: ReactNode }) {
   const c = useColors();
+  const flat = useContext(InsightFrame) === "flat";
   return (
     <View
-      style={[
-        styles.card,
-        { backgroundColor: c.surface, borderColor: c.border },
-      ]}
+      style={
+        flat
+          ? styles.flat
+          : [styles.card, { backgroundColor: c.surface, borderColor: c.border }]
+      }
     >
       {children}
     </View>
@@ -70,6 +78,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
+  flat: { gap: spacing.md },
   icon: {
     width: 36,
     height: 36,

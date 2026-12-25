@@ -7,6 +7,7 @@ import React from "react";
 import { router } from "expo-router";
 import { View, useWindowDimensions } from "react-native";
 import { layout, spacing } from "../../src/hub/design";
+import { GettingStarted, useGettingStarted } from "../../src/hub/getting-started";
 import { HomeShortcuts } from "../../src/hub/home-shortcuts";
 import { initialize, settings, useHub } from "../../src/hub/storage";
 import { modules, widgets } from "../../src/hub/registry";
@@ -23,6 +24,7 @@ export default function Home() {
   const rows = useHub((s) => s.rows);
   const { dashboard, morning } = settings(rows);
   const now = useNow();
+  const start = useGettingStarted();
   const today = dayKey(now);
   const compact = width / fontScale < 420;
   const dateLabel = now.toLocaleDateString(
@@ -110,12 +112,16 @@ export default function Home() {
         await reconcile();
       }}
     >
-      <DayOverview
-        progress={progress}
-        headline={headline}
-        detail={detail}
-        metrics={metrics}
-      />
+      {start.open && <GettingStarted onDismiss={start.dismiss} />}
+      {/* An empty day has nothing to sum up while the first steps are showing. */}
+      {!(start.open && progress === null && metrics.length === 0) && (
+        <DayOverview
+          progress={progress}
+          headline={headline}
+          detail={detail}
+          metrics={metrics}
+        />
+      )}
       <TodayAgenda.Provider value={{ today, items, open: items.length - done }}>
         {visible.length > 0 ? (
           <View

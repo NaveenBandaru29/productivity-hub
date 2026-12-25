@@ -129,7 +129,7 @@ export function NoteActions({
     >
       {!trash && (
         <>
-          <Text style={[typography.eyebrow, { color: c.muted }]}>COLOR</Text>
+          <Text style={[typography.label, { color: c.muted }]}>Colour</Text>
           <PaperColors
             value={note.color}
             disabled={busy}

@@ -5,7 +5,7 @@ import type { IconName } from "./icons";
 import { SymbolIcon, type SymbolName } from "./symbols";
 import { Touch } from "./motion";
 import { ToggleSwitch } from "./toggle-switch";
-import { IconTile, Page, run, useColors } from "./ui";
+import { GroupLabel, IconTile, Page, run, useColors } from "./ui";
 
 export function SettingsPage({
   title,
@@ -74,12 +74,7 @@ export function SettingsGroup({
   const items = React.Children.toArray(children);
   return (
     <View style={styles.group}>
-      <Text
-        accessibilityRole="header"
-        style={[styles.heading, { color: c.muted }]}
-      >
-        {title}
-      </Text>
+      <GroupLabel>{title}</GroupLabel>
       <View
         style={[
           styles.rows,
@@ -91,7 +86,7 @@ export function SettingsGroup({
             key={React.isValidElement(child) ? (child.key ?? index) : index}
           >
             {index > 0 && (
-              <View style={{ height: 1, backgroundColor: c.border }} />
+              <View style={[styles.divider, { backgroundColor: c.divider }]} />
             )}
             {child}
           </React.Fragment>
@@ -146,7 +141,7 @@ export function SettingsRow({
           style={[
             styles.mark,
             {
-              borderColor: checked ? c.accent : c.border,
+              borderColor: checked ? c.accent : c.outline,
               backgroundColor: checked ? c.accent : c.surface,
             },
           ]}
@@ -204,11 +199,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md + 2,
   },
   group: { gap: spacing.sm },
-  heading: {
-    ...typography.eyebrow,
-    paddingHorizontal: spacing.xs,
-    textTransform: "uppercase",
-  },
+  divider: { height: 1, marginStart: spacing.lg },
   rows: { borderWidth: 1, borderRadius: layout.radius, overflow: "hidden" },
   tile: {
     width: 32,

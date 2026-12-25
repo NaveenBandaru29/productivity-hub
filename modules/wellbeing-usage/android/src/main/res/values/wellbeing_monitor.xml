@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Overlay blocker (UsageLimitMonitorService). -->
+    <string name="wellbeing_monitor_channel">App limit blocking</string>
+    <string name="wellbeing_monitor_title">App limits are on</string>
+    <string name="wellbeing_monitor_text">Digital Wellbeing covers an app when its daily limit is reached.</string>
+    <string name="wellbeing_monitor_purpose">Shows a full-screen block over apps whose daily time limit, chosen by the user, has been reached.</string>
+</resources>

@@ -70,7 +70,40 @@ export function FilterSheet({
   const tags = knownTags(f);
   const topCategories = f.categories.filter((cat) => !cat.parent && !cat.hidden);
   return (
-    <ActionSheet title="Filter and sort" closeLabel="Close filters" onClose={close}>
+    <ActionSheet
+      title="Filter and sort"
+      closeLabel="Close filters"
+      onClose={close}
+      actions={
+        <>
+          {problem && (
+            <Text accessibilityLiveRegion="polite" style={[typography.caption, { color: c.danger }]}>
+              {problem}
+            </Text>
+          )}
+          <Row>
+            <Btn
+              title="Apply filters"
+              icon="check"
+              primary
+              disabled={!!problem}
+              onPress={() => {
+                apply(next, order);
+                close();
+              }}
+            />
+            <Btn
+              title="Clear all"
+              quiet
+              onPress={() => {
+                apply({ text: filter.text }, { by: "date", dir: "desc" });
+                close();
+              }}
+            />
+          </Row>
+        </>
+      }
+    >
       <Group label="Type">
         {entryTypes.map((t) => (
           <Btn
@@ -172,31 +205,6 @@ export function FilterSheet({
           onPress={() => setOrder({ ...order, dir: order.dir === "desc" ? "asc" : "desc" })}
         />
       </Group>
-      {problem && (
-        <Text accessibilityLiveRegion="polite" style={[typography.caption, { color: c.danger }]}>
-          {problem}
-        </Text>
-      )}
-      <Row>
-        <Btn
-          title="Apply filters"
-          icon="check"
-          primary
-          disabled={!!problem}
-          onPress={() => {
-            apply(next, order);
-            close();
-          }}
-        />
-        <Btn
-          title="Clear all"
-          quiet
-          onPress={() => {
-            apply({ text: filter.text }, { by: "date", dir: "desc" });
-            close();
-          }}
-        />
-      </Row>
     </ActionSheet>
   );
 }

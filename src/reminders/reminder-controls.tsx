@@ -22,15 +22,11 @@ export function HeaderControl({
       tooltip
       accessibilityLabel={label}
       accessibilityState={{ expanded }}
-      hitSlop={4}
       feedback
       onPress={onPress}
-      style={[
-        styles.header,
-        { backgroundColor: c.surface, borderColor: c.border },
-      ]}
+      style={styles.header}
     >
-      <SymbolIcon name={icon} size={18} color={c.fg} />
+      <SymbolIcon name={icon} size={22} color={c.fg} />
     </Touch>
   );
 }
@@ -108,12 +104,13 @@ export function ScheduleRow({
 }
 const styles = StyleSheet.create({
   header: {
-    height: 36,
-    width: 36,
-    borderRadius: 18,
+    height: layout.touchTarget,
+    width: layout.touchTarget,
+    borderRadius: layout.touchTarget / 2,
+    // The icon, not its touch area, lines up with the page edge.
+    marginEnd: -10,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
   },
   option: {
     flex: 1,

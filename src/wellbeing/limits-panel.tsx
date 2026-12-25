@@ -469,6 +469,10 @@ export function LimitsPanel() {
       {activeTab === "limits" && draft?.period === activePeriod && (
         <ActionSheet
           busy={busy}
+          form={draft}
+          actions={
+            <Btn primary title="Save limit" loading={busy} disabled={busy} onPress={save} />
+          }
           closeLabel="Close limit"
           onClose={() => setDraft(null)}
           title={
@@ -593,20 +597,16 @@ export function LimitsPanel() {
                 )}
               </>
             )}
-          <Row>
-            <Btn primary title="Save limit" disabled={busy} onPress={save} />
-            <Btn
-              title="Cancel"
-              disabled={busy}
-              onPress={() => setDraft(null)}
-            />
-          </Row>
         </ActionSheet>
       )}
       {activeTab === "groups" && groupDraft && (
         <ActionSheet
           title={groups.some((g) => g.id === groupDraft.id) ? "Edit group" : "New group"}
           busy={busy}
+          form={groupDraft}
+          actions={
+            <Btn primary title="Save group" loading={busy} disabled={busy} onPress={saveGroup} />
+          }
           closeLabel="Close group"
           onClose={() => setGroupDraft(null)}
         >
@@ -637,14 +637,6 @@ export function LimitsPanel() {
               onPress={() =>
                 setGroupDraft({ ...groupDraft, enabled: !groupDraft.enabled })
               }
-            />
-          </Row>
-          <Row>
-            <Btn primary title="Save" disabled={busy} onPress={saveGroup} />
-            <Btn
-              title="Cancel"
-              disabled={busy}
-              onPress={() => setGroupDraft(null)}
             />
           </Row>
         </ActionSheet>

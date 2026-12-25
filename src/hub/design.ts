@@ -1,4 +1,5 @@
-// Calm Hub. Dimensions use logical pixels on a four-point spacing scale.
+// Calm Hub. White cards on a cool canvas, one blue for actions, and a hue per
+// tool. Dimensions use logical pixels on a four-point spacing scale.
 export const spacing = {
   xs: 4,
   sm: 8,
@@ -16,7 +17,7 @@ export const layout = {
   formWidth: 660,
   gutter: 16,
   wideGutter: 24,
-  radius: 16,
+  radius: 20,
   controlRadius: 12,
   cardPadding: 16,
   touchTarget: 44,
@@ -25,8 +26,7 @@ export const layout = {
 /** Only floating surfaces and overlays carry a shadow; cards use hairlines. */
 export const shadow = {
   none: "none",
-  card: "0px 1px 2px rgba(18, 26, 21, 0.04), 0px 10px 30px rgba(18, 26, 21, 0.05)",
-  control: "0px 2px 6px rgba(18, 26, 21, 0.10)",
+  control: "0px 2px 6px rgba(20, 26, 35, 0.12)",
   floating: "0px 8px 24px rgba(0,0,0,0.12)",
   floatingDark: "0px 8px 28px rgba(0,0,0,0.45)",
   sheet:
@@ -53,8 +53,6 @@ export const fonts = {
   bold: "InstrumentSans_700Bold",
   display: "RedHatDisplay_700Bold",
   headline: "RedHatDisplay_600SemiBold",
-  mono: "SourceCodePro_500Medium",
-  monoStrong: "SourceCodePro_600SemiBold",
 } as const;
 
 export type Weight = 400 | 500 | 600 | 700 | 800;
@@ -92,43 +90,45 @@ export const typography = {
   },
   section: {
     fontFamily: fonts.headline,
+    fontSize: 18,
+    lineHeight: 24,
+    letterSpacing: -0.2,
+  },
+  /** The title beside a back or close control. */
+  bar: {
+    fontFamily: fonts.display,
     fontSize: 22,
     lineHeight: 28,
-    letterSpacing: -0.2,
+    letterSpacing: -0.3,
   },
   subheading: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22 },
   bodyStrong: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 22 },
   body: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22 },
   button: {
     fontFamily: fonts.semibold,
-    fontSize: 14,
+    fontSize: 15,
     lineHeight: 20,
-    letterSpacing: 0.1,
   },
   label: {
     fontFamily: fonts.medium,
-    fontSize: 12,
-    lineHeight: 16,
-    letterSpacing: 0.2,
+    fontSize: 13,
+    lineHeight: 18,
   },
   eyebrow: {
     fontFamily: fonts.semibold,
-    fontSize: 10,
-    lineHeight: 14,
-    letterSpacing: 0.8,
+    fontSize: 12,
+    lineHeight: 16,
   },
   caption: {
     fontFamily: fonts.regular,
-    fontSize: 12,
-    lineHeight: 17,
-    letterSpacing: 0.1,
+    fontSize: 13,
+    lineHeight: 18,
   },
-  numeric: { fontFamily: fonts.mono, fontSize: 12, lineHeight: 16 },
-  counter: {
-    fontFamily: fonts.monoStrong,
-    fontSize: 20,
-    lineHeight: 26,
-    letterSpacing: -0.2,
+  numeric: {
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    lineHeight: 18,
+    fontVariant: ["tabular-nums"] as const,
   },
 } as const;
 
@@ -136,35 +136,52 @@ export const defaultAccent = "#1D4E89";
 
 export const palette = {
   light: {
-    bg: "#F8F9FF",
+    bg: "#F4F6FA",
     surface: "#FFFFFF",
-    fg: "#161C24",
-    muted: "#424750",
-    border: "#C3C6D1",
-    outline: "#737781",
-    elevated: "#EFF4FF",
-    track: "#E9EEFA",
-    primary: "#00376C",
+    fg: "#141A23",
+    muted: "#515966",
+    // Hairlines around cards and between rows; never the only edge of a control.
+    border: "#E1E5ED",
+    // Edges of inputs, checkboxes and switches: at least 3:1 on a surface.
+    outline: "#7A8291",
+    elevated: "#ECF2FD",
+    track: "#E6EAF2",
+    primary: "#1B57B0",
     onPrimary: "#FFFFFF",
-    success: "#456554",
-    tertiary: "#4A321C",
+    success: "#2C6B47",
+    tertiary: "#7A4B1E",
     warning: "#8A5A12",
-    danger: "#AA3436",
+    danger: "#B3261E",
   },
   dark: {
-    bg: "#0E141C",
-    surface: "#1A2028",
-    fg: "#DDE3EE",
-    muted: "#C3C6D1",
-    border: "#424750",
-    outline: "#8D919B",
-    elevated: "#242A33",
-    track: "#2F353E",
+    bg: "#0D1117",
+    surface: "#171C24",
+    fg: "#E6EAF2",
+    muted: "#A9B1BF",
+    border: "#272E39",
+    outline: "#7C8595",
+    elevated: "#202937",
+    track: "#2B323D",
     primary: "#A7C8FF",
     onPrimary: "#003060",
-    success: "#ACCFBA",
+    success: "#9BD7AE",
     tertiary: "#E5BFA1",
     warning: "#E0B877",
     danger: "#FFB3AF",
   },
 } as const;
+
+/** One hue per tool, as [light, dark], so a tool is recognisable everywhere. */
+export const hues = {
+  blue: ["#1B57B0", "#A7C8FF"],
+  violet: ["#6B45C6", "#C9B5FF"],
+  green: ["#2C7A4B", "#9BD7AE"],
+  coral: ["#BF432B", "#FFB4A1"],
+  teal: ["#0F766E", "#8ADBD0"],
+  sky: ["#0B6FAE", "#9AD3FF"],
+  amber: ["#8F5600", "#F0C078"],
+  rose: ["#B4336C", "#FFB1CC"],
+  olive: ["#5E6B12", "#C8D67A"],
+} as const;
+export type Hue = keyof typeof hues;
+export const hueColor = (hue: Hue, dark: boolean) => hues[hue][dark ? 1 : 0];

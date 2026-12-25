@@ -36,7 +36,7 @@ export function ToggleSwitch({
   value: boolean;
   onValueChange: (value: boolean) => void;
 }) {
-  const { accent, border, dark, onPrimary } = useColors();
+  const { accent, outline, dark, onPrimary } = useColors();
   const quiet = useQuietMotion();
   const target = value ? 1 : 0;
   const progress = useSharedValue(target);
@@ -50,7 +50,7 @@ export function ToggleSwitch({
   }, [progress, quiet, target]);
 
   const track = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(progress.get(), [0, 1], [border, accent]),
+    backgroundColor: interpolateColor(progress.get(), [0, 1], [outline, accent]),
   }));
   const thumbInk = dark
     ? contrast(onPrimary, accent) >= 3
@@ -87,7 +87,7 @@ export function ToggleSwitch({
         pointerEvents="none"
         style={[
           styles.track,
-          quiet ? { backgroundColor: value ? accent : border } : track,
+          quiet ? { backgroundColor: value ? accent : outline } : track,
         ]}
       >
         <Animated.View

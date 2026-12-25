@@ -117,10 +117,11 @@ export function CalendarDates({
                         maxFontSizeMultiplier={1.5}
                         style={[
                           typography.numeric,
+                          { fontSize: 15, lineHeight: 20 },
                           {
                             color,
                             fontFamily:
-                              on || isToday ? fonts.monoStrong : fonts.mono,
+                              on || isToday ? fonts.bold : fonts.medium,
                           },
                         ]}
                       >
@@ -162,7 +163,6 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: "center",
     ...typography.eyebrow,
-    textTransform: "uppercase",
   },
   cell: { flex: 1, minWidth: 0, justifyContent: "center", minHeight: 46 },
   day: {

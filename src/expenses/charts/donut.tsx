@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, G } from "react-native-svg";
 import { spacing, typography } from "../../hub/design";
 import { Touch } from "../../hub/motion";
@@ -77,7 +77,10 @@ export function Donut({
                   strokeDasharray={`${dash} ${circumference - dash}`}
                   strokeDashoffset={-starts[i]}
                   fill="none"
-                  onPress={() => choose(s)}
+                  // On web, react-native-svg turns onPress into responder props the DOM rejects.
+                  {...(Platform.OS === "web"
+                    ? { onClick: () => choose(s) }
+                    : { onPress: () => choose(s) })}
                 />
               );
             })}

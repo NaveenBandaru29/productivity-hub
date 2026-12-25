@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { editorViewport, fieldScrollDelta } from "../src/hub/keyboard-geometry";
+import { editorViewport, fieldScrollDelta, keyboardInWindow } from "../src/hub/keyboard-geometry";
 
 test("keyboard scrolling moves only enough to reveal a label, field and nearby submit", () => {
   const area = { top: 80, bottom: 400 };
@@ -34,4 +34,12 @@ test("the POCO editor accounts for the status bar exactly once in either Android
   assert.equal(editorViewport(0, 864, area, false, 40).bottom, 370);
   assert.equal(editorViewport(40, 864, area, false, 40).bottom, 370);
   assert.equal(editorViewport(0, 494, area, false, 40).bottom, 0);
+});
+
+test("a Save bar clears the POCO keyboard in Expo Go and in an edge-to-edge build", () => {
+  // Measured on the phone: a 904 dp screen, 40 dp status bar, keyboard top at 534 dp.
+  const keyboard = { top: 0, bottom: 534 };
+  const lift = (y: number, height: number, bottom: number) => Math.max(0, y + height - bottom);
+  assert.equal(lift(56, 808, keyboardInWindow(keyboard, 40, false).bottom), 370);
+  assert.equal(lift(96, 808, keyboardInWindow(keyboard, 40, true).bottom), 370);
 });

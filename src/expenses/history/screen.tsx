@@ -79,7 +79,7 @@ export function HistorySection({
       <Field
         label="Search transactions"
         hideLabel
-        placeholder="Search title, note, tag, category, account or amount"
+        placeholder="Search name, tag or amount"
         value={filter.text ?? ""}
         onChangeText={(text) => {
           setFilter({ ...filter, text: text || undefined });

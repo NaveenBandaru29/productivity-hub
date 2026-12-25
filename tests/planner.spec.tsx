@@ -1,4 +1,5 @@
 import React from "react";
+import { Keyboard } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Notifications from "expo-notifications";
@@ -56,6 +57,7 @@ jest.mock("expo-notifications", () => ({
   AndroidImportance: { HIGH: 4, DEFAULT: 3 },
 }));
 jest.mock("expo-router", () => ({
+  usePreventRemove: jest.fn(() => () => {}),
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
@@ -191,7 +193,6 @@ test("the editor saves a timed event with an alert and a task, then edits and de
     alert: null,
   });
   await press("Delete event");
-  await confirmPopup("Delete this event?");
   expect(planner().events.find((e) => e.id === saved.id)).toBeUndefined();
   expect(useHub.getState().rows.some((r) => r.kind === "planner.event" && r.id === saved.id && r.deleted)).toBe(true);
   await screen.unmount();
@@ -312,4 +313,32 @@ test("Home widget, Insights, notification taps, restart and restore", async () =
   await restore(snapshot);
   expect(planner().events.find((e) => e.id === lunch.id)).toBeUndefined();
   expect(planner().events.map((e) => e.value.title)).toEqual(["Standup", "Dentist"]);
+});
+
+test("the floating Add event button steps aside while the keyboard is open", async () => {
+  const listeners = new Map<string, Set<(event: never) => void>>();
+  const listen = jest.spyOn(Keyboard, "addListener").mockImplementation(((
+    name: string,
+    listener: (event: never) => void,
+  ) => {
+    if (!listeners.has(name)) listeners.set(name, new Set());
+    listeners.get(name)!.add(listener);
+    return { remove: () => listeners.get(name)!.delete(listener) };
+  }) as never);
+  const send = (name: string) =>
+    act(async () => {
+      for (const listener of [...(listeners.get(name) ?? [])])
+        listener({ endCoordinates: { screenX: 0, screenY: 534, width: 406, height: 370 } } as never);
+    });
+  try {
+    await render(<PlannerScreen />, { wrapper: GestureHandlerRootView });
+    expect(screen.getByLabelText("Add event")).toBeTruthy();
+    await send("keyboardDidShow");
+    expect(screen.queryByLabelText("Add event")).toBeNull();
+    expect(screen.getByLabelText("Notes for the day")).toBeTruthy();
+    await send("keyboardDidHide");
+    expect(screen.getByLabelText("Add event")).toBeTruthy();
+  } finally {
+    listen.mockRestore();
+  }
 });

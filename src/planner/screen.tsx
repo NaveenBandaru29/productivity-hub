@@ -9,7 +9,7 @@ import { formatTime } from "../hub/format-time";
 import { Reveal, Touch } from "../hub/motion";
 import { settings, useHub, useTimeFormat } from "../hub/storage";
 import { SymbolIcon, type SymbolName } from "../hub/symbols";
-import { Btn, EmptyState, Field, GroupLabel, Add, Page, Panel, Row, run, useColors, useNow } from "../hub/ui";
+import { Btn, EmptyState, Field, GroupLabel, Add, Page, Panel, Row, WidgetHeading, run, useColors, useNow } from "../hub/ui";
 import { CalendarDates } from "../reminders/calendar-dates";
 import { TaskCheck } from "../reminders/check";
 import { dateSchema, dayKey, localDay, shiftDay } from "../reminders/model";
@@ -461,7 +461,6 @@ export function PlannerScreen() {
     <Page
       compact
       title="Calendar"
-      eyebrow={month ? "Month view" : "Week view"}
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/apps"))}
       headerAction={
         <HeaderControl
@@ -507,28 +506,13 @@ export function PlannerWidget() {
   const entries = agenda.timed.filter((e) => e.kind === "event" && next.some((n) => n.id === e.row.id));
   return (
     <View style={{ gap: spacing.sm }}>
-      <View style={styles.widgetHead}>
-        <Text style={[typography.eyebrow, { color: c.muted }]}>CALENDAR</Text>
-        <Touch
-          accessibilityRole="button"
-          accessibilityLabel="Open Calendar"
-          onPress={() => router.push("/calendar")}
-          hitSlop={{ top: 12, bottom: 8, left: 8, right: 4 }}
-        >
-          <Text style={[typography.label, { color: c.accent }]}>See all</Text>
-        </Touch>
-      </View>
+      <WidgetHeading
+        title="Today's plan"
+        count={left === 1 ? "1 event left" : left + " events left"}
+        label="Open Calendar"
+        onPress={() => router.push("/calendar")}
+      />
       <Card>
-        <View style={[styles.widgetTitle, { borderColor: c.divider }]}>
-          <Text accessibilityRole="header" style={[typography.subheading, { color: c.fg }]}>
-            {"Today's plan"}
-          </Text>
-          <View style={[styles.pill, { backgroundColor: c.wash }]}>
-            <Text style={[typography.label, { color: c.muted }]}>
-              {left === 1 ? "1 event left" : left + " events left"}
-            </Text>
-          </View>
-        </View>
         {plan.top.length > 0 && (
           <View style={[styles.widgetNote, { borderColor: c.divider }]}>
             <Text style={[typography.caption, { color: c.muted }]}>
@@ -596,7 +580,7 @@ const styles = StyleSheet.create({
   marker: { width: 44, alignSelf: "stretch", alignItems: "center", justifyContent: "center", gap: 6 },
   bar: { width: 3, flex: 1, maxHeight: 22, borderRadius: 2 },
   body: { flex: 1, minWidth: 0, paddingVertical: spacing.md, gap: 2 },
-  time: { fontFamily: fonts.mono },
+  time: { fontVariant: ["tabular-nums"] },
   metaRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 10, rowGap: 4 },
   meta: { flexDirection: "row", alignItems: "center", gap: 4 },
   priority: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginStart: -10 },
@@ -608,22 +592,5 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderTopWidth: 1,
   },
-  widgetHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.xs,
-  },
-  widgetTitle: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-    flexWrap: "wrap",
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-  },
   widgetNote: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderBottomWidth: 1 },
-  pill: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: 999 },
 });

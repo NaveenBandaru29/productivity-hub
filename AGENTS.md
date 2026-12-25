@@ -9,6 +9,7 @@ Check `git status --short` and preserve existing work. Start with one relevant f
 | `/reminders`, `/edit` | `src/reminders/` | `screens.tsx`, `editor.tsx`, `model.ts`. Moved occurrences retain series ID + original local date. |
 | `/notes`, `/note` | `src/notes/` | `library.tsx`, `editor.tsx`, `rich-body.tsx` (Tiptap DOM), `document.ts` (JSON). Linked reminders share the note ID. |
 | `/water` | `src/water/` | `screen.tsx`, `hydration.ts`, `actions.ts`. Store whole mL. |
+| `/steps` | `src/steps/` | `screen.tsx`, `tracking.ts`, `model.ts` → Kotlin in `modules/step-counter/android/`. Play services counts; a saved day never goes down. |
 | `/wellbeing` | `src/wellbeing/` | `screen.tsx`, `limits.ts`, `focus-actions.ts`, `usage.ts` → Kotlin in `modules/wellbeing-usage/android/`. |
 
 ## Navigation and shared code

@@ -11,6 +11,7 @@ import {
   eventKey,
 } from "../reminders/model";
 import { waterRecords } from "../water/model";
+import { stepRecords } from "../steps/model";
 import { todoRecords } from "../todo/model";
 import { pomodoroRecords } from "../pomodoro/model";
 import { plannerRecords } from "../planner/model";
@@ -43,6 +44,7 @@ export const recordSchema = z
   .discriminatedUnion("kind", [
     ...wellbeingRecords,
     ...waterRecords,
+    ...stepRecords,
     ...todoRecords,
     ...pomodoroRecords,
     ...plannerRecords,
@@ -99,10 +101,13 @@ export const recordSchema = z
         return row.id === row.value.id;
       case "planner.day":
         return row.id === row.value.date;
+      case "steps.day":
+        return row.id === row.value.day;
       case "notes.note":
       case "water.drink":
       case "water.goal":
       case "water.preferences":
+      case "steps.goal":
       case "reminders.list":
       case "todo.task":
       case "todo.list":
@@ -143,6 +148,7 @@ export const backupSchema = z
       z.literal(11),
       z.literal(12),
       z.literal(13),
+      z.literal(14),
     ]),
     records: z.array(recordSchema),
   })
@@ -151,6 +157,7 @@ export const backupSchema = z
       b.records.every(
         (r) =>
           portable(r) &&
+          (b.version >= 14 || !r.kind.startsWith("steps.")) &&
           (b.version >= 9 || !r.kind.startsWith("todo.")) &&
           (b.version >= 10 || !r.kind.startsWith("pomodoro.")) &&
           (b.version >= 11 || !r.kind.startsWith("planner.")) &&
@@ -185,9 +192,12 @@ export function encodeBackup(records: Row[]) {
   return JSON.stringify(
     {
       app: "minimal-productivity-hub",
-      // Version 13 adds finance accounts, categories, preferences and the
-      // new entry shape; a store of upgraded entries always needs it.
-      version: records.some(
+      // Version 14 adds step totals and the step goal. Version 13 adds finance
+      // accounts, categories, preferences and the new entry shape; a store of
+      // upgraded entries always needs it.
+      version: records.some((r) => r.kind.startsWith("steps."))
+        ? 14
+        : records.some(
         (r) =>
           r.kind.startsWith("expenses.") &&
           (r.kind !== "expenses.entry" || !isLegacyEntry(r.value)),

@@ -46,7 +46,7 @@ export function AccountDetail({
     <Page
       compact
       title={account.name}
-      eyebrow={"Finance · " + accountTypeLabels[account.type]}
+      eyebrow={accountTypeLabels[account.type]}
       onBack={closeFinanceRoute}
       headerAction={
         <HeaderControl
@@ -60,7 +60,7 @@ export function AccountDetail({
         <View style={styles.line}>
           <ColorTile icon={account.icon} color={account.color} size={44} />
           <View style={{ flex: 1 }}>
-            <Text style={[typography.eyebrow, { color: c.muted }]}>CURRENT BALANCE</Text>
+            <Text style={[typography.label, { color: c.muted }]}>Current balance</Text>
             <Amount minor={balance} tone={balance < 0 ? "expense" : "plain"} style={typography.metric} />
           </View>
         </View>

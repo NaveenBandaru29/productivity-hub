@@ -44,7 +44,7 @@ export function Reservoir({
   date: string;
   onEdit: () => void;
 }) {
-  const { accentFill, dark, elevated } = useColors();
+  const { accentFill, dark } = useColors();
   const paint = useMemo(
     () => reservoirColors(accentFill, dark),
     [accentFill, dark],
@@ -119,7 +119,7 @@ export function Reservoir({
   }));
   return (
     <View
-      style={[styles.card, { backgroundColor: dark ? elevated : "#2B313A" }]}
+      style={[styles.card, { backgroundColor: paint.card }]}
     >
       <View style={styles.copy}>
         <Text style={[styles.kicker, { color: paint.light }]}>
@@ -231,5 +231,5 @@ const styles = StyleSheet.create({
   detail: typography.caption,
   status: { ...typography.label, marginVertical: spacing.xs },
   instrument: { alignItems: "center" },
-  percent: { ...typography.numeric, fontFamily: fonts.monoStrong },
+  percent: { ...typography.numeric, fontFamily: fonts.semibold },
 });

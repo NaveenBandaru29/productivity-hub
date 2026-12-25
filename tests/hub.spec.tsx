@@ -5,7 +5,7 @@ import {duplicateNote,persistNote,setNoteReminder,moveNote,linkedReminders} from
 import {blankNote,notesIn} from "../src/notes/model";
 import { formatDate } from "../src/hub/format-date";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { act, render, screen, fireEvent, waitFor } from "@testing-library/react-native";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react-native";
 import * as N from "expo-notifications";
 import { router, useLocalSearchParams } from "expo-router";
 import { EntryRoute } from "../src/expenses/routes";
@@ -38,10 +38,14 @@ import { WaterScreen } from "../src/water/screen";
 import { summarizeWater } from "../src/water/model";
 import Home from "../app/(tabs)/index";
 import Insights from "../app/(tabs)/insights";
+import { OverlayHost } from "../src/hub/overlay";
+import { BackHandler, Platform } from "react-native";
 import Apps from "../app/(tabs)/apps";
+import Settings from "../app/(tabs)/settings";
 import { DashboardSettings } from "../src/hub/settings-dashboard";
 import { AppearancePanel } from "../src/hub/appearance";
 import { settings } from "../src/hub/storage";
+import { offerExactAlarms, syncExactAlarms } from "../src/hub/exact-alarms";
 import { usePopupStore } from "../src/hub/popup-store";
 import { Editor } from "../src/reminders/editor";
 import { recordSchema, type Row } from "../src/hub/backup";
@@ -94,6 +98,8 @@ jest.mock("expo-notifications", () => ({
   setNotificationHandler: jest.fn(),
   getPermissionsAsync: jest.fn(),
   requestPermissionsAsync: jest.fn(),
+  getExactAlarmPermissionsAsync: jest.fn(),
+  requestExactAlarmPermissionsAsync: jest.fn(),
   setNotificationCategoryAsync: jest.fn(),
   setNotificationChannelAsync: jest.fn(),
   getAllScheduledNotificationsAsync: jest.fn(),
@@ -103,6 +109,7 @@ jest.mock("expo-notifications", () => ({
   AndroidImportance: { HIGH: 4 },
 }));
 jest.mock("expo-router", () => ({
+  usePreventRemove: jest.fn(() => () => {}),
   router: {
     push: jest.fn(),
     back: jest.fn(),
@@ -349,6 +356,65 @@ test("launch skips the system prompt when notifications are granted or managed i
   expect(N.requestPermissionsAsync).not.toHaveBeenCalled();
 });
 
+test("Android is asked once for on-time alerts, only when an alert could come late", async () => {
+  const os = jest.replaceProperty(Platform, "OS", "android");
+  const exact = (granted: boolean) =>
+    (N.getExactAlarmPermissionsAsync as jest.Mock).mockResolvedValue({ granted });
+  const waiting = [{ identifier: "water/09:00" }, { identifier: "reminders/a" }];
+  const scheduled = N.getAllScheduledNotificationsAsync as jest.Mock;
+  const cancelled = N.cancelScheduledNotificationAsync as jest.Mock;
+  try {
+    // Nothing waiting, or access already there: no question.
+    exact(false);
+    await offerExactAlarms();
+    scheduled.mockResolvedValue(waiting);
+    exact(true);
+    await offerExactAlarms();
+    expect(usePopupStore.getState().current).toBeNull();
+
+    // Alerts scheduled without access are left alone until it changes.
+    exact(false);
+    await syncExactAlarms();
+    expect(cancelled).not.toHaveBeenCalled();
+    await offerExactAlarms();
+    const popup = usePopupStore.getState().current;
+    expect(popup?.title).toBe("Get reminders on time");
+    await popup!.onConfirm!();
+    expect(N.requestExactAlarmPermissionsAsync).toHaveBeenCalledTimes(1);
+    usePopupStore.setState({ current: null, queue: [] });
+    await offerExactAlarms();
+    expect(usePopupStore.getState().current).toBeNull();
+
+    // Allowing it, and withdrawing it, each clear every alert exactly once.
+    exact(true);
+    await syncExactAlarms();
+    await syncExactAlarms();
+    expect(cancelled.mock.calls.flat()).toEqual(["water/09:00", "reminders/a"]);
+    exact(false);
+    await syncExactAlarms();
+    expect(cancelled).toHaveBeenCalledTimes(4);
+  } finally {
+    os.restore();
+  }
+});
+
+test("Settings offers on-time reminders only while Android withholds them", async () => {
+  const os = jest.replaceProperty(Platform, "OS", "android");
+  try {
+    (N.getExactAlarmPermissionsAsync as jest.Mock).mockResolvedValue({ granted: false });
+    await render(<Settings />);
+    await fireEvent.press(await screen.findByLabelText("On-time reminders, Off"));
+    expect(N.requestExactAlarmPermissionsAsync).toHaveBeenCalledTimes(1);
+    await screen.unmount();
+    (N.getExactAlarmPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
+    await render(<Settings />);
+    await act(async () => {});
+    expect(screen.queryByLabelText("On-time reminders, Off")).toBeNull();
+  } finally {
+    os.restore();
+  }
+});
+
 test("denial preserves the reminder, recovery schedules it once, completion cancels it", async () => {
   await write([seriesRow(series)]);
   usePopupStore.setState({ current: null, queue: [], busy: false, error: null });
@@ -401,6 +467,17 @@ test("Home is today-only, Apps opens Reminders, calendar forwards the selected d
     });
   });
   expect(screen.queryByText("Today's reminders")).toBeNull();
+  // Every shortcut is on the page, with no menu to open first.
+  for (const [name, route] of [
+    ["Log water", "/water"],
+    ["New note", "/note"],
+    ["Reminders", "/reminders"],
+    ["Add reminder", { pathname: "/edit", params: { date: today } }],
+    ["Start focus", { pathname: "/wellbeing", params: { section: "focus" } }],
+  ] as const) {
+    await fireEvent.press(screen.getByRole("button", { name }));
+    expect(router.push).toHaveBeenLastCalledWith(route);
+  }
   await screen.unmount();
   await render(<Apps />);
   await fireEvent.press(screen.getByText("Reminders"));
@@ -423,7 +500,47 @@ test("Home is today-only, Apps opens Reminders, calendar forwards the selected d
   expect(screen.getByText(formatDate(friday))).toBeTruthy();
   expect(screen.getByLabelText("Title")).toBeTruthy();
 });
-test("Insights keeps all weekly reports and their destinations available", async () => {
+test("on a phone the Insights card flies in the app's own overlay, and Back closes it", async () => {
+  // A modal is a separate Android window, where positions measured on the
+  // screen do not match, so with the overlay host mounted none is used.
+  type BackListener = Parameters<typeof BackHandler.addEventListener>[1];
+  const back: BackListener[] = [];
+  const listen = jest
+    .spyOn(BackHandler, "addEventListener")
+    .mockImplementation((_, handler) => {
+      back.push(handler);
+      return { remove: () => back.splice(back.indexOf(handler), 1) };
+    });
+  try {
+    await render(
+      <>
+        <Insights />
+        <OverlayHost />
+      </>,
+    );
+    await fireEvent.press(screen.getByRole("button", { name: /^Tasks done/ }));
+    const dialog = await screen.findByLabelText("To-do report");
+    expect(dialog).toBeTruthy();
+    const around: string[] = [];
+    for (let at: { type: unknown; parent: unknown } | null = dialog; at; at = at.parent as typeof at)
+      around.push(String(at.type));
+    expect(around.length).toBeGreaterThan(2);
+    expect(around.join(" ")).not.toMatch(/Modal/);
+    expect(back).toHaveLength(1);
+    await act(async () => {
+      expect(back[0]({} as Parameters<BackListener>[0])).toBe(true);
+    });
+    await waitFor(() => expect(screen.queryByLabelText("To-do report")).toBeNull());
+    expect(back).toHaveLength(0);
+    expect(
+      screen.getByRole("button", { name: /^Tasks done/, expanded: false }),
+    ).toBeTruthy();
+  } finally {
+    listen.mockRestore();
+  }
+});
+
+test("Insights opens each tool's report in a popup and closes it again", async () => {
   await render(<Insights />);
   for (const label of [
     "Reminders done",
@@ -432,39 +549,56 @@ test("Insights keeps all weekly reports and their destinations available", async
     "Focused",
     "Screen time a day",
     "Water a day",
+    "Steps a day",
     "Spending",
   ])
     expect(screen.getByRole("button", { name: new RegExp("^" + label) })).toBeTruthy();
   expect(screen.getByText("Daily rhythm")).toBeTruthy();
-  // Seven rhythm rows of seven days, plus the open report's seven bars.
+  // Eight rhythm rows of seven days. No report shows until one is opened.
   expect(screen.getAllByLabelText(/^\d{2}-[A-Z][a-z]{2}-\d{4}, /)).toHaveLength(56);
-
-  // The first report opens under the overview.
-  expect(
-    screen.getByRole("button", { name: /^Reminders done/, selected: true }),
-  ).toBeTruthy();
-  expect(screen.getByText("Reminder completions")).toBeTruthy();
-  expect(screen.getAllByLabelText(/, [0-9]+ completed$/)).toHaveLength(7);
-  await fireEvent.press(screen.getByLabelText("Open Reminders"));
-  expect(router.push).toHaveBeenLastCalledWith("/reminders");
-
-  await fireEvent.press(screen.getByRole("button", { name: /^Screen time a day/ }));
-  expect(screen.getByText("Weekly screen time")).toBeTruthy();
   expect(screen.queryByText("Reminder completions")).toBeNull();
-  await fireEvent.press(screen.getByLabelText("View usage"));
+  expect(screen.queryByText(/in detail$/)).toBeNull();
+
+  const reminders = screen.getByRole("button", { name: /^Reminders done/ });
+  await fireEvent.press(reminders);
+  const dialog = await screen.findByLabelText("Reminders report");
+  expect(within(dialog).getByText("Reminder completions")).toBeTruthy();
+  expect(within(dialog).getByText("This week")).toBeTruthy();
+  expect(within(dialog).getByText("Week before")).toBeTruthy();
+  expect(within(dialog).getByText("Best day")).toBeTruthy();
+  expect(within(dialog).getAllByLabelText(/, [0-9]+ completed$/)).toHaveLength(7);
+  expect(
+    screen.getByRole("button", { name: /^Reminders done/, expanded: true }),
+  ).toBeTruthy();
+  await fireEvent.press(within(dialog).getByLabelText("Open Reminders"));
+  expect(router.push).toHaveBeenLastCalledWith("/reminders");
+  await fireEvent.press(screen.getByLabelText("Close Reminders report"));
+  await waitFor(() => expect(screen.queryByLabelText("Reminders report")).toBeNull());
+  expect(
+    screen.getByRole("button", { name: /^Reminders done/, expanded: false }),
+  ).toBeTruthy();
+
+  // A day in the rhythm grid opens its tool's report too.
+  await fireEvent.press(screen.getAllByLabelText(/, not measured$/)[0]);
+  const usage = await screen.findByLabelText("Digital Wellbeing report");
+  expect(within(usage).getByText("Weekly screen time")).toBeTruthy();
+  await fireEvent.press(within(usage).getByLabelText("View usage"));
   expect(router.push).toHaveBeenLastCalledWith({
     pathname: "/wellbeing",
     params: { section: "usage" },
   });
-  await fireEvent.press(screen.getByText(/completed focus sessions? this week/));
+  await fireEvent.press(within(usage).getByText(/completed focus sessions? this week/));
   expect(router.push).toHaveBeenLastCalledWith({
     pathname: "/wellbeing",
     params: { section: "goals" },
   });
+  await fireEvent.press(screen.getByLabelText("Close Digital Wellbeing report"));
+  await waitFor(() => expect(screen.queryByLabelText("Digital Wellbeing report")).toBeNull());
 
   await fireEvent.press(screen.getByRole("button", { name: /^Water a day/ }));
-  expect(screen.getByText("Weekly hydration")).toBeTruthy();
-  await fireEvent.press(screen.getByLabelText("Open water tracker"));
+  const water = await screen.findByLabelText("Water Tracker report");
+  expect(within(water).getByText("Weekly hydration")).toBeTruthy();
+  await fireEvent.press(within(water).getByLabelText("Open water tracker"));
   expect(router.push).toHaveBeenLastCalledWith("/water");
 });
 
@@ -476,11 +610,10 @@ test("Apps switches layouts, remembers the grid after reload, and launches the s
   expect(
     screen.getByRole("button", { name: "Card view", selected: true }),
   ).toBeTruthy();
-  // Reminders and Calendar share the Planning category.
-  expect(screen.getAllByText("Planning")).toHaveLength(2);
+  expect(screen.getByText("Calendar and Daily Planner")).toBeTruthy();
   await fireEvent.press(screen.getByRole("button", { name: "App grid view" }));
   await screen.findByRole("button", { name: "App grid view", selected: true });
-  expect(screen.getAllByText("Planning")).toHaveLength(2);
+  expect(screen.getByText("Calendar")).toBeTruthy();
   expect(screen.getByText("Water Tracker")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Water Intake Tracker" })).toBeTruthy();
   expect(screen.queryByText("Log a drink and track your daily water intake.")).toBeNull();

@@ -4,13 +4,13 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { fonts, spacing, typography } from "../hub/design";
+import { fonts, layout, spacing, typography } from "../hub/design";
 import { Icon, type IconName } from "../hub/icons";
 import {
   Reveal,
@@ -33,7 +33,7 @@ export function Field(props: ComponentProps<typeof Input>) {
   return (
     <Input
       {...props}
-      style={[styles.input, { backgroundColor: c.wash }, props.style]}
+      style={[styles.input, { backgroundColor: c.surface }, props.style]}
     />
   );
 }
@@ -88,10 +88,13 @@ export function Choices<T extends string>({
   main?: boolean;
 }) {
   const c = useColors();
+  const { fontScale } = useWindowDimensions();
   const [width, setWidth] = useState(0);
   const index = options.findIndex((option) => option.value === value);
   const slot = width / options.length;
   const highlight = c.dark ? c.track : c.surface;
+  // On a 320 pt phone or with large text, the label needs the icon's room.
+  const roomy = !sliding || !slot || slot / Math.min(fontScale, 1.3) >= 100;
   return (
     <View
       accessibilityRole={sliding ? "tablist" : "radiogroup"}
@@ -125,7 +128,13 @@ export function Choices<T extends string>({
         )}
         {options.map((option, i) => {
           const selected = index === i;
-          const color = selected ? c.fg : c.muted;
+          const color = sliding
+            ? selected
+              ? c.fg
+              : c.muted
+            : selected
+              ? c.onSelected
+              : c.fg;
           return (
             <Touch
               key={option.value}
@@ -141,13 +150,13 @@ export function Choices<T extends string>({
                 styles.choice,
                 sliding ? styles.tab : styles.chip,
                 !sliding && {
-                  backgroundColor: c.wash,
-                  borderColor: selected ? c.accent : c.border,
+                  backgroundColor: selected ? c.selected : c.surface,
+                  borderColor: selected ? c.selected : c.border,
                 },
                 sliding && selected && !slot && { backgroundColor: highlight },
               ]}
             >
-              {option.icon && (
+              {option.icon && roomy && (
                 <Icon name={option.icon} color={color} size={15} />
               )}
               <Text
@@ -359,7 +368,7 @@ export function ProgressMeter({
       accessibilityRole="progressbar"
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(fraction * 100) }}
-      style={[styles.track, { backgroundColor: c.border }]}
+      style={[styles.track, { backgroundColor: c.track }]}
     >
       <Animated.View
         style={[
@@ -433,8 +442,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     minHeight: 64,
     borderWidth: 1,
-    borderRadius: 16,
-    paddingHorizontal: spacing.md,
+    borderRadius: layout.radius,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm + 2,
   },
   value: {

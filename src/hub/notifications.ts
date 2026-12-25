@@ -6,6 +6,7 @@ import { Linking } from "react-native";
 import { router } from "expo-router";
 import { settings, useHub, write } from "./storage";
 import { openPopup } from "./popup-store";
+import { offerExactAlarms } from "./exact-alarms";
 import { selectReminders, eventRow } from "../reminders/records";
 import { emptyEvent, itemAt } from "../reminders/model";
 import { pendingAlerts } from "../reminders/alerts";
@@ -79,6 +80,7 @@ export async function requestAlerts() {
       },
     });
   await reconcile();
+  await offerExactAlarms();
 }
 let queue = Promise.resolve();
 export function reconcile() {

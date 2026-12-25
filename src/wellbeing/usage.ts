@@ -27,6 +27,8 @@ export interface UsageStatus {
   locked: boolean;
   lastRefresh: number | null;
   restrictionSupported?: boolean;
+  /** "overlay": Usage Access + display over other apps. "accessibility": legacy service. */
+  restrictionMode?: "overlay" | "accessibility" | null;
   restrictionEnabled?: boolean;
   restrictionConnected?: boolean;
 }

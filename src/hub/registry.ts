@@ -3,10 +3,12 @@ import { HomeShortcuts } from "./home-shortcuts";
 import { QuickCapture } from "../notes/capture";
 import type { ComponentType } from "react";
 import type { Href } from "expo-router";
+import type { Hue } from "./design";
 import type { IconName } from "./icons";
 import type { SymbolName } from "./symbols";
 import { weeklyMetrics, type WeeklyMetric } from "../insights/metrics";
 import { WaterWidget, WaterInsights } from "../water/screen";
+import { StepWidget, StepInsights } from "../steps/screen";
 import {
   WellbeingWidget,
   FocusShortcut,
@@ -19,10 +21,9 @@ import { PlannerWidget, PlannerInsights } from "../planner/screen";
 export interface HubModule {
   id: string;
   name: string;
-  category: string;
   description: string;
   icon: IconName & SymbolName;
-  iconTone?: "accent" | "success" | "tertiary";
+  hue: Hue;
   shortName?: string;
   entry: Href;
   widgets: { id: string; title: string; render: ComponentType }[];
@@ -36,9 +37,9 @@ export const modules: HubModule[] = [
   {
     id: "reminders",
     name: "Reminders",
-    category: "Planning",
     description: "Plan upcoming reminders and see what’s due today.",
     icon: "checklist",
+    hue: "blue",
     entry: "/reminders",
     widgets: [
       {
@@ -61,10 +62,9 @@ export const modules: HubModule[] = [
     id: "calendar",
     name: "Calendar and Daily Planner",
     shortName: "Calendar",
-    category: "Planning",
     description: "See events, reminders and tasks by day, and plan your priorities.",
     icon: "calendar",
-    iconTone: "accent",
+    hue: "violet",
     entry: "/calendar",
     widgets: [{ id: "planner.today", title: "Today's plan", render: PlannerWidget }],
     shortcuts: [],
@@ -74,10 +74,9 @@ export const modules: HubModule[] = [
   {
     id: "todo",
     name: "To-do",
-    category: "Productivity",
     description: "Keep a task list with due dates, priorities and steps.",
     icon: "check",
-    iconTone: "success",
+    hue: "green",
     entry: "/todo",
     widgets: [{ id: "todo.today", title: "Tasks due today", render: TodoWidget }],
     shortcuts: [],
@@ -87,9 +86,9 @@ export const modules: HubModule[] = [
   {
     id: "pomodoro",
     name: "Pomodoro",
-    category: "Health & focus",
     description: "Work in focused rounds with timed breaks in between.",
     icon: "timer",
+    hue: "coral",
     entry: "/pomodoro",
     widgets: [
       { id: "pomodoro.timer", title: "Pomodoro timer", render: PomodoroWidget },
@@ -101,10 +100,9 @@ export const modules: HubModule[] = [
   {
     id: "wellbeing",
     name: "Digital Wellbeing",
-    category: "Health & focus",
     description: "Review screen time, set limits, and make time for focus.",
     icon: "wellbeing",
-    iconTone: "success",
+    hue: "teal",
     entry: "/wellbeing",
     widgets: [
       {
@@ -123,9 +121,9 @@ export const modules: HubModule[] = [
     id: "water",
     name: "Water Intake Tracker",
     shortName: "Water Tracker",
-    category: "Health",
     description: "Log a drink and track your daily water intake.",
     icon: "water",
+    hue: "sky",
     entry: "/water",
     widgets: [{ id: "water.today", title: "Water today", render: WaterWidget }],
     shortcuts: [],
@@ -133,13 +131,25 @@ export const modules: HubModule[] = [
     weekly: weeklyMetrics.water,
   },
   {
+    id: "steps",
+    name: "Step Tracker",
+    shortName: "Steps",
+    description: "Count your daily steps and see how your week compares.",
+    icon: "steps",
+    hue: "olive",
+    entry: "/steps",
+    widgets: [{ id: "steps.today", title: "Steps today", render: StepWidget }],
+    shortcuts: [],
+    insights: StepInsights,
+    weekly: weeklyMetrics.steps,
+  },
+  {
     id: "expenses",
     name: "Finance",
     shortName: "Finance",
-    category: "Finance",
     description: "Track spending, income, transfers and balances across your accounts.",
     icon: "wallet",
-    iconTone: "success",
+    hue: "amber",
     entry: "/expenses",
     widgets: [{ id: "expenses.today", title: "Spent today", render: ExpenseWidget }],
     shortcuts: [],
@@ -149,10 +159,9 @@ export const modules: HubModule[] = [
   {
     id: "notes",
     name: "Notes",
-    category: "Writing",
     description: "Capture a thought, keep a checklist, or return to an idea.",
     icon: "note",
-    iconTone: "tertiary",
+    hue: "rose",
     entry: "/notes",
     widgets: [],
     shortcuts: [

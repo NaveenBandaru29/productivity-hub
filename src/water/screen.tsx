@@ -10,11 +10,12 @@ import { usePopup } from "../hub/popup";
 import { useHub, useTimeFormat } from "../hub/storage";
 import { Btn, Label, Page, Row, run, useColors, useNow } from "../hub/ui";
 import { dayKey } from "../reminders/model";
+import { HeaderControl } from "../reminders/reminder-controls";
 import { WaterSelector, WaterAction, WaterCard } from "./water-ui";
 import { SymbolIcon } from "../hub/symbols";
 import { Timeline, DrinkHistory } from "./history";
 import {
-  logWater,
+  logDrink,
   removeWaterRecord,
   saveGoal,
   updateWaterPreferences,
@@ -64,7 +65,7 @@ export function WaterScreen() {
     return () => clearTimeout(timer);
   }, [notice]);
   async function add(ml: number) {
-    await logWater(ml);
+    await logDrink(ml);
     setNotice({ ml });
   }
   function back() {
@@ -84,24 +85,14 @@ export function WaterScreen() {
       compact
       narrow={settings}
       title={settings ? "Hydration settings" : "Water"}
-      eyebrow={settings ? "Hydration · Preferences" : "Hydration · " + tab}
       onBack={back}
       headerAction={
         !settings && (
-          <Touch
-            accessibilityRole="button"
-            tooltip
-            accessibilityLabel="Hydration settings"
-            hitSlop={4}
-            feedback
+          <HeaderControl
+            label="Hydration settings"
+            icon="settings"
             onPress={openSettings}
-            style={[
-              styles.header,
-              { backgroundColor: c.surface, borderColor: c.border },
-            ]}
-          >
-            <Icon name="settings" size={17} color={c.fg} />
-          </Touch>
+          />
         )
       }
     >
@@ -163,18 +154,6 @@ export function WaterScreen() {
                   <View style={[styles.column, columns && styles.col]}>
                     <WaterCard
                       title="Log a drink"
-                      action={
-                        notice && (
-                          <Reveal>
-                            <Text
-                              accessibilityLiveRegion="polite"
-                              style={[typography.label, { color: c.success }]}
-                            >
-                              {volume(notice.ml, unit)} {unit} added!
-                            </Text>
-                          </Reveal>
-                        )
-                      }
                     >
                       <View style={styles.presets}>
                         {[150, 250, 350, 500].map((ml) => (
@@ -379,14 +358,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 6,
     paddingHorizontal: 14,
-  },
-  header: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
   },
   custom: {
     minHeight: layout.touchTarget,

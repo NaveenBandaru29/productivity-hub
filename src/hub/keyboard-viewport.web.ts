@@ -1,5 +1,9 @@
 import type { VisibleArea } from "./keyboard-geometry";
 
+export function areaInWindow(area: VisibleArea | null) {
+  return area;
+}
+
 // Some browsers resize the layout viewport, others only the visual viewport.
 export function observeKeyboard(change: (area: VisibleArea | null) => void) {
   const viewport = window.visualViewport;

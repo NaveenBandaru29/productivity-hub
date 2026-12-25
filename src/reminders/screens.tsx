@@ -15,7 +15,16 @@ import { StyleSheet, View, Text, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { settings, useHub, useTimeFormat } from "../hub/storage";
 import { selectReminders } from "./records";
-import { Add, Btn, EmptyState, Page, Row, useColors, useNow } from "../hub/ui";
+import {
+  Add,
+  Btn,
+  EmptyState,
+  Page,
+  Row,
+  WidgetHeading,
+  useColors,
+  useNow,
+} from "../hub/ui";
 import {
   Item,
   dayKey,
@@ -209,24 +218,12 @@ export function TodayWidget() {
   const { items, today, open } = useTodayAgenda();
   return (
     <View style={{ gap: spacing.sm }}>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          paddingHorizontal: spacing.xs,
-        }}
-      >
-        <Text style={[typography.eyebrow, { color: c.muted }]}>YOUR DAY</Text>
-        <Touch
-          accessibilityRole="button"
-          accessibilityLabel="See all reminders"
-          onPress={() => router.push("/reminders")}
-          hitSlop={{ top: 12, bottom: 8, left: 8, right: 4 }}
-        >
-          <Text style={[typography.label, { color: c.accent }]}>See all</Text>
-        </Touch>
-      </View>
+      <WidgetHeading
+        title="Today's reminders"
+        count={open + " open"}
+        label="See all reminders"
+        onPress={() => router.push("/reminders")}
+      />
       <View
         style={{
           borderWidth: 1,
@@ -236,38 +233,6 @@ export function TodayWidget() {
           overflow: "hidden",
         }}
       >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: spacing.sm,
-            flexWrap: "wrap",
-            paddingHorizontal: spacing.lg,
-            paddingVertical: spacing.md,
-            borderBottomWidth: 1,
-            borderColor: c.divider,
-          }}
-        >
-          <Text
-            accessibilityRole="header"
-            style={[typography.subheading, { color: c.fg }]}
-          >
-            {"Today's reminders"}
-          </Text>
-          <View
-            style={{
-              paddingHorizontal: spacing.sm,
-              paddingVertical: 2,
-              borderRadius: 999,
-              backgroundColor: c.wash,
-            }}
-          >
-            <Text style={[typography.label, { color: c.muted }]}>
-              {open} open
-            </Text>
-          </View>
-        </View>
         {items.length ? (
           <List items={items} today={today} compact swipeToDelete />
         ) : (
@@ -367,7 +332,6 @@ export function CalendarScreen() {
     <Page
       compact
       title="Reminders"
-      eyebrow={month ? "Month view" : monthLabel}
       onBack={() =>
         router.canGoBack() ? router.back() : router.replace("/apps")
       }
@@ -483,6 +447,7 @@ export function CalendarScreen() {
           {lists.length > 0 && (
             <Row>
               <Btn
+                pill
                 title="All lists"
                 selected={!filter}
                 onPress={() => setFilter(null)}
@@ -492,6 +457,7 @@ export function CalendarScreen() {
                   r.kind === "reminders.list" && (
                     <Btn
                       key={r.id}
+                      pill
                       title={r.value.name}
                       selected={filter === r.id}
                       onPress={() => setFilter(r.id)}
@@ -530,7 +496,6 @@ const styles = StyleSheet.create({
   pane: { flex: 1, minWidth: 0 },
   calendar: { gap: spacing.xs },
   toolbar: {
-    marginTop: -12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

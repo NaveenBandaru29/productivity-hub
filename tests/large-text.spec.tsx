@@ -6,6 +6,7 @@ import { Choices } from "../src/wellbeing/ui";
 import { Page } from "../src/hub/ui";
 
 jest.mock("expo-router", () => ({
+  usePreventRemove: jest.fn(() => () => {}),
   router: { push: jest.fn(), back: jest.fn() },
   useLocalSearchParams: () => ({}),
 }));

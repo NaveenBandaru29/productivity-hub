@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { spacing, typography } from "../../hub/design";
-import { Touch } from "../../hub/motion";
+import { useLeaveGuard } from "../../hub/leave-guard";
+import { Touch, successFeedback } from "../../hub/motion";
 import { usePopup } from "../../hub/popup";
+import { showToast } from "../../hub/toast-store";
 import { ToggleSwitch } from "../../hub/toggle-switch";
 import { Btn, Field, Label, Page, Row, useColors } from "../../hub/ui";
 import { HeaderControl } from "../../reminders/reminder-controls";
@@ -123,6 +125,9 @@ export function AccountEditor({ f, account }: { f: Finance; account?: Account })
     account ? account.opening < 0 : false,
   );
   const [busy, setBusy] = useState(false);
+  const form = JSON.stringify([draft, opening, negative]);
+  const [initial] = useState(form);
+  const leave = useLeaveGuard(form !== initial, "account");
   const update = (patch: Partial<Account>) => setDraft((d) => ({ ...d, ...patch }));
   const liability = accountClass(draft.type) === "liability";
   const blank = opening.trim() === "" || /^0*(\.0*)?$/.test(opening.trim());
@@ -139,7 +144,9 @@ export function AccountEditor({ f, account }: { f: Finance; account?: Account })
     setBusy(true);
     try {
       await saveAccount({ ...draft, opening: negative ? -parsed : parsed, currency });
-      closeFinanceRoute();
+      successFeedback();
+      showToast("Account saved");
+      leave(closeFinanceRoute);
     } finally {
       setBusy(false);
     }
@@ -157,9 +164,28 @@ export function AccountEditor({ f, account }: { f: Finance; account?: Account })
       compact
       narrow
       fillScroll
-      eyebrow={account ? "Finance · Edit account" : "Finance · New account"}
       title={account ? "Edit account" : "New account"}
       headerAction={<HeaderControl label="Close account editor" icon="close" onPress={closeFinanceRoute} />}
+      actions={
+        <>
+          {problem && (draft.name || opening) ? (
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[typography.caption, { color: c.muted, textAlign: "center" }]}
+            >
+              {problem}
+            </Text>
+          ) : null}
+          <Btn
+            title="Save account"
+            icon="check"
+            primary
+            loading={busy}
+            disabled={!!problem}
+            onPress={save}
+          />
+        </>
+      }
     >
       <Field
         label="Account name"
@@ -214,18 +240,6 @@ export function AccountEditor({ f, account }: { f: Finance; account?: Account })
         value={draft.hidden}
         onChange={(hidden) => update({ hidden })}
       />
-      {problem && (draft.name || opening) ? <Label small>{problem}</Label> : null}
-      <Row>
-        <Btn
-          title="Save account"
-          icon="check"
-          primary
-          loading={busy}
-          disabled={!!problem}
-          onPress={save}
-        />
-        <Btn title="Cancel" quiet disabled={busy} onPress={closeFinanceRoute} />
-      </Row>
       {account && (
         <View style={{ gap: spacing.sm, marginTop: spacing.lg }}>
           <Text style={[typography.caption, { color: c.muted }]}>
@@ -245,7 +259,7 @@ export function AccountEditor({ f, account }: { f: Finance; account?: Account })
                   cancelLabel: "Keep account",
                   onConfirm: async () => {
                     await archiveAccount(account.id);
-                    closeFinanceRoute();
+                    leave(closeFinanceRoute);
                   },
                 })
               }
@@ -270,7 +284,7 @@ export function AccountEditor({ f, account }: { f: Finance; account?: Account })
                   cancelLabel: "Keep account",
                   onConfirm: async () => {
                     await deleteAccount(account.id, true);
-                    closeFinanceRoute();
+                    leave(closeFinanceRoute);
                   },
                 })
               }

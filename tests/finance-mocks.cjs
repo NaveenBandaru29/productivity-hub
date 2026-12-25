@@ -45,5 +45,6 @@ exports.router = () => ({
     canGoBack: () => true,
   },
   useLocalSearchParams: jest.fn(() => ({})),
+  usePreventRemove: jest.fn(() => () => {}),
 });
 exports.crypto = () => ({ randomUUID: () => require("node:crypto").randomUUID() });

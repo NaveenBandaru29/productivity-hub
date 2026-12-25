@@ -1,5 +1,13 @@
 export type VisibleArea = { top: number; bottom: number };
 
+// Android reports the keyboard from the top of the screen. Unless the app
+// was built edge to edge, as Expo Go is not, views are measured from under
+// the status bar, so the same line reads that much lower.
+export function keyboardInWindow(area: VisibleArea, statusBar: number, edgeToEdge: boolean): VisibleArea {
+  const shift = edgeToEdge ? 0 : statusBar;
+  return { top: Math.max(0, area.top - shift), bottom: area.bottom - shift };
+}
+
 // Prefer the whole labelled field and any nearby action. On a short screen,
 // keep the field itself visible and leave the action reachable by scrolling.
 export function fieldScrollDelta(area: VisibleArea, top: number, height: number, actionSpace: number) {

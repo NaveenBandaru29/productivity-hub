@@ -50,6 +50,7 @@ jest.mock("expo-notifications", () => ({
   AndroidImportance: { HIGH: 4 },
 }));
 jest.mock("expo-router", () => ({
+  usePreventRemove: jest.fn(() => () => {}),
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
@@ -156,7 +157,6 @@ test("the editor saves dates, priority, lists and steps, then edits and deletes"
   expect(todo().tasks[0].value).toMatchObject({ title: "Write final report", due: null, list: null });
   expect(todo().tasks).toHaveLength(1);
   await press("Delete task");
-  await confirmPopup("Delete this task?");
   expect(todo().tasks).toHaveLength(0);
   await screen.unmount();
   await render(<TaskEditor />);

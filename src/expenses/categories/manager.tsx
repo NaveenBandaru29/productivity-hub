@@ -4,7 +4,7 @@ import { ActionSheet, SheetField } from "../../hub/action-sheet";
 import { spacing, typography } from "../../hub/design";
 import { Touch } from "../../hub/motion";
 import { ToggleSwitch } from "../../hub/toggle-switch";
-import { Btn, Label, Page, Panel, Row, useColors } from "../../hub/ui";
+import { Btn, Label, Page, Panel, useColors } from "../../hub/ui";
 import { Choices } from "../../wellbeing/ui";
 import { hideCategory, newCategoryId, saveCategory } from "../actions";
 import { IconGrid, Swatches } from "../accounts/editor";
@@ -55,6 +55,17 @@ function CategoryEditor({
     <ActionSheet
       title={isNew ? (draft.parent ? "New subcategory" : "New category") : "Edit category"}
       busy={busy}
+      form={draft}
+      actions={
+        <>
+          {(problem && draft.name) || error ? (
+            <Text accessibilityLiveRegion="polite" style={[typography.caption, { color: c.danger }]}>
+              {error ?? problem}
+            </Text>
+          ) : null}
+          <Btn title="Save category" icon="check" primary loading={busy} disabled={!!problem} onPress={save} />
+        </>
+      }
       closeLabel="Close category editor"
       onClose={close}
     >
@@ -87,15 +98,6 @@ function CategoryEditor({
         <Text style={[typography.body, { color: c.fg, flex: 1 }]}>Hide from pickers</Text>
         <ToggleSwitch label="Hide from pickers" value={draft.hidden} onValueChange={(hidden) => update({ hidden })} />
       </View>
-      {(problem && draft.name) || error ? (
-        <Text accessibilityLiveRegion="polite" style={[typography.caption, { color: c.danger }]}>
-          {error ?? problem}
-        </Text>
-      ) : null}
-      <Row>
-        <Btn title="Save category" icon="check" primary loading={busy} disabled={!!problem} onPress={save} />
-        <Btn title="Cancel" quiet disabled={busy} onPress={close} />
-      </Row>
     </ActionSheet>
   );
 }
@@ -117,7 +119,7 @@ function CategoryLine({
       accessibilityRole="button"
       accessibilityLabel={"Edit " + category.name + (category.hidden ? ", hidden" : "")}
       onPress={onPress}
-      style={[styles.line, sub && { paddingStart: spacing.xl }]}
+      style={[styles.line, sub && { paddingStart: spacing.xxxl }]}
     >
       <ColorTile icon={category.icon} color={category.color} size={sub ? 30 : 36} />
       <View style={{ flex: 1 }}>
@@ -163,19 +165,20 @@ export function CategoryManager() {
         const children = f.categories.filter((x) => x.parent === parent.id);
         return (
           <Panel key={parent.id}>
-            <CategoryLine category={parent} count={counts.get(parent.id) ?? 0} onPress={() => setEditing(parent)} />
-            {children.map((child) => (
-              <CategoryLine key={child.id} sub category={child} count={counts.get(child.id) ?? 0} onPress={() => setEditing(child)} />
-            ))}
-            <Row>
-              <Btn title={"Add subcategory to " + parent.name} hint={"Add subcategory to " + parent.name} icon="plus" quiet onPress={() => setEditing(blank(parent.id))} />
+            <View style={styles.parent}>
+              <CategoryLine category={parent} count={counts.get(parent.id) ?? 0} onPress={() => setEditing(parent)} />
+              <Btn title={"Add subcategory to " + parent.name} icon="plus" iconOnly quiet onPress={() => setEditing(blank(parent.id))} />
               <Btn
-                title={parent.hidden ? "Show " + parent.name : "Hide " + parent.name}
+                title={(parent.hidden ? "Show " : "Hide ") + parent.name}
                 icon={parent.hidden ? "eye" : "eyeOff"}
+                iconOnly
                 quiet
                 onPress={() => hideCategory(parent.id, !parent.hidden)}
               />
-            </Row>
+            </View>
+            {children.map((child) => (
+              <CategoryLine key={child.id} sub category={child} count={counts.get(child.id) ?? 0} onPress={() => setEditing(child)} />
+            ))}
           </Panel>
         );
       })}
@@ -188,5 +191,6 @@ export function CategoryManager() {
 const styles = StyleSheet.create({
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   toggle: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 44 },
-  line: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 48 },
+  parent: { flexDirection: "row", alignItems: "center", marginEnd: -spacing.sm },
+  line: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 48 },
 });

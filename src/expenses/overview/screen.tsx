@@ -4,7 +4,7 @@ import { spacing, typography } from "../../hub/design";
 import { formatDate } from "../../hub/format-date";
 import { Picker } from "../../hub/picker";
 import { Touch } from "../../hub/motion";
-import { Btn, EmptyState, Panel, useColors } from "../../hub/ui";
+import { Btn, ChipRow, EmptyState, Panel, useColors } from "../../hub/ui";
 import { savePreferences } from "../actions";
 import { Amount } from "../amount";
 import { accountGroups } from "../accounts/model";
@@ -97,7 +97,7 @@ export function OverviewSection({ f, today }: { f: Finance; today: string }) {
     <View style={{ gap: spacing.lg }}>
       <Panel tinted>
         <View style={styles.row}>
-          <Text style={[typography.eyebrow, { color: c.muted, flex: 1 }]}>TOTAL BALANCE</Text>
+          <Text style={[typography.label, { color: c.muted, flex: 1 }]}>Total balance</Text>
           <Btn
             title={hidden ? "Show amounts" : "Hide amounts"}
             icon={hidden ? "eye" : "eyeOff"}
@@ -111,11 +111,11 @@ export function OverviewSection({ f, today }: { f: Finance; today: string }) {
           Accounts included in total, as of {formatDate(today)}. Scheduled entries are left out.
         </Text>
       </Panel>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Period" style={styles.chips}>
+      <ChipRow radio label="Period">
         {periodPresets.map((p) => (
           <Btn key={p} pill title={periodNames[p]} selected={preset === p} onPress={() => setPreset(p)} />
         ))}
-      </View>
+      </ChipRow>
       {preset === "custom" && (
         <View style={styles.chips}>
           <Picker

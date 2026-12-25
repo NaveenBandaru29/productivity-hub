@@ -1,17 +1,19 @@
 import { formatDate } from "../hub/format-date";
-import React, { useMemo, useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import React, { useMemo, useRef, useState } from "react";
+import { Platform, StyleSheet, Text, View, type TextInput } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import { spacing, typography } from "../hub/design";
 import { Picker } from "../hub/picker";
-import { usePopup } from "../hub/popup";
+import { useLeaveGuard } from "../hub/leave-guard";
+import { successFeedback } from "../hub/motion";
+import { showToast } from "../hub/toast-store";
 import { useHub } from "../hub/storage";
-import { Btn, Field, Page, Row, useColors, useNow } from "../hub/ui";
+import { Btn, Field, FormActions, Page, useColors, useNow } from "../hub/ui";
 import { TaskCheck } from "../reminders/check";
 import { dateSchema, dayKey, shiftDay } from "../reminders/model";
 import { HeaderControl } from "../reminders/reminder-controls";
-import { deleteTask, saveTask } from "./actions";
+import { deleteTask, restoreTask, saveTask } from "./actions";
 import { blankTask, priorities, priorityLabels, selectTodo, type Task } from "./model";
 
 function close() {
@@ -36,7 +38,6 @@ export function TaskEditor() {
   const params = useLocalSearchParams<{ id?: string; list?: string; due?: string }>();
   const today = dayKey(useNow());
   const rows = useHub((s) => s.rows);
-  const { confirm } = usePopup();
   const { tasks, lists } = useMemo(() => selectTodo(rows), [rows]);
   const existing = params.id ? tasks.find((t) => t.id === params.id) : undefined;
   const [draft, setDraft] = useState<Task>(() =>
@@ -49,8 +50,14 @@ export function TaskEditor() {
         ),
   );
   const [step, setStep] = useState("");
+  const [initial] = useState(() => JSON.stringify(draft));
+  const notes = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [busy, setBusy] = useState(false);
   const [closing, setClosing] = useState(false);
+  const leave = useLeaveGuard(
+    !closing && (JSON.stringify(draft) !== initial || !!step.trim()),
+    "task",
+  );
   const update = (patch: Partial<Task>) => setDraft((d) => ({ ...d, ...patch }));
   const tomorrow = shiftDay(today, 1);
   const custom = draft.due !== null && draft.due !== today && draft.due !== tomorrow;
@@ -69,7 +76,7 @@ export function TaskEditor() {
     try {
       await work();
       setClosing(true);
-      close();
+      leave(close);
     } finally {
       setBusy(false);
     }
@@ -80,15 +87,34 @@ export function TaskEditor() {
     update({ subtasks: [...draft.subtasks, { id: randomUUID(), title, done: false }] });
     setStep("");
   }
+  async function save() {
+    // A step still in the field counts, so typing it and saving is enough.
+    const title = step.trim();
+    const subtasks =
+      title && draft.subtasks.length < 50
+        ? [...draft.subtasks, { id: randomUUID(), title, done: false }]
+        : draft.subtasks;
+    await saveTask({ ...draft, subtasks }, existing?.id);
+    successFeedback();
+    showToast(existing ? "Task saved" : "Task added");
+  }
   const valid = draft.title.trim().length > 0;
   return (
     <Page
       compact
       narrow
       fillScroll
-      eyebrow={existing ? "To-do · Edit" : "To-do · New"}
       title={existing ? "Edit task" : "New task"}
       headerAction={<HeaderControl label="Close task" icon="close" onPress={close} />}
+      actions={
+        <Btn
+          primary
+          title={existing ? "Save task" : "Add task"}
+          disabled={!valid || busy}
+          loading={busy}
+          onPress={() => guarded(save)}
+        />
+      }
     >
       <Field
         label="Title"
@@ -97,9 +123,13 @@ export function TaskEditor() {
         placeholder="What needs doing?"
         maxLength={200}
         autoFocus={!existing}
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => notes.current?.focus()}
       />
       <Field
         label="Notes"
+        inputRef={notes}
         value={draft.note}
         onChangeText={(note) => update({ note })}
         placeholder="Optional details"
@@ -203,16 +233,8 @@ export function TaskEditor() {
           </View>
         )}
       </View>
-      <Row>
-        <Btn
-          primary
-          title={existing ? "Save task" : "Add task"}
-          disabled={!valid || busy}
-          loading={busy}
-          onPress={() => guarded(() => saveTask(draft, existing?.id))}
-        />
-        <Btn quiet title="Cancel" disabled={busy} onPress={close} />
-        {existing && (
+      {existing && (
+        <FormActions>
           <Btn
             quiet
             danger
@@ -220,19 +242,17 @@ export function TaskEditor() {
             icon="delete"
             disabled={busy}
             onPress={() =>
-              void confirm({
-                tone: "danger",
-                icon: "delete",
-                title: "Delete this task?",
-                details: [{ label: "Task", value: existing.value.title }],
-                confirmLabel: "Delete task",
-                destructive: true,
-                onConfirm: () => guarded(() => deleteTask(existing.id)),
+              guarded(async () => {
+                await deleteTask(existing.id);
+                showToast("Task deleted", {
+                  label: "Undo",
+                  onPress: () => restoreTask(existing.id),
+                });
               })
             }
           />
-        )}
-      </Row>
+        </FormActions>
+      )}
     </Page>
   );
 }

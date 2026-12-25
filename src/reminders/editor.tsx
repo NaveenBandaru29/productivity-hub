@@ -1,17 +1,19 @@
 import { ActionSheet, SheetField } from "../hub/action-sheet";
 import { useKeyboardField } from "../hub/keyboard-scroll";
-import { Reveal, Touch } from "../hub/motion";
+import { useLeaveGuard } from "../hub/leave-guard";
+import { Reveal, Touch, successFeedback } from "../hub/motion";
+import { showToast } from "../hub/toast-store";
 import { RepeatFields, repeatLabels } from "./repeat-fields";
 import { quickAdd } from "./quick-add";
 import React, { useRef, useState } from "react";
-import { StyleSheet, TextInput, View, Text } from "react-native";
+import { ScrollView, StyleSheet, TextInput, View, Text } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
 import { useHub, useTimeFormat, write } from "../hub/storage";
 import { selectReminders, eventRow } from "./records";
 import type { Row as StoredRow } from "../hub/backup";
 import { requestAlerts } from "../hub/notifications";
-import { Page, Panel, Btn, Row, Label, run, useColors } from "../hub/ui";
+import { Page, Panel, Btn, FormActions, Row, Label, useColors } from "../hub/ui";
 import { usePopup } from "../hub/popup";
 import { formatDate } from "../hub/format-date";
 import { formatTime } from "../hub/format-time";
@@ -92,10 +94,10 @@ export function Editor() {
   const c = useColors();
   const timeFormat = useTimeFormat();
   const { confirm } = usePopup();
-  const initial = useRef({
+  const [initial] = useState(() => ({
     details: JSON.stringify(details),
     rule: JSON.stringify(rule),
-  });
+  }));
   const [showLists, setShowLists] = useState(false);
   const [showRepeat, setShowRepeat] = useState(false);
   const selectedList = rows.find(
@@ -115,34 +117,19 @@ export function Editor() {
     return (
       (newList && !!listName.trim()) ||
       (quick && !!text.trim()) ||
-      JSON.stringify(details) !== initial.current.details ||
-      JSON.stringify(rule) !== initial.current.rule
+      JSON.stringify(details) !== initial.details ||
+      JSON.stringify(rule) !== initial.rule
     );
   }
+  const leave = useLeaveGuard(isDirty(), "reminder");
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   function close(force = false) {
-    if (!force && isDirty()) {
-      void confirm({
-        tone: "warning",
-        icon: "warning",
-        title: "Discard these changes?",
-        description:
-          "This reminder was not saved. Your edits will be lost and the original will stay as it was.",
-        details: [
-          {
-            label: "Reminder",
-            value: details.title.trim() || "Untitled reminder",
-          },
-          { label: "Date", value: formatDate(details.date) },
-        ],
-        confirmLabel: "Discard changes",
-        cancelLabel: "Keep editing",
-        destructive: true,
-        onConfirm: () => close(true),
-      });
-      return;
-    }
-    if (router.canGoBack()) router.back();
-    else router.replace("/reminders");
+    const go = () => {
+      if (router.canGoBack()) router.back();
+      else router.replace("/reminders");
+    };
+    if (force) leave(go);
+    else go();
   }
   async function guarded(fn: () => Promise<void>) {
     if (lock.current) return;
@@ -158,7 +145,9 @@ export function Editor() {
   async function save() {
     const parsed = detailsSchema.safeParse(details);
     if (!parsed.success) {
+      // Save stays on screen while the form scrolls, so show what it needs.
       setTitleError(true);
+      scroll.current?.scrollTo({ y: 0, animated: true });
       return;
     }
     const extra: StoredRow[] = [];
@@ -181,6 +170,12 @@ export function Editor() {
         });
     }
     await saveReminder(parsed.data, ruleSchema.parse(rule), item, scope, extra);
+    successFeedback();
+    showToast(
+      "Reminder set for " +
+        formatDate(parsed.data.date) +
+        (parsed.data.time ? " · " + formatTime(parsed.data.time, timeFormat) : ""),
+    );
     close(true);
     await requestAlerts();
   }
@@ -234,13 +229,23 @@ export function Editor() {
       compact
       narrow
       fillScroll
-      eyebrow={item ? "Reminders · Edit" : "Reminders · New"}
       title={item ? "Edit reminder" : "New reminder"}
       headerAction={
         <HeaderControl
           label="Close reminder"
           icon="close"
           onPress={() => close()}
+        />
+      }
+      scrollRef={scroll}
+      actions={
+        <Btn
+          primary
+          icon="check"
+          title="Save reminder"
+          loading={busy}
+          disabled={busy}
+          onPress={() => guarded(save)}
         />
       }
     >
@@ -332,19 +337,21 @@ export function Editor() {
             style={{
               color: c.fg,
               ...typography.body,
-              fontSize: 14,
-              backgroundColor: c.wash,
-              minHeight: 46,
+              backgroundColor: c.surface,
+              minHeight: 50,
               paddingVertical: spacing.sm,
               paddingHorizontal: spacing.md,
               borderWidth: 1,
               borderRadius: layout.controlRadius,
-              outlineWidth: 0,
+              // The border marks focus on native; the outline thickens it on web.
+              outlineWidth: titleFocused ? 1 : 0,
+              outlineStyle: "solid",
+              outlineColor: titleError ? c.danger : c.accent,
               borderColor: titleError
                 ? c.danger
                 : titleFocused
                   ? c.accent
-                  : c.border,
+                  : c.outline,
             }}
           />
           {titleError && (
@@ -405,6 +412,7 @@ export function Editor() {
             >
               <Row>
                 <Btn
+                  pill
                   title="No list"
                   selected={!details.list && !newList}
                   onPress={() => {
@@ -418,6 +426,7 @@ export function Editor() {
                     !r.deleted && (
                       <Btn
                         key={r.id}
+                        pill
                         title={r.value.name}
                         selected={!newList && details.list === r.id}
                         onPress={() => {
@@ -428,6 +437,7 @@ export function Editor() {
                     ),
                 )}
                 <Btn
+                  pill
                   title="New list"
                   selected={newList}
                   onPress={() => setNewList(!newList)}
@@ -450,11 +460,13 @@ export function Editor() {
           <Label small>Apply changes to</Label>
           <Row>
             <Btn
+              pill
               title="Just this one"
               selected={scope === "one"}
               onPress={() => scopeSet("one")}
             />
             <Btn
+              pill
               title="This and future reminders"
               selected={scope === "future"}
               onPress={() => scopeSet("future")}
@@ -538,24 +550,8 @@ export function Editor() {
           )}
         </View>
       </View>
-      <View style={{ marginTop: "auto", gap: spacing.sm }}>
-        <Touch
-          feedback
-          accessibilityRole="button"
-          accessibilityLabel="Save reminder"
-          accessibilityState={{ disabled: busy, busy }}
-          disabled={busy}
-          onPress={() => run(() => guarded(save))}
-          style={[styles.save, { backgroundColor: c.selected }]}
-        >
-          <SymbolIcon name="check" size={18} color={c.onSelected} />
-          <Text
-            style={[typography.button, { color: c.onSelected, flexShrink: 1 }]}
-          >
-            {busy ? "Saving…" : "Save reminder"}
-          </Text>
-        </Touch>
-        {item && (
+      {item && (
+        <FormActions>
           <Btn
             icon="delete"
             danger
@@ -609,8 +605,8 @@ export function Editor() {
               })
             }
           />
-        )}
-      </View>
+        </FormActions>
+      )}
     </Page>
   );
 }
@@ -621,9 +617,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     flexWrap: "wrap",
-    paddingStart: 4,
-    marginTop: -12,
-    marginBottom: -8,
+    paddingStart: spacing.xs,
   },
   tools: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   quick: { flexDirection: "row", minHeight: 44, gap: 4, alignItems: "center" },
@@ -635,14 +629,4 @@ const styles = StyleSheet.create({
   },
   card: { borderWidth: 1, borderRadius: layout.radius, overflow: "hidden" },
   details: { padding: spacing.lg, gap: spacing.md },
-  save: {
-    minHeight: 44,
-    borderRadius: 24,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
 });

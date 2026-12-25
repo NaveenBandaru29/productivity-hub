@@ -36,7 +36,6 @@ export function DayOverview({
     >
       <View style={styles.top}>
         <View style={styles.copy}>
-          <Text style={[typography.eyebrow, { color: c.muted }]}>OVERVIEW</Text>
           <View style={styles.headline}>
             <Text style={[typography.metric, { color: c.fg }]}>{headline}</Text>
             <Text style={[typography.caption, { color: c.muted }]}>

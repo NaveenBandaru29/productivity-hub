@@ -4,7 +4,7 @@ import React, { useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Btn, Field, useColors } from "../hub/ui";
-import { fonts, shadow, spacing, typography } from "../hub/design";
+import { fonts, spacing, typography } from "../hub/design";
 import { Icon } from "../hub/icons";
 import { paper, Rule } from "./paper";
 import { blankNote } from "./model";
@@ -62,14 +62,9 @@ export function QuickCapture({
         {
           backgroundColor: c.surface,
           borderColor: c.border,
-          boxShadow: shadow.card,
         },
       ]}
     >
-      <View
-        pointerEvents="none"
-        style={[styles.rule, { backgroundColor: c.accent }]}
-      />
       <View style={paper.spread}>
         <View style={paper.centered}>
           <View style={[styles.badge, { backgroundColor: c.wash }]}>
@@ -77,8 +72,8 @@ export function QuickCapture({
           </View>
           <Text
             style={[
-              typography.eyebrow,
-              { color: c.accent, textTransform: "uppercase" },
+              typography.section,
+              { color: c.fg },
             ]}
           >
             Quick thought
@@ -139,14 +134,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     position: "relative",
     overflow: "hidden",
-  },
-  rule: {
-    position: "absolute",
-    start: 0,
-    top: spacing.lg,
-    bottom: spacing.lg,
-    width: 3,
-    borderRadius: 2,
   },
   badge: {
     width: 26,

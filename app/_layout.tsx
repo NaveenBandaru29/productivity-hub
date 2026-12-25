@@ -7,10 +7,12 @@ import { InstrumentSans_600SemiBold } from "@expo-google-fonts/instrument-sans/6
 import { InstrumentSans_700Bold } from "@expo-google-fonts/instrument-sans/700Bold";
 import { RedHatDisplay_600SemiBold } from "@expo-google-fonts/red-hat-display/600SemiBold";
 import { RedHatDisplay_700Bold } from "@expo-google-fonts/red-hat-display/700Bold";
-import { SourceCodePro_500Medium } from "@expo-google-fonts/source-code-pro/500Medium";
-import { SourceCodePro_600SemiBold } from "@expo-google-fonts/source-code-pro/600SemiBold";
 import { MotionProvider, useQuietMotion } from "../src/hub/motion";
+import { editorScreen } from "../src/hub/editor-screen";
 import { PopupHost } from "../src/hub/popup";
+import { OverlayHost } from "../src/hub/overlay";
+import { offerExactAlarms, syncExactAlarms } from "../src/hub/exact-alarms";
+import { ToastHost } from "../src/hub/toast";
 import { ScreenSkeleton } from "../src/hub/loading";
 import React, { useEffect, useLayoutEffect, useMemo } from "react";
 import {
@@ -27,6 +29,7 @@ import { AppState, Platform } from "react-native";
 import * as N from "expo-notifications";
 import { StatusBar } from "expo-status-bar";
 import { initialize, onDataChange, useHub } from "../src/hub/storage";
+import { useStepSync } from "../src/steps/tracking";
 import { offerNotificationPermission } from "../src/hub/notifications";
 import {
   configureAlerts,
@@ -57,8 +60,6 @@ export default function Layout() {
     InstrumentSans_700Bold,
     RedHatDisplay_600SemiBold,
     RedHatDisplay_700Bold,
-    SourceCodePro_500Medium,
-    SourceCodePro_600SemiBold,
   });
   const theme = useMemo(
     () => ({
@@ -90,6 +91,7 @@ export default function Layout() {
             ) : (
               <ScreenSkeleton route={pathname} />
             )}
+            <OverlayHost />
           </TooltipHost>
         </MotionProvider>
       </ThemeProvider>
@@ -109,6 +111,7 @@ function HubNavigation() {
   useEffect(() => {
     void boot();
   }, []);
+  useStepSync();
   useEffect(() => {
     if (!ready) return;
     const sync = () => run(reconcile);
@@ -118,12 +121,23 @@ function HubNavigation() {
         await configureAlerts();
         try {
           const state = AppState.currentState;
-          if (Platform.OS !== "web" && (state === "active" || state === null)) {
+          // A new hub has nothing to alert about yet. Saving the first reminder
+          // asks instead, when the reason is clear.
+          const reminders = useHub
+            .getState()
+            .rows.some((r) => r.kind === "reminders.series" && !r.deleted);
+          if (
+            reminders &&
+            Platform.OS !== "web" &&
+            (state === "active" || state === null)
+          ) {
             await offerNotificationPermission();
           }
+          await syncExactAlarms();
         } finally {
           await reconcile();
         }
+        if (AppState.currentState !== "background") await offerExactAlarms();
       });
     foreground();
     if (Platform.OS === "web") {
@@ -215,13 +229,7 @@ function HubNavigation() {
         />
         <Stack.Screen
           name="task"
-          options={{
-            headerShown: false,
-            presentation: "formSheet",
-            sheetGrabberVisible: true,
-            sheetAllowedDetents: [1],
-            gestureEnabled: true,
-          }}
+          options={editorScreen(quiet)}
         />
         <Stack.Screen
           name="expenses"
@@ -237,17 +245,15 @@ function HubNavigation() {
         />
         <Stack.Screen
           name="event"
-          options={{
-            headerShown: false,
-            presentation: "formSheet",
-            sheetGrabberVisible: true,
-            sheetAllowedDetents: [1],
-            gestureEnabled: true,
-          }}
+          options={editorScreen(quiet)}
         />
         <Stack.Screen
           name="water"
           options={{ headerShown: false, title: "Water Intake Tracker" }}
+        />
+        <Stack.Screen
+          name="steps"
+          options={{ headerShown: false, title: "Step Tracker" }}
         />
         <Stack.Screen
           name="wellbeing"
@@ -255,15 +261,10 @@ function HubNavigation() {
         />
         <Stack.Screen
           name="edit"
-          options={{
-            headerShown: false,
-            presentation: "formSheet",
-            sheetGrabberVisible: true,
-            sheetAllowedDetents: [1],
-            gestureEnabled: true,
-          }}
+          options={editorScreen(quiet)}
         />
       </Stack>
+      <ToastHost />
     </>
   );
 }

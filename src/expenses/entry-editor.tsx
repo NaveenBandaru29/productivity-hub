@@ -4,9 +4,12 @@ import { StyleSheet, Text, View } from "react-native";
 import { spacing, typography } from "../hub/design";
 import { formatDate } from "../hub/format-date";
 import { formatTime } from "../hub/format-time";
+import { useLeaveGuard } from "../hub/leave-guard";
+import { successFeedback } from "../hub/motion";
 import { Picker } from "../hub/picker";
+import { showToast } from "../hub/toast-store";
 import { useTimeFormat } from "../hub/storage";
-import { Btn, Field, Label, Page, Row, useColors } from "../hub/ui";
+import { Btn, Field, FormActions, Label, Page, useColors } from "../hub/ui";
 import { HeaderControl } from "../reminders/reminder-controls";
 import { dateSchema } from "../reminders/model";
 import { Choices } from "../wellbeing/ui";
@@ -165,8 +168,11 @@ export function EntryEditor({
   const timeFormat = useTimeFormat();
   const remove = useDeleteEntry();
   const [draft, setDraft] = useState<Draft>(() => initialDraft(f, params, today, existing));
+  const [initial] = useState(() => JSON.stringify(draft));
+  const leave = useLeaveGuard(JSON.stringify(draft) !== initial, "transaction");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const label = draft.type;
   const update = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const result = draftValue(f, draft);
   const problem = "problem" in result ? result.problem : null;
@@ -195,22 +201,42 @@ export function EntryEditor({
     setError(null);
     try {
       await saveEntry(result.value, existing?.id);
-      closeFinanceRoute();
+      successFeedback();
+      showToast(label[0].toUpperCase() + label.slice(1) + " saved");
+      leave(closeFinanceRoute);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't save this transaction. Try again.");
     } finally {
       setBusy(false);
     }
   }
-  const label = draft.type === "transfer" ? "transfer" : draft.type;
   return (
     <Page
       compact
       narrow
       fillScroll
-      eyebrow={existing ? "Finance · Edit" : params.duplicate ? "Finance · Copy" : "Finance · New"}
       title={(existing ? "Edit " : "New ") + label}
       headerAction={<HeaderControl label="Close transaction editor" icon="close" onPress={closeFinanceRoute} />}
+      actions={
+        <>
+          {(error || problem) && (
+            <Text
+              accessibilityLiveRegion={error ? "assertive" : "polite"}
+              style={[typography.caption, { color: error ? c.danger : c.muted, textAlign: "center" }]}
+            >
+              {error ?? problem}
+            </Text>
+          )}
+          <Btn
+            title={"Save " + label}
+            icon="check"
+            primary
+            loading={busy}
+            disabled={!!problem}
+            onPress={save}
+          />
+        </>
+      }
     >
       <Choices
         options={typeOptions}
@@ -318,29 +344,8 @@ export function EntryEditor({
         maxLength={1000}
         multiline
       />
-      {problem && (
-        <Text accessibilityLiveRegion="polite" style={[typography.caption, { color: c.muted }]}>
-          {problem}
-        </Text>
-      )}
-      {error && (
-        <Text accessibilityLiveRegion="assertive" style={[typography.caption, { color: c.danger }]}>
-          {error}
-        </Text>
-      )}
-      <Row>
-        <Btn
-          title={"Save " + label}
-          icon="check"
-          primary
-          loading={busy}
-          disabled={!!problem}
-          onPress={save}
-        />
-        <Btn title="Cancel" quiet disabled={busy} onPress={closeFinanceRoute} />
-      </Row>
       {existing && (
-        <Row>
+        <FormActions>
           <Btn
             title="Duplicate"
             icon="copy"
@@ -355,9 +360,9 @@ export function EntryEditor({
             icon="delete"
             danger
             quiet
-            onPress={() => remove(f, existing, closeFinanceRoute)}
+            onPress={() => remove(f, existing, () => leave(closeFinanceRoute))}
           />
-        </Row>
+        </FormActions>
       )}
     </Page>
   );

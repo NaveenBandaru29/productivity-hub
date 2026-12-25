@@ -108,6 +108,8 @@ export function ProgressRing({
       {label !== undefined && (
         <Text
           aria-hidden
+          // The ring keeps its size, so its number can only grow so far.
+          maxFontSizeMultiplier={1.3}
           style={{
             fontFamily: compact ? fonts.medium : fonts.bold,
             fontSize: compact ? 12 : Math.max(15, Math.round(size * 0.16)),

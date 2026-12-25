@@ -7,9 +7,9 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { layout, spacing } from "../hub/design";
-import { Icon } from "../hub/icons";
-import { Reveal, Touch } from "../hub/motion";
-import { Label, Page, Row, useColors } from "../hub/ui";
+import { Reveal } from "../hub/motion";
+import { Label, Page, Row } from "../hub/ui";
+import { HeaderControl } from "../reminders/reminder-controls";
 import { FocusPanel, FocusSummary } from "./focus";
 import { GoalsPanel } from "./goals-panel";
 import { LimitsPanel } from "./limits-panel";
@@ -41,7 +41,6 @@ export function WellbeingScreen() {
     params.section && Object.hasOwn(titles, params.section)
       ? (params.section as Section)
       : "overview";
-  const c = useColors();
   const { status, refresh } = useWellbeingUsage();
   const { onboarded } = usePreferences();
   const { width, fontScale } = useWindowDimensions();
@@ -72,7 +71,6 @@ export function WellbeingScreen() {
     <Page
       compact
       title={titles[section]}
-      eyebrow="Digital wellbeing"
       onBack={() => {
         if (
           section === "goals" ||
@@ -87,20 +85,11 @@ export function WellbeingScreen() {
       onRefresh={refresh}
       headerAction={
         section !== "settings" && (
-          <Touch
-            accessibilityRole="button"
-            tooltip
-            accessibilityLabel="Settings and privacy"
-            feedback
-            hitSlop={4}
-            style={[
-              styles.settings,
-              { backgroundColor: c.surface, borderColor: c.border },
-            ]}
+          <HeaderControl
+            label="Settings and privacy"
+            icon="settings"
             onPress={() => go("settings")}
-          >
-            <Icon name="settings" size={17} color={c.fg} />
-          </Touch>
+          />
         )
       }
     >
@@ -195,14 +184,6 @@ export function WellbeingScreen() {
 }
 
 const styles = StyleSheet.create({
-  settings: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 18,
-    borderWidth: 1,
-  },
   stack: { gap: spacing.lg },
   columns: { flexDirection: "row", alignItems: "flex-start" },
   main: { flex: 3, minWidth: 0 },

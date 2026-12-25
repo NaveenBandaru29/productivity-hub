@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { modules, type HubModule } from "../../src/hub/registry";
-import { Page, run, useColors } from "../../src/hub/ui";
+import { HueTile, Page, run, useColors } from "../../src/hub/ui";
 import { Reveal, SlidingHighlight, Touch } from "../../src/hub/motion";
 import { SymbolIcon } from "../../src/hub/symbols";
 import { layout, shadow, spacing, typography } from "../../src/hub/design";
@@ -70,7 +70,6 @@ function LayoutSwitch({ selected }: { selected: AppsLayout }) {
 
 function AppTile({ app, grid }: { app: HubModule; grid: boolean }) {
   const c = useColors();
-  const size = grid ? 40 : 44;
   return (
     <Touch
       accessibilityRole="button"
@@ -83,25 +82,11 @@ function AppTile({ app, grid }: { app: HubModule; grid: boolean }) {
         { backgroundColor: c.surface, borderColor: c.border },
       ]}
     >
-      <View
-        style={[
-          styles.icon,
-          { width: size, height: size, backgroundColor: c.wash },
-        ]}
-      >
-        <SymbolIcon
-          name={app.icon}
-          size={grid ? 20 : 22}
-          color={c[app.iconTone ?? "accent"]}
-        />
-      </View>
+      <HueTile icon={app.icon} hue={app.hue} />
       <View style={[styles.copy, !grid && styles.rowCopy]}>
-        <Text style={[styles.category, { color: c.muted }]}>
-          {app.category}
-        </Text>
         <Text
           style={[
-            grid ? typography.button : typography.subheading,
+            typography.bodyStrong,
             { color: c.fg },
           ]}
         >
@@ -139,7 +124,6 @@ export default function Apps() {
   return (
     <Page
       title="Apps"
-      eyebrow="Library"
       description={`All ${modules.length} tools work offline, on this device.`}
       titleAction={<LayoutSwitch selected={view} />}
     >
@@ -182,8 +166,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: slot / 2,
   },
-  library: { gap: spacing.md },
-  line: { flexDirection: "row", gap: spacing.md },
+  library: { gap: spacing.sm },
+  line: { flexDirection: "row", gap: spacing.sm },
   tile: {
     flex: 1,
     minWidth: 0,
@@ -191,15 +175,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: spacing.md,
   },
-  gridTile: { padding: spacing.md },
-  row: { padding: spacing.lg, flexDirection: "row", alignItems: "flex-start" },
-  icon: {
-    borderRadius: layout.controlRadius,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  gridTile: { padding: spacing.lg },
+  row: { padding: spacing.md, flexDirection: "row", alignItems: "center" },
   copy: { gap: 2, minWidth: 0 },
   rowCopy: { flex: 1 },
-  category: { ...typography.eyebrow, textTransform: "uppercase" },
   chevron: { alignSelf: "center" },
 });

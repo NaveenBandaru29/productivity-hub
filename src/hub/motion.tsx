@@ -174,6 +174,13 @@ export function selectionFeedback() {
   if (Platform.OS === "web") return;
   void Haptics.selectionAsync().catch(() => {});
 }
+/** One firm tick when something is finished or saved, paired with a visible change. */
+export function successFeedback() {
+  if (Platform.OS === "web") return;
+  void Haptics.notificationAsync(
+    Haptics.NotificationFeedbackType.Success,
+  ).catch(() => {});
+}
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 type TouchProps = Omit<PressableProps, "style" | "children"> & {
@@ -181,6 +188,8 @@ type TouchProps = Omit<PressableProps, "style" | "children"> & {
   feedback?: boolean;
   children: React.ReactNode;
   tooltip?: boolean | string;
+  /** Reaches the pressable, for focus and measuring. */
+  ref?: React.Ref<React.ComponentRef<typeof Pressable>>;
 };
 
 export function Touch({ tooltip, ...props }: TouchProps) {

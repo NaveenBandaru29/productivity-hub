@@ -470,7 +470,7 @@ function DailyBreakdown({
             <>
               <View
                 aria-hidden
-                style={[styles.distribution, { backgroundColor: c.border }]}
+                style={[styles.distribution, { backgroundColor: c.track }]}
               >
                 {apps.map((app) => (
                   <View

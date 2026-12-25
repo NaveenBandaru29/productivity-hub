@@ -22,6 +22,7 @@ jest.mock("../src/wellbeing/usage-context", () => ({
   useWellbeingUsage: jest.fn(),
 }));
 jest.mock("expo-router", () => ({
+  usePreventRemove: jest.fn(() => () => {}),
   router: { push: jest.fn(), setParams: jest.fn() },
   useLocalSearchParams: () => ({}),
 }));
